@@ -141,6 +141,7 @@ fn input_type(k: Keyboard) -> i32 {
         Keyboard::Text => 0x1,
         Keyboard::Number => 0x2,
         Keyboard::Email => 0x21,
+        Keyboard::Url => 0x11,
         Keyboard::Password => 0x81,
     }
 }

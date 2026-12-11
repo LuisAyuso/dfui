@@ -72,6 +72,8 @@ pub enum Keyboard {
     Text,
     Number,
     Email,
+    /// A web address: `/`, `.` and `.com` within reach.
+    Url,
     /// Keeps what's typed out of suggestions and the keyboard's learning.
     Password,
 }
