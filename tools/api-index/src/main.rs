@@ -1,17 +1,27 @@
 //! Writes `docs/api.md`: every public function, method and type of dfui and
-//! dfui-map with the first sentence of its docs, one line each, so a reader
+//! the crates in `libs/` with the first sentence of its docs, one line each, so a reader
 //! (or an agent) can find what exists before writing it again. Its test fails
 //! when the file is out of date.
 
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
 
-const CRATES: [(&str, &str); 2] = [("dfui", "src"), ("dfui-map", "libs/map/src")];
+const CRATES: [(&str, &str); 5] = [
+    ("dfui", "src"),
+    ("dfui-map", "libs/map/src"),
+    ("dfui-plot", "libs/plot/src"),
+    ("dfui-media", "libs/media/src"),
+    ("dfui-bevy", "libs/bevy/src"),
+];
 const OUT: &str = "docs/api.md";
 /// Types with `pub` methods for the crate's own use that the crate root
 /// doesn't export.
-const INTERNAL: [&str; 7] = [
+const INTERNAL: [&str; 11] = [
+    "Aac",
+    "Audio",
     "Clipboard",
+    "Converter",
+    "Decoder",
     "LoopWaker",
     "Outlines",
     "Renderer",
@@ -207,7 +217,7 @@ fn signature(lines: &[&str], owner: Option<&str>) -> String {
     let sig = sig
         .strip_prefix("pub ")
         .unwrap_or(&sig)
-        .replace("mut self", "self");
+        .replace("(mut self", "(self");
     match owner {
         Some(o) => {
             let name = sig.trim_start_matches("const ");
@@ -252,7 +262,7 @@ mod tests {
     #[test]
     fn scans_items_methods_and_trait_methods() {
         let src = "/// A label, e.g. a title. More.\npub fn text(s: &str) -> Label {\n}\n\
-            impl Label {\n    /// Size.\n    pub fn size(mut self, s: f32) -> Self {\n    }\n    fn private() {}\n}\n\
+            impl Label {\n    /// Size.\n    pub fn size(mut self, s: f32) -> Self {\n    }\n    pub fn set(&mut self) {}\n    fn private() {}\n}\n\
             impl Widget for Label {\n    pub fn not_listed() {}\n}\n\
             pub trait Styled {\n    /// Grow.\n    fn grow(\n        self,\n        g: f32,\n    ) -> Self\n    where\n        Self: Sized,\n    {\n    }\n}\n\
             pub(crate) fn hidden() {}\n#[cfg(test)]\nmod tests {\n    pub fn t() {}\n}\n";
@@ -263,6 +273,7 @@ mod tests {
             [
                 "fn text(s: &str) -> Label",
                 "Label::size(self, s: f32) -> Self",
+                "Label::set(&mut self)",
                 "trait Styled",
                 "Styled::grow(self, g: f32) -> Self"
             ]

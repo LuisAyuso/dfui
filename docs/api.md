@@ -9,7 +9,7 @@ Every public function, method and type, with the first sentence of its docs. Gen
 - `trait Lerp: Copy`: Values [`Animated`] can blend between.
 - `Lerp::lerp(self, to: Self, t: f32) -> Self`: `self` at `t` 0, `to` at `t` 1, exact at both ends.
 - `struct Animated<T>`: A value easing toward a target.
-- `Animated::to(&self, to: T, now: Instant, duration: Duration, ease: fn(f32) -> f32)`: Eases from the current value to `to` over `duration`, starting at `now`.
+- `Animated::to(&mut self, to: T, now: Instant, duration: Duration, ease: fn(f32) -> f32)`: Eases from the current value to `to` over `duration`, starting at `now`.
 - `Animated::get(&self, now: Instant) -> T`: The value at `now`.
 - `Animated::running(&self, now: Instant) -> bool`: Still moving at `now`: keep requesting frames while it is.
 - `struct Morph`: Morph between two [`Path`]s, e.g. two glyphs.
@@ -25,15 +25,15 @@ Every public function, method and type, with the first sentence of its docs. Gen
 ### src/kinetic.rs
 
 - `struct Drag`: One axis of drag and fling.
-- `Drag::down(&self, pos: f32, offset: f32, now: Instant)`: A press at `pos` with the content at `offset`; stops any fling.
-- `Drag::moved(&self, pos: f32, now: Instant) -> Option<f32>`: The offset following the pointer once it has moved past the drag slop, `None` before (still a tap) or without a press.
-- `Drag::up(&self, pos: f32, offset: f32, now: Instant) -> bool`: Release at `pos`; flings from `offset` if the pointer was moving fast.
-- `Drag::cancel(&self)`: Drops the press, and with it the drag, without a fling.
-- `Drag::stop(&self)`: Stops a fling, e.g. when the wheel or code moves the content.
-- `Drag::shift(&self, d: f32)`: Moves the press's start offset and a fling's origin by `d`, for when the content moves under the drag (an item above it collapses).
+- `Drag::down(&mut self, pos: f32, offset: f32, now: Instant)`: A press at `pos` with the content at `offset`; stops any fling.
+- `Drag::moved(&mut self, pos: f32, now: Instant) -> Option<f32>`: The offset following the pointer once it has moved past the drag slop, `None` before (still a tap) or without a press.
+- `Drag::up(&mut self, pos: f32, offset: f32, now: Instant) -> bool`: Release at `pos`; flings from `offset` if the pointer was moving fast.
+- `Drag::cancel(&mut self)`: Drops the press, and with it the drag, without a fling.
+- `Drag::stop(&mut self)`: Stops a fling, e.g. when the wheel or code moves the content.
+- `Drag::shift(&mut self, d: f32)`: Moves the press's start offset and a fling's origin by `d`, for when the content moves under the drag (an item above it collapses).
 - `Drag::pressed(&self) -> bool`: A press is down (a tap or a drag in progress).
 - `Drag::flinging(&self) -> bool`: A fling started on release and hasn't ended or been stopped.
-- `Drag::fling(&self, now: Instant, max: f32) -> Option<f32>`: Offset at `now` of a running fling, clamped to `0..=max`; the fling ends at an edge or once it's slow.
+- `Drag::fling(&mut self, now: Instant, max: f32) -> Option<f32>`: Offset at `now` of a running fling, clamped to `0..=max`; the fling ends at an edge or once it's slow.
 
 ### src/lib.rs
 
@@ -63,8 +63,8 @@ Every public function, method and type, with the first sentence of its docs. Gen
 - `TreeModel::has_children(&self, key: u64) -> bool`: Lets a node show as expandable before its children are listed.
 - `struct Tree<T>`: In-memory tree of [`Keyed`] items.
 - `Tree::new() -> Self`: An empty tree.
-- `Tree::push(&self, parent: Option<u64>, item: T) -> u64`: Adds `item` as the last child of `parent`, or as a root.
-- `Tree::remove(&self, key: u64)`: Removes `key` and everything below it.
+- `Tree::push(&mut self, parent: Option<u64>, item: T) -> u64`: Adds `item` as the last child of `parent`, or as a root.
+- `Tree::remove(&mut self, key: u64)`: Removes `key` and everything below it.
 - `Tree::get(&self, key: u64) -> Option<&T>`: The item under `key`, if it's in the tree.
 - `struct Row`: One visible row of a flattened tree.
 - `fn flatten(model: &impl TreeModel, open: &HashSet<u64>) -> Vec<Row>`
@@ -108,7 +108,7 @@ Every public function, method and type, with the first sentence of its docs. Gen
 - `Rect::union(&self, o: &Rect) -> Rect`: The smallest box containing both.
 - `struct Placer`
 - `Placer::new() -> Self`
-- `Placer::place(&self, spots: impl IntoIterator<Item = Rect>) -> Option<Rect>`: The first of `spots` that overlaps nothing placed yet, now taken; `None` leaves everything as it was.
+- `Placer::place(&mut self, spots: impl IntoIterator<Item = Rect>) -> Option<Rect>`: The first of `spots` that overlaps nothing placed yet, now taken; `None` leaves everything as it was.
 - `Placer::is_free(&self, r: &Rect) -> bool`: Whether `r` overlaps nothing placed, without taking it; e.g. to skip a dot that a placed label would cover.
 - `struct Pixels`: A rendered frame: sRGB RGBA8, row-major.
 
@@ -119,27 +119,27 @@ Every public function, method and type, with the first sentence of its docs. Gen
 ### src/runtime/bench.rs
 
 - `Bench::new(app: A, viewport: (f32, f32)) -> Self`
-- `Bench::frame(&self) -> usize`: One full CPU frame as after a state change; returns the instance count.
-- `Bench::update(&self, f: impl FnOnce(&mut A)) -> usize`: Changes the app, then one full CPU frame.
-- `Bench::paint(&self) -> usize`: Paint and damage diff, as after an event that kept the tree, plus the rebuild a widget asked for while painting (a list scrolled past its rows).
-- `Bench::event(&self, ev: Event)`
-- `Bench::advance(&self, d: Duration)`: Moves the clock forward by `d`, through every frame, wake and timer due on the way, as a window would.
-- `Bench::settle(&self)`: Advances until no frame, wake or timer is pending.
+- `Bench::frame(&mut self) -> usize`: One full CPU frame as after a state change; returns the instance count.
+- `Bench::update(&mut self, f: impl FnOnce(&mut A)) -> usize`: Changes the app, then one full CPU frame.
+- `Bench::paint(&mut self) -> usize`: Paint and damage diff, as after an event that kept the tree, plus the rebuild a widget asked for while painting (a list scrolled past its rows).
+- `Bench::event(&mut self, ev: Event)`
+- `Bench::advance(&mut self, d: Duration)`: Moves the clock forward by `d`, through every frame, wake and timer due on the way, as a window would.
+- `Bench::settle(&mut self)`: Advances until no frame, wake or timer is pending.
 - `Bench::gpu(self, scale: f32) -> GpuBench`: The current frame as a [`GpuBench`] at `scale` physical px per logical px, e.g. once [`Bench::settle`] has let content stream in.
-- `Bench::shot(&self, scale: f32) -> Pixels`: Renders the current frame offscreen at `scale` physical px per logical px.
+- `Bench::shot(&mut self, scale: f32) -> Pixels`: Renders the current frame offscreen at `scale` physical px per logical px.
 - `GpuBench::new<A: App>(app: A, size: (u32, u32), scale: f32) -> Self`
-- `GpuBench::draw(&self, damage: Option<Rect>) -> Duration`: Redraws everything, or only `damage` (logical px) as a partial frame.
+- `GpuBench::draw(&mut self, damage: Option<Rect>) -> Duration`: Redraws everything, or only `damage` (logical px) as a partial frame.
 - `fn snapshot<A: App>(app: A, size: (u32, u32), scale: f32) -> Pixels`: Renders one frame of `app` offscreen at `size` physical pixels, e.g. for golden tests.
 
 ### src/runtime/embed.rs
 
 - `struct Embedded<A: App>`: A dfui app drawn into the host's texture with the host's wgpu device: the host forwards window events and records [`render`](Self::render) once a frame.
 - `Embedded::new(app: A, device: wgpu::Device, queue: wgpu::Queue, format: wgpu::TextureFormat, size: (u32, u32), scale: f32) -> Self`: `size` is physical px and `format` the format of the views given to `render`.
-- `Embedded::resize(&self, size: (u32, u32), scale: f32)`: Physical px, and physical px per logical px.
-- `Embedded::window_event(&self, event: WindowEvent) -> bool`: Returns whether the UI took the event, so the host should ignore it: the pointer is over something the UI drew or captured by it, or a widget has keyboard focus.
-- `Embedded::event(&self, ev: Event) -> bool`: Sends an event in logical px; returns whether the UI took it, as [`window_event`](Self::window_event) does.
-- `Embedded::app(&self, f: impl FnOnce(&mut A))`: Changes the app, e.g. with new game state, and rebuilds the view.
-- `Embedded::render(&self, enc: &mut wgpu::CommandEncoder, target: &wgpu::TextureView)`
+- `Embedded::resize(&mut self, size: (u32, u32), scale: f32)`: Physical px, and physical px per logical px.
+- `Embedded::window_event(&mut self, event: WindowEvent) -> bool`: Returns whether the UI took the event, so the host should ignore it: the pointer is over something the UI drew or captured by it, or a widget has keyboard focus.
+- `Embedded::event(&mut self, ev: Event) -> bool`: Sends an event in logical px; returns whether the UI took it, as [`window_event`](Self::window_event) does.
+- `Embedded::app(&mut self, f: impl FnOnce(&mut A))`: Changes the app, e.g. with new game state, and rebuilds the view.
+- `Embedded::render(&mut self, enc: &mut wgpu::CommandEncoder, target: &wgpu::TextureView)`
 
 ### src/runtime/mod.rs
 
@@ -212,40 +212,40 @@ Every public function, method and type, with the first sentence of its docs. Gen
 - `Widget::paint(&self, _cx: &mut PaintCx)`
 - `Widget::event(&self, _ev: &Event, _cx: &mut EventCx)`: Pointer events reach a widget while the pointer is over it, once more when it leaves, and throughout a press that began on it; layers get them all.
 - `struct State(Option<Box<dyn Any>>)`: Framework-owned per-widget state slot.
-- `State::get<T: Default + 'static>(&self) -> &mut T`
+- `State::get<T: Default + 'static>(&mut self) -> &mut T`
 - `struct Handle<S>`: Typed reference to a stateful widget's state, cheap to capture in handlers.
 - `type OnChange<T> = Box<dyn Fn(&mut EventCx, T)>`: A handler for the value a widget reports (a toggle's state, a slider's value, a picked index), as widgets with an `on_change` store it.
 - `struct Scope<'a>(pub(crate) &'a [&'a dyn Any])`: Values provided by ancestors (`provide`), innermost last.
 - `Scope::get<T: 'static>(&self) -> Option<&'a T>`: The nearest ancestor-provided `T`.
 - `struct BuildCx<'a>`
 - `struct PaintCx<'a>`
-- `PaintCx::with_state<T: Default + 'static, R>(&self, f: impl FnOnce(&mut T, &mut Self) -> R) -> R`: `f` with this widget's state and the context together, which `cx.state.get()` can't give: its borrow blocks every `cx` method.
+- `PaintCx::with_state<T: Default + 'static, R>(&mut self, f: impl FnOnce(&mut T, &mut Self) -> R) -> R`: `f` with this widget's state and the context together, which `cx.state.get()` can't give: its borrow blocks every `cx` method.
 - `PaintCx::color(&self, ink: impl Into<crate::Ink>) -> Color`: `ink` in this widget's theme.
-- `PaintCx::request_rebuild(&self)`: Rebuild the tree after this frame, for widgets that build their children from what is on screen (a virtualized list scrolled past the rows it built).
-- `PaintCx::request_frame(&self)`: Paint again next frame, for animations or live readouts.
-- `PaintCx::request_placement(&self)`: Re-run placement ([`Widget::scroll`]) and paint again next frame, for animated scroll offsets.
-- `PaintCx::request_frame_at(&self, t: Instant)`: Paint again at `t`, for slow animations like a caret blink; the runtime sleeps until then instead of painting every frame.
-- `PaintCx::path(&self, path: &Path, color: Color)`: Fills `path` through the glyph renderer.
-- `PaintCx::path_masked(&self, path: &Path, mask: &Path, color: Color)`: Fills `path` only where `mask` covers it: the edges stay `path`'s, and `mask` just decides how much shows, e.g. to reveal a shape progressively.
-- `PaintCx::shape(&self, shape: &Shape, r: Rect, color: Color)`: `shape` with its view box mapped onto `r`; stored once, so drawing it at any size or every frame is cheap.
+- `PaintCx::request_rebuild(&mut self)`: Rebuild the tree after this frame, for widgets that build their children from what is on screen (a virtualized list scrolled past the rows it built).
+- `PaintCx::request_frame(&mut self)`: Paint again next frame, for animations or live readouts.
+- `PaintCx::request_placement(&mut self)`: Re-run placement ([`Widget::scroll`]) and paint again next frame, for animated scroll offsets.
+- `PaintCx::request_frame_at(&mut self, t: Instant)`: Paint again at `t`, for slow animations like a caret blink; the runtime sleeps until then instead of painting every frame.
+- `PaintCx::path(&mut self, path: &Path, color: Color)`: Fills `path` through the glyph renderer.
+- `PaintCx::path_masked(&mut self, path: &Path, mask: &Path, color: Color)`: Fills `path` only where `mask` covers it: the edges stay `path`'s, and `mask` just decides how much shows, e.g. to reveal a shape progressively.
+- `PaintCx::shape(&mut self, shape: &Shape, r: Rect, color: Color)`: `shape` with its view box mapped onto `r`; stored once, so drawing it at any size or every frame is cheap.
 - `PaintCx::glyph_path(&self, font: Font, c: char, size: f32) -> Option<Path>`: Outline of `c` at `size` px, pen at the origin on the baseline.
-- `PaintCx::fill(&self, r: Rect, radius: f32, color: Color)`
-- `PaintCx::fill_bordered(&self, r: Rect, radius: f32, color: Color, border: f32, border_color: Color)`
-- `PaintCx::shadow(&self, r: Rect, radius: f32, s: Shadow)`
-- `PaintCx::image(&self, r: Rect, bitmap: &Bitmap, radius: f32, tint: Color)`: `bitmap` stretched over `r`, multiplied by `tint` ([`Color::WHITE`] keeps it as is).
-- `PaintCx::with_clip<R>(&self, r: Rect, f: impl FnOnce(&mut Self) -> R) -> R`: Paints what `f` paints clipped to `r` as well.
+- `PaintCx::fill(&mut self, r: Rect, radius: f32, color: Color)`
+- `PaintCx::fill_bordered(&mut self, r: Rect, radius: f32, color: Color, border: f32, border_color: Color)`
+- `PaintCx::shadow(&mut self, r: Rect, radius: f32, s: Shadow)`
+- `PaintCx::image(&mut self, r: Rect, bitmap: &Bitmap, radius: f32, tint: Color)`: `bitmap` stretched over `r`, multiplied by `tint` ([`Color::WHITE`] keeps it as is).
+- `PaintCx::with_clip<R>(&mut self, r: Rect, f: impl FnOnce(&mut Self) -> R) -> R`: Paints what `f` paints clipped to `r` as well.
 - `PaintCx::truncate<'s>(&self, s: &'s str, font: Font, size: f32, max_width: f32, max_lines: usize) -> Cow<'s, str>`: `s` cut to fit `max_lines` lines of `max_width`, ending in "…" when cut.
 - `PaintCx::measure(&self, s: &str, font: Font, size: f32, max_width: Option<f32>) -> Rc<TextLayout>`: `s` laid out as `text` would draw it, for its `width` and `height`.
-- `PaintCx::text(&self, s: &str, font: Font, size: f32, color: Color, max_width: Option<f32>, origin: (f32, f32))`
+- `PaintCx::text(&mut self, s: &str, font: Font, size: f32, color: Color, max_width: Option<f32>, origin: (f32, f32))`
 - `struct EventCx<'a>`
-- `EventCx::with_state<T: Default + 'static, R>(&self, f: impl FnOnce(&mut T, &mut Self) -> R) -> R`: `f` with this widget's state and the context together, e.g. to update a drag and `capture` the pointer; `cx.state.get()` can't, as its borrow blocks every `cx` method.
+- `EventCx::with_state<T: Default + 'static, R>(&mut self, f: impl FnOnce(&mut T, &mut Self) -> R) -> R`: `f` with this widget's state and the context together, e.g. to update a drag and `capture` the pointer; `cx.state.get()` can't, as its borrow blocks every `cx` method.
 - `EventCx::hit(&self, x: f32, y: f32) -> bool`
-- `EventCx::update<S: 'static>(&self, h: Handle<S>, f: impl FnOnce(&mut S) + 'static)`: Modify a stateful widget's state after this event; its subtree is rebuilt.
-- `EventCx::capture(&self)`: Route all pointer events to this widget until pointer up; others get `Cancel`.
-- `EventCx::copy(&self, text: impl Into<String>)`: Put `text` on the clipboard after this event.
-- `EventCx::focus(&self, keyboard: Keyboard)`: Take keyboard focus; on touch devices this shows the given soft keyboard.
-- `EventCx::stop(&self)`: Don't offer this event to ancestors.
-- `EventCx::request_redraw(&self)`
+- `EventCx::update<S: 'static>(&mut self, h: Handle<S>, f: impl FnOnce(&mut S) + 'static)`: Modify a stateful widget's state after this event; its subtree is rebuilt.
+- `EventCx::capture(&mut self)`: Route all pointer events to this widget until pointer up; others get `Cancel`.
+- `EventCx::copy(&mut self, text: impl Into<String>)`: Put `text` on the clipboard after this event.
+- `EventCx::focus(&mut self, keyboard: Keyboard)`: Take keyboard focus; on touch devices this shows the given soft keyboard.
+- `EventCx::stop(&mut self)`: Don't offer this event to ancestors.
+- `EventCx::request_redraw(&mut self)`
 
 ### src/widgets/builder.rs
 
@@ -258,7 +258,7 @@ Every public function, method and type, with the first sentence of its docs. Gen
 
 ### src/widgets/button.rs
 
-- `Tap::event(&self, ev: &Event, cx: &EventCx) -> bool`: Returns whether `ev` completes a tap: pressed and released inside.
+- `Tap::event(&mut self, ev: &Event, cx: &EventCx) -> bool`: Returns whether `ev` completes a tap: pressed and released inside.
 - `Tap::feed<S: Default + 'static>(ev: &Event, cx: &mut EventCx, field: fn(&mut S) -> &mut Tap) -> (bool, bool)`: Feeds `ev` to the [`Tap`] that `field` finds in the widget's state `S`.
 - `struct Button`: A tappable box built by [`button`]; see there.
 - `fn button(child: impl Into<Element>) -> Button`: Tappable box around `child`; `on_click` runs on a release inside it.
@@ -325,7 +325,7 @@ Every public function, method and type, with the first sentence of its docs. Gen
 ### src/widgets/mod.rs
 
 - `trait Styled: Sized`: Flex-layout modifiers shared by every widget that owns a [`Style`].
-- `Styled::style_mut(&self) -> &mut Style`: The taffy style the modifiers write; also an escape hatch for the rest.
+- `Styled::style_mut(&mut self) -> &mut Style`: The taffy style the modifiers write; also an escape hatch for the rest.
 - `Styled::padding(self, p: f32) -> Self`: Space between the box's edges and its children on all sides, logical px.
 - `Styled::padding_xy(self, x: f32, y: f32) -> Self`: Padding of `x` left and right and `y` top and bottom, logical px.
 - `Styled::padding_top(self, p: f32) -> Self`: Padding on the top only, logical px, over what `padding` or `padding_xy` set before it, e.g. clearing the status bar.
@@ -489,10 +489,10 @@ Every public function, method and type, with the first sentence of its docs. Gen
 - `struct Layer(usize)`: One of a [`MapBuilder`]'s layers.
 - `MapBuilder::new(lat: f64, lon: f64) -> Self`: A map centred on `lat`, `lon` in degrees.
 - `MapBuilder::point(&self, lat: f64, lon: f64) -> Point`: `lat`, `lon` in metres east and south of the origin; an equirectangular projection, fine for a city.
-- `MapBuilder::layer(&self, color: Color, min_scale: f32) -> Layer`: A layer drawn in `color`, hidden while zoomed out below `min_scale` logical px per metre (0 always shows it).
-- `MapBuilder::area(&self, layer: Layer, outers: &[Vec<Point>], holes: &[Vec<Point>])`: A filled area, e.g. an OSM multipolygon: `outers` filled, `holes` cut out of them.
-- `MapBuilder::line(&self, layer: Layer, points: &[Point], width: f32)`: A line `width` metres wide through `points`, with round caps and bevelled joins.
-- `MapBuilder::label(&self, layer: Layer, points: &[Point], text: &Text, font: Font, s: &str, size: f32) -> bool`: `s` at `size` metres along the polyline, e.g. a street's name inside it: centred, reading left to right, each glyph turned to the line under its middle.
+- `MapBuilder::layer(&mut self, color: Color, min_scale: f32) -> Layer`: A layer drawn in `color`, hidden while zoomed out below `min_scale` logical px per metre (0 always shows it).
+- `MapBuilder::area(&mut self, layer: Layer, outers: &[Vec<Point>], holes: &[Vec<Point>])`: A filled area, e.g. an OSM multipolygon: `outers` filled, `holes` cut out of them.
+- `MapBuilder::line(&mut self, layer: Layer, points: &[Point], width: f32)`: A line `width` metres wide through `points`, with round caps and bevelled joins.
+- `MapBuilder::label(&mut self, layer: Layer, points: &[Point], text: &Text, font: Font, s: &str, size: f32) -> bool`: `s` at `size` metres along the polyline, e.g. a street's name inside it: centred, reading left to right, each glyph turned to the line under its middle.
 - `MapBuilder::build(self) -> MapData`: Cuts every layer at each level of detail into quadtree cells of at most 128 segments.
 - `struct MapData`: Geometry ready to draw, from [`MapBuilder::build`] or [`MapData::from_bytes`].
 - `MapData::to_bytes(&self) -> Vec<u8>`: The map as [`MapData::from_bytes`] reads it, little-endian: `DFM2`, the bounds as four f32; a u32 count of layers and for each its color as four f32 and a u32 of the level drawn in place of each, four bits a level; a u32 count of tiles and for each its cell as four f32, min_scale, a u32 of its layer and (high byte, 255 for labels) level and a u32 length of its geometry; then each tile's geometry as the crate's `encode` writes it.
@@ -507,3 +507,86 @@ Every public function, method and type, with the first sentence of its docs. Gen
 - `Map::overlay(self, f: impl Fn(&mut PaintCx, &dyn Fn(Point) -> Point) + 'static) -> Self`: Paints over the map, given a function from map points to logical px, e.g. to draw markers that keep their size while zooming.
 - `Map::on_tap(self, f: impl Fn(&mut EventCx, Point) + 'static) -> Self`: Runs on a tap that didn't pan or pinch, with the map point under it in [`MapBuilder::point`] metres.
 - `Map::on_tap_scaled(self, f: impl Fn(&mut EventCx, Point, f32) + 'static) -> Self`: [`Map::on_tap`], also given the scale in logical px per metre, e.g. to take taps within a few px of a marker.
+
+## dfui-plot
+
+### libs/plot/src/lib.rs
+
+- `enum Geom`: How a layer draws its summarized data.
+- `enum Stat`: How a layer summarizes rows that share a group and x before drawing.
+- `struct Layer<T>`: A geom with its aesthetics and stat; see [`line()`], [`point`], [`bar`], [`boxplot`] and [`candle`].
+- `fn line<T>() -> Layer<T>`: A line through each group's points, sharp at the samples.
+- `fn point<T>() -> Layer<T>`
+- `fn bar<T>() -> Layer<T>`
+- `fn boxplot<T>() -> Layer<T>`: Box and whiskers of the y values at each x.
+- `fn candle<T>() -> Layer<T>`: Candlesticks; set [`Layer::ohlc`].
+- `Layer::x(self, f: impl Fn(&T) -> f64 + 'static) -> Self`: Position along x; the row's index without it.
+- `Layer::y(self, f: impl Fn(&T) -> f64 + 'static) -> Self`
+- `Layer::ohlc(self, f: impl Fn(&T) -> [f64; 4] + 'static) -> Self`: Open, high, low and close, for [`candle`].
+- `Layer::group(self, f: impl Fn(&T) -> u64 + 'static) -> Self`: Splits rows into series, each its own line and color.
+- `Layer::stat(self, stat: Stat) -> Self`
+- `Layer::color(self, ink: impl Into<Ink>) -> Self`: One color for every group.
+- `Layer::filter(self, keep: impl Fn(&T) -> bool + 'static) -> Self`: Only the rows `keep` accepts, so layers can share one data set.
+- `Layer::name(self, name: impl Into<String>) -> Self`: Lists the layer in the plot's legend under `name`.
+- `Layer::smooth(self) -> Self`: A line rounded through its samples instead of sharp at them.
+- `Layer::width(self, w: f32) -> Self`: Line width, logical px.
+- `Layer::gap(self, dx: f64) -> Self`: Breaks a line where neighbouring x values are more than `dx` apart, e.g. across a night without samples, instead of joining them.
+- `Layer::radius(self, r: f32) -> Self`: Point radius, or a bar's corner radius, logical px.
+- `fn plot<T: 'static>(data: &Rc<[T]>) -> Plot<T>`: A plot of `data`; add [`Layer`]s with [`Plot::layer`].
+- `struct Plot<T>`: See [`plot`].
+- `Plot::layer(self, l: Layer<T>) -> Self`: Drawn over the layers added before it.
+- `Plot::x_range(self, r: Range<f64>) -> Self`: Fixes the x axis instead of fitting the data.
+- `Plot::y_range(self, r: Range<f64>) -> Self`
+- `Plot::x_label(self, s: impl Into<String>) -> Self`
+- `Plot::y_label(self, s: impl Into<String>) -> Self`
+- `Plot::x_time(self) -> Self`: Reads x as wall-clock seconds, e.g. Unix time shifted to local time: ticks fall on whole minutes, hours, days or weeks (on Mondays) and read `HH:MM`, or `D.M.` at midnight; [`Plot::x_format`] relabels them.
+- `Plot::x_format(self, f: impl Fn(f64, f64) -> String + 'static) -> Self`: Labels the x ticks with `f(value, step)`, `step` being the distance between ticks, instead of the number.
+- `Plot::y_format(self, f: impl Fn(f64, f64) -> String + 'static) -> Self`: Labels the y ticks with `f(value, step)`, e.g. `|v, _| format!("{v} %")`.
+- `Plot::vline(self, name: impl Into<String>, x: f64, color: impl Into<Ink>) -> Self`: A vertical line at `x` across the plot, e.g. "today"; listed in the legend unless `name` is empty.
+- `Plot::hline(self, name: impl Into<String>, y: f64, color: impl Into<Ink>) -> Self`: A horizontal line at `y` across the plot, e.g. a target; listed in the legend unless `name` is empty.
+
+## dfui-media
+
+### libs/media/src/convert.rs
+
+- `struct Shown`: A converted frame; its texture goes back to the pool once every clone drops.
+
+### libs/media/src/lib.rs
+
+- `fn codecs() -> &'static str`: What the server may send this player as is, for a stream request's `codecs`: H.264 and AAC always, HEVC (10-bit too) where the hardware decodes it or the CPU is fast enough to.
+
+### libs/media/src/mp4.rs
+
+- `struct Track`
+- `enum Codec`
+- `enum Kind`
+- `struct Sample`
+- `struct Reader<R>`
+- `Reader::new(r: R) -> io::Result<Reader<R>>`: Reads up to the end of `moov`, which lists the tracks.
+- `Reader::sample(&mut self) -> io::Result<Option<Sample>>`: The next sample in decode order across tracks; `None` at the end of the stream.
+
+### libs/media/src/player.rs
+
+- `struct Player(Arc<Handle>)`: Plays one fragmented MP4 stream (H.264 + AAC): demuxes, decodes in hardware and plays the sound, on its own threads.
+- `Player::new(source: impl Read + Send + 'static, start: f64) -> Player`: Starts playing `source`, a stream that begins `start` seconds into the movie.
+- `Player::position(&self) -> f64`: Position in the movie, seconds.
+- `Player::paused(&self) -> bool`
+- `Player::set_paused(&self, paused: bool)`
+- `Player::set_volume(&self, v: f32)`: Linear gain, 1 is unchanged.
+- `Player::error(&self) -> Option<String>`: Why playback stopped, if it failed.
+- `Player::ended(&self) -> bool`: Everything in the stream has been shown and heard, or playback failed.
+- `Player::frame(&self) -> Option<Shown>`: The frame to show now, moving on as the clock passes the next one's time.
+
+### libs/media/src/widget.rs
+
+- `struct Video`: A [`Player`]'s picture, fitted into the widget's box over black.
+- `fn video(player: &Player) -> Video`: Fills its parent unless sized otherwise.
+
+## dfui-bevy
+
+### libs/bevy/src/lib.rs
+
+- `struct DfuiPlugin<A>`: Runs the dfui app that `make` builds over the primary window.
+- `DfuiPlugin::new(make: impl FnOnce() -> A + Send + 'static) -> Self`
+- `struct Dfui<A: DfuiApp>`: The running app, a non-send resource: read it with `NonSendMut<Dfui<A>>` and change it with [`Embedded::app`].
+- `struct UiTookInput(pub bool)`: Whether the UI took input this frame, so game systems should ignore it.
