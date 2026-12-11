@@ -1,7 +1,8 @@
 //! Converts SVG icons into the binary paths `dfui::Shape::from_bytes` reads, so apps bundle
 //! native shapes and parse no SVG at runtime.
 //!
-//! `svg2path <file.svg | dir> <out dir>` writes `<name>.path` for each SVG. usvg resolves the
+//! `svg2path <file.svg | dir> <out dir>` writes `<name>.path` for each SVG, and
+//! `svg2path <file.svg> <out.path>` writes that one file. usvg resolves the
 //! document (shapes, transforms, arcs, viewBox) into paths; strokes become filled outlines, and
 //! cubics the quadratics dfui draws.
 //!
@@ -25,9 +26,10 @@ const CUBIC_SPLIT: usize = 4;
 fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [input, out] = args.as_slice() else {
-        return Err("usage: svg2path <file.svg | dir> <out dir>".into());
+        return Err(
+            "usage: svg2path <file.svg | dir> <out dir> | svg2path <file.svg> <out.path>".into(),
+        );
     };
-    fs::create_dir_all(out)?;
     let input = Path::new(input);
     let mut files: Vec<PathBuf> = match input.is_dir() {
         true => fs::read_dir(input)?
@@ -42,11 +44,22 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     for f in files {
         let bytes = convert(&fs::read(&f)?).map_err(|e| format!("{}: {e}", f.display()))?;
-        let name = f.file_stem().unwrap().to_string_lossy().into_owned();
-        fs::write(Path::new(out).join(format!("{name}.path")), &bytes)?;
-        println!("{name}: {} bytes", bytes.len());
+        let target = target(&f, input.is_dir(), Path::new(out));
+        if let Some(dir) = target.parent() {
+            fs::create_dir_all(dir)?;
+        }
+        fs::write(&target, &bytes)?;
+        println!("{}: {} bytes", target.display(), bytes.len());
     }
     Ok(())
+}
+
+/// Where `svg` goes: `out` itself for a single file named `*.path`, else `<name>.path` in `out`.
+fn target(svg: &Path, from_dir: bool, out: &Path) -> PathBuf {
+    if !from_dir && out.extension().is_some_and(|e| e == "path") {
+        return out.to_path_buf();
+    }
+    out.join(svg.with_extension("path").file_name().unwrap())
 }
 
 fn convert(svg: &[u8]) -> Result<Vec<u8>, usvg::Error> {
@@ -172,6 +185,20 @@ fn cubic(c: [Point; 4], out: &mut Vec<Quad>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn writes_a_single_svg_to_the_named_file() {
+        let at = |svg: &str, dir, out: &str| target(Path::new(svg), dir, Path::new(out));
+        assert_eq!(
+            at("i/a.svg", false, "assets/b.path"),
+            Path::new("assets/b.path")
+        );
+        assert_eq!(at("i/a.svg", false, "assets"), Path::new("assets/a.path"));
+        assert_eq!(
+            at("i/a.svg", true, "assets/x.path"),
+            Path::new("assets/x.path/a.path")
+        );
+    }
 
     /// Winding number at `p`, counting crossings of a ray toward +x against each quad's
     /// control polygon; close enough for these straight-edged checks.

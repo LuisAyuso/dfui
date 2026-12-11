@@ -4,8 +4,9 @@ dfui has no SVG parser. `svg2path` converts icons ahead of time into `.path`
 files that the app bundles; commit them, and rerun it when an SVG changes.
 
 ```sh
-cargo run -p svg2path -- icons/ assets/icons/   # a file or a directory
-cargo install --path tools/svg2path             # for use outside this repo
+cargo run -p svg2path -- icons/ assets/icons/             # a directory, or one file
+cargo run -p svg2path -- icons/close.svg assets/close.path  # one file, named
+cargo install --git https://github.com/LuisAyuso/dfui svg2path  # for use in an app's repo
 ```
 
 Build each `Shape` once and keep it, for example in the `App`, to avoid parsing
