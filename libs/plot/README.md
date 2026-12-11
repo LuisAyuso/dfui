@@ -31,6 +31,11 @@ plot(&rows)
   rows, so several layers can share one data set; ungrouped layers take
   palette colors in layer order. `vline`/`hline` draw reference lines
   across the plot, named in the legend too.
+- Axes: `.x_time()` reads x as wall-clock seconds, with ticks on whole
+  minutes, hours, days or Mondays labelled `HH:MM`, or `D.M.` at midnight;
+  `.x_format(..)` and `.y_format(..)` label ticks from their value and step.
+- Gaps: `.gap(dx)` on a line breaks it where neighbouring x values are more
+  than `dx` apart, e.g. a night without samples.
 - Data changes: build the plot from fresh rows on each rebuild, e.g. inside
   `watch(&notifier, ..)`.
 - Long lines are thinned to each pixel column's envelope before stroking.

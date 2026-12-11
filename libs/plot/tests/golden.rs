@@ -72,3 +72,28 @@ fn legend_and_rules() {
         &RgbaImage::from_raw(p.width, p.height, p.rgba).unwrap(),
     );
 }
+
+/// Three days of samples from 06:30 to 22:00, on a time axis with the nights left open.
+fn days() -> Element {
+    let start = 19_723.0 * 86_400.0;
+    let rows: Rc<[(f64, f64)]> = (0..3 * 96)
+        .map(|i| start + i as f64 * 900.0)
+        .filter(|t| (23_400.0..79_200.0).contains(&t.rem_euclid(86_400.0)))
+        .map(|t| (t, 50.0 + 40.0 * (t / 10_000.0).sin()))
+        .collect();
+    let p = plot(&rows)
+        .layer(line().x(|r: &(f64, f64)| r.0).y(|r| r.1).gap(7200.0))
+        .x_time()
+        .y_range(0.0..100.0)
+        .y_format(|v, _| format!("{v} %"));
+    column([p.into()]).padding(8.0).fill().into()
+}
+
+#[test]
+fn time_axis_and_gaps() {
+    let p = dfui::snapshot(days, (720, 300), 2.0);
+    check(
+        "time_axis_and_gaps",
+        &RgbaImage::from_raw(p.width, p.height, p.rgba).unwrap(),
+    );
+}

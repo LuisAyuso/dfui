@@ -27,6 +27,38 @@ type Num<T> = Rc<dyn Fn(&T) -> f64>;
 type Ohlc<T> = Rc<dyn Fn(&T) -> [f64; 4]>;
 type Group<T> = Rc<dyn Fn(&T) -> u64>;
 type Keep<T> = Rc<dyn Fn(&T) -> bool>;
+/// A tick label from the tick's value and the step between ticks.
+type Format = Rc<dyn Fn(f64, f64) -> String>;
+
+const MINUTE: f64 = 60.0;
+const HOUR: f64 = 3600.0;
+const DAY: f64 = 86_400.0;
+const WEEK: f64 = 7.0 * DAY;
+/// Steps a time axis ticks at, seconds; past the last, whole multiples of it.
+const TIME_STEPS: [f64; 22] = [
+    1.0,
+    2.0,
+    5.0,
+    10.0,
+    15.0,
+    30.0,
+    MINUTE,
+    2.0 * MINUTE,
+    5.0 * MINUTE,
+    10.0 * MINUTE,
+    15.0 * MINUTE,
+    30.0 * MINUTE,
+    HOUR,
+    2.0 * HOUR,
+    3.0 * HOUR,
+    6.0 * HOUR,
+    12.0 * HOUR,
+    DAY,
+    2.0 * DAY,
+    WEEK,
+    2.0 * WEEK,
+    4.0 * WEEK,
+];
 
 /// How a layer draws its summarized data.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -106,6 +138,7 @@ pub struct Layer<T> {
     filter: Option<Keep<T>>,
     color: Option<Ink>,
     name: Option<String>,
+    gap: Option<f64>,
 }
 
 fn layer<T>(geom: Geom, stat: Stat) -> Layer<T> {
@@ -119,6 +152,7 @@ fn layer<T>(geom: Geom, stat: Stat) -> Layer<T> {
         filter: None,
         color: None,
         name: None,
+        gap: None,
     }
 }
 
@@ -215,6 +249,13 @@ impl<T> Layer<T> {
         self
     }
 
+    /// Breaks a line where neighbouring x values are more than `dx` apart,
+    /// e.g. across a night without samples, instead of joining them.
+    pub fn gap(mut self, dx: f64) -> Self {
+        self.gap = Some(dx);
+        self
+    }
+
     /// Point radius, or a bar's corner radius, logical px.
     pub fn radius(mut self, r: f32) -> Self {
         match &mut self.geom {
@@ -257,6 +298,11 @@ impl<T> Layer<T> {
             .map(|run| summarize(self.stat, run))
             .collect()
     }
+}
+
+/// The pieces a line is drawn in: one per group, split where x jumps by more than `gap`.
+fn runs(d: &[Datum], gap: Option<f64>) -> impl Iterator<Item = &[Datum]> {
+    d.chunk_by(move |a, b| a.group == b.group && gap.is_none_or(|g| b.x - a.x <= g))
 }
 
 fn summarize(stat: Stat, run: &[Datum]) -> Datum {
@@ -317,6 +363,50 @@ fn ticks(lo: f64, hi: f64, n: usize) -> (Vec<f64>, f64) {
     let first = (lo / step).ceil() as i64;
     let last = (hi / step).floor() as i64;
     ((first..=last).map(|i| i as f64 * step).collect(), step)
+}
+
+/// Ticks on time-friendly steps inside `lo..hi` seconds, about `n` of them, and their step.
+fn time_ticks(lo: f64, hi: f64, n: usize) -> (Vec<f64>, f64) {
+    let raw = (hi - lo) / n.max(1) as f64;
+    let last = TIME_STEPS[TIME_STEPS.len() - 1];
+    let step = TIME_STEPS
+        .into_iter()
+        .find(|&s| s >= raw)
+        .unwrap_or_else(|| (raw / last).ceil() * last);
+    // Day 0 of Unix time was a Thursday; weeks start on Monday, day 4.
+    let offset = if step % WEEK == 0.0 { 4.0 * DAY } else { 0.0 };
+    let first = ((lo - offset) / step).ceil() as i64;
+    let end = ((hi - offset) / step).floor() as i64;
+    (
+        (first..=end).map(|i| i as f64 * step + offset).collect(),
+        step,
+    )
+}
+
+/// `HH:MM` (`HH:MM:SS` below a minute's step), or `D.M.` at midnight.
+fn time_label(v: f64, step: f64) -> String {
+    let secs = v.rem_euclid(DAY).round() as i64;
+    if secs == 0 || secs == DAY as i64 {
+        let (_, m, d) = civil((v / DAY).round() as i64);
+        return format!("{d}.{m}.");
+    }
+    let (h, m, s) = (secs / 3600, secs / 60 % 60, secs % 60);
+    match step < MINUTE {
+        true => format!("{h:02}:{m:02}:{s:02}"),
+        false => format!("{h:02}:{m:02}"),
+    }
+}
+
+/// Year, month and day of `days` since 1970-01-01 (Hinnant's `civil_from_days`).
+fn civil(days: i64) -> (i64, u32, u32) {
+    let z = days + 719_468;
+    let (era, doe) = (z.div_euclid(146_097), z.rem_euclid(146_097));
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+    (yoe + era * 400 + i64::from(m <= 2), m, d)
 }
 
 fn label(v: f64, step: f64) -> String {
@@ -409,6 +499,9 @@ pub fn plot<T: 'static>(data: &Rc<[T]>) -> Plot<T> {
         y_range: None,
         x_label: None,
         y_label: None,
+        x_time: false,
+        x_format: None,
+        y_format: None,
         rules: Vec::new(),
         style: Style {
             size: Size {
@@ -428,6 +521,9 @@ pub struct Plot<T> {
     y_range: Option<Range<f64>>,
     x_label: Option<String>,
     y_label: Option<String>,
+    x_time: bool,
+    x_format: Option<Format>,
+    y_format: Option<Format>,
     rules: Vec<Rule>,
     style: Style,
 }
@@ -465,6 +561,27 @@ impl<T> Plot<T> {
 
     pub fn y_label(mut self, s: impl Into<String>) -> Self {
         self.y_label = Some(s.into());
+        self
+    }
+
+    /// Reads x as wall-clock seconds, e.g. Unix time shifted to local time:
+    /// ticks fall on whole minutes, hours, days or weeks (on Mondays) and
+    /// read `HH:MM`, or `D.M.` at midnight; [`Plot::x_format`] relabels them.
+    pub fn x_time(mut self) -> Self {
+        self.x_time = true;
+        self
+    }
+
+    /// Labels the x ticks with `f(value, step)`, `step` being the distance
+    /// between ticks, instead of the number.
+    pub fn x_format(mut self, f: impl Fn(f64, f64) -> String + 'static) -> Self {
+        self.x_format = Some(Rc::new(f));
+        self
+    }
+
+    /// Labels the y ticks with `f(value, step)`, e.g. `|v, _| format!("{v} %")`.
+    pub fn y_format(mut self, f: impl Fn(f64, f64) -> String + 'static) -> Self {
+        self.y_format = Some(Rc::new(f));
         self
     }
 
@@ -616,10 +733,23 @@ impl<T: 'static> Widget for Plot<T> {
             .unwrap_or_else(|| pad(y[0]..y[1], 0.05));
 
         let r = cx.rect;
-        let (xt, xs) = ticks(xr.start, xr.end, (r.w / 80.0).max(2.0) as usize);
+        let x_ticks = if self.x_time { time_ticks } else { ticks };
+        let (xt, xs) = x_ticks(xr.start, xr.end, (r.w / 80.0).max(2.0) as usize);
         let (yt, ys) = ticks(yr.start, yr.end, (r.h / 50.0).max(2.0) as usize);
+        let x_label = |v: f64| match (&self.x_format, self.x_time) {
+            (Some(f), _) => f(v, xs),
+            (None, true) => time_label(v, xs),
+            (None, false) => label(v, xs),
+        };
         let line_h = cx.measure("0", Font::DEFAULT, FONT, None).height;
-        let y_labels: Vec<String> = yt.iter().map(|&v| label(v, ys)).collect();
+        let y_labels: Vec<String> = yt
+            .iter()
+            .map(|&v| {
+                self.y_format
+                    .as_ref()
+                    .map_or_else(|| label(v, ys), |f| f(v, ys))
+            })
+            .collect();
         let label_w = y_labels
             .iter()
             .map(|s| cx.measure(s, Font::DEFAULT, FONT, None).width)
@@ -671,7 +801,7 @@ impl<T: 'static> Widget for Plot<T> {
             );
         }
         for v in &xt {
-            let (p, s) = (px(*v), label(*v, xs));
+            let (p, s) = (px(*v), x_label(*v));
             cx.fill(Rect::new(p - 0.5, area.y, 1.0, area.h), 0.0, divider);
             let w = cx.measure(&s, Font::DEFAULT, FONT, None).width;
             cx.text(
@@ -714,7 +844,7 @@ impl<T: 'static> Widget for Plot<T> {
                         smooth: round,
                         width,
                     } => {
-                        for run in d.chunk_by(|a, b| a.group == b.group) {
+                        for run in runs(d, l.gap) {
                             let c = color(cx, run[0].group);
                             let pts: Vec<Point> = run.iter().map(|d| [px(d.x), py(d.y)]).collect();
                             let pts = decimate(&pts);
@@ -848,6 +978,36 @@ mod tests {
         let d = line::<f64>().y(|v| *v).filter(|v| *v > 0.0).compute(&rows);
         let xy: Vec<(f64, f64)> = d.iter().map(|d| (d.x, d.y)).collect();
         assert_eq!(xy, [(0.0, 1.0), (2.0, 3.0)]);
+    }
+
+    #[test]
+    fn time_ticks_fall_on_hours_days_and_mondays() {
+        let (t, s) = time_ticks(6.0 * HOUR, 22.0 * HOUR, 4);
+        assert_eq!(s, 6.0 * HOUR);
+        assert_eq!(t, [6.0 * HOUR, 12.0 * HOUR, 18.0 * HOUR]);
+        assert_eq!(time_label(t[0], s), "06:00");
+        let (t, s) = time_ticks(0.5 * DAY, 3.5 * DAY, 3);
+        assert_eq!((t.len(), s), (3, DAY));
+        assert_eq!(time_label(t[0], s), "2.1.");
+        // 2024-01-01 was a Monday, 19723 days after 1970-01-01.
+        let (t, s) = time_ticks(19_700.0 * DAY, 19_760.0 * DAY, 5);
+        assert_eq!(s, 2.0 * WEEK);
+        assert!(
+            t.iter().all(|&v| (v / DAY - 19_723.0) % 7.0 == 0.0),
+            "Mondays"
+        );
+        assert_eq!(time_label(19_723.0 * DAY, s), "1.1.");
+        assert_eq!(civil(-1), (1969, 12, 31));
+        assert_eq!(time_label(90.0, 30.0), "00:01:30");
+    }
+
+    #[test]
+    fn gap_splits_a_line() {
+        let rows = [0.0, 1.0, 2.0, 10.0, 11.0];
+        let d = line::<f64>().x(|v| *v).y(|v| *v).compute(&rows);
+        let lens = |gap| runs(&d, gap).map(<[Datum]>::len).collect::<Vec<_>>();
+        assert_eq!(lens(None), [5]);
+        assert_eq!(lens(Some(1.0)), [3, 2]);
     }
 
     #[test]
