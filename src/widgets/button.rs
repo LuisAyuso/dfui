@@ -119,9 +119,11 @@ impl Button {
         self.on_click = Some(Box::new(f));
         self
     }
-    /// Background color; [`Role::Accent`] by default.
+    /// Background color; [`Role::Accent`] by default. Text and icons inside
+    /// that keep their default color take one that reads on it.
     pub fn color(mut self, c: impl Into<Ink>) -> Self {
         self.color = c.into();
+        self.emphasis.2 = on(self.color);
         self
     }
     /// Corner radius, logical px; 8 by default.
@@ -153,6 +155,27 @@ impl Button {
     pub fn enabled(mut self, on: bool) -> Self {
         self.enabled = on;
         self
+    }
+}
+
+/// The content ink that reads on a button filled with `fill`.
+fn on(fill: Ink) -> Ink {
+    match fill {
+        Ink::Role(Role::Accent) => Role::OnAccent.into(),
+        Ink::Role(Role::Inverse | Role::Ink | Role::Muted) => Role::OnInverse.into(),
+        Ink::Role(_) | Ink::Content => Role::Ink.into(),
+        Ink::Fixed(c) => {
+            let lin = |v: f32| match v <= 0.04045 {
+                true => v / 12.92,
+                false => ((v + 0.055) / 1.055).powf(2.4),
+            };
+            let l = 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
+            // Above this, black contrasts more than white (WCAG).
+            match l > 0.179 {
+                true => Color::BLACK.into(),
+                false => Color::WHITE.into(),
+            }
+        }
     }
 }
 
@@ -228,5 +251,37 @@ impl Widget for Button {
         if fire && let Some(f) = &self.on_click {
             f(cx);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::widgets::text;
+
+    #[test]
+    fn content_reads_on_the_fill() {
+        let ink = |b: Button| b.emphasis.2;
+        assert_eq!(ink(button(text("x"))), Role::OnAccent.into());
+        assert_eq!(
+            ink(button(text("x")).color(Role::Surface)),
+            Role::Ink.into()
+        );
+        assert_eq!(
+            ink(button(text("x")).color(Role::Inverse)),
+            Role::OnInverse.into()
+        );
+        assert_eq!(
+            ink(button(text("x")).color(Color::hex(0xe1e3ea))),
+            Color::BLACK.into()
+        );
+        assert_eq!(
+            ink(button(text("x")).color(Color::hex(0x3b6fe0))),
+            Color::WHITE.into()
+        );
+        assert_eq!(
+            ink(button(text("x")).color(Role::Selected).list_item()),
+            Role::Ink.into()
+        );
     }
 }
