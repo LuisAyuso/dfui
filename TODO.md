@@ -40,10 +40,12 @@ screen ~2.6 ms GPU; the GPU likely clocks higher at 120 Hz.
       palette by layer index, so series split into layers keep their color.
 - [ ] Stable colors per group: grouped layers still color by rank among
       the groups present, so a missing group shifts the rest.
-- [ ] x tick formatter, e.g. dates or years without the `.0`.
+- [x] Tick labels: `Plot::x_format`/`y_format` from value and step, and a
+      time axis (`Plot::x_time`) on whole minutes, hours, days or Mondays.
+- [x] `Layer::gap(dx)`: a line breaks where x jumps, e.g. overnight.
 - [ ] Hover crosshair and tooltip, pan and zoom with a reset (double click).
 - [ ] Linked x axes between plots, for a tall chart over a short one.
-- [ ] Facets, per-layer data, area and stacked bars, log and time scales.
+- [ ] Facets, per-layer data, area and stacked bars, log scales.
 - [x] `cargo bench -p dfui-plot` (800×500, two groups): bar/boxplot stats
       stay cheap (100k rows: ~1.8/3.8 ms); lines are bound by outline band
       building, ~1.6 ms at 1k rows, ~9 ms at 10k after one-pass bands.
@@ -108,7 +110,7 @@ Text:
 - [x] `Font::BOLD` (bundled DejaVu Sans Bold).
 - [x] `text_input(..).password()`: a dot per char, no copy or cut.
 - [x] Input type hints for the Android keyboard: `text_input(..).keyboard(..)`
-      (text, number, email, password); password fields turn off learning.
+      (text, number, email, url, password); password fields turn off learning.
 
 Widgets:
 
@@ -343,8 +345,8 @@ replaced egui's repaint polling with a `Notifier`. What it hand-rolled:
 - [ ] Async results into a model: the app drains an mpsc channel inside its
       `watch` build. A documented pattern (or a channel source that applies
       results to a `stateful`) for "spawn work, merge result into app state".
-- [ ] dfui-plot gaps, see that section: tick formatter, pan/zoom, linked
-      axes (legend, reference lines and per-layer filters are done).
+- [ ] dfui-plot gaps, see that section: pan/zoom, linked axes (legend,
+      reference lines, filters and tick formatters are done).
 
 ## Findings from a fifth app
 
@@ -393,6 +395,42 @@ and the app worked around the rest:
       icon resources, and has to know cargo-apk needs `--lib` next to a
       desktop `main.rs`. An `android_main!(App)` macro and a template
       (with "Release template" above) would make it a few lines.
+
+## Findings from a sixth app
+
+From baeder (github.com/LuisAyuso/baeder): occupancy of Innsbruck's pools
+over time, a list and `dfui-plot` charts on the phone, with a settings page
+and an offline cache. `stream_builder` + `polled` + `Latest` carried all the
+networking, and the charts were a few lines each. What it ran into:
+
+- [x] Time on a plot's x axis: only plain numbers, so the app plotted
+      "days ago" (−30…0). `Plot::x_time`, `x_format`, `y_format`.
+- [x] Lines bridged the nights without samples; the app split them with a
+      group per day plus `.color` so the groups kept one color.
+      `Layer::gap`.
+- [x] `docs/api.md` didn't list dfui-plot (nor dfui-media, dfui-bevy), and
+      it wrote `&mut self` methods as `&self` (`Bench::event`), so code
+      written from it didn't compile.
+- [x] `svg2path icon.svg out/icon.path` made a directory named
+      `icon.path`; a single file can now be written under its own name,
+      and `cargo install --git` installs the tool without a checkout.
+- [x] `button(..).color(Role::Surface)` kept white text: the content ink
+      stayed `OnAccent` whatever the fill, so every caller (the dialog's
+      Cancel too) colored its text by hand. `color` now picks a content ink
+      that reads on the fill.
+- [x] `Keyboard::Url` for a server address field.
+- [ ] Bucketed stats next to raw x: a `Stat::Mean` line over hourly buckets
+      plotted beside exact times needs the app to centre the buckets
+      (`floor + 0.5`); a `Layer::bin(width)` could do it.
+- [ ] Header actions: `page` has `back` and `menu` on the left but nothing on
+      the right; a settings gear took a `row([heading, spacer, icon_button])`
+      as the title.
+- [ ] A writable app directory: the app took `AndroidApp::internal_data_path`
+      and an XDG fallback on the desktop by hand to keep settings and a
+      cache. A `dfui::data_dir()` would save every app that.
+- [ ] `Bench::settle` doesn't wait for `blocking` work, which runs on real
+      threads while the bench clock is virtual; screenshots of loaded data
+      needed `thread::sleep` and `advance` in a loop.
 
 ## From the code review
 - [x] Shape storage: equal shapes share one copy, and shapes not drawn for 600
