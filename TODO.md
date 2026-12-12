@@ -498,7 +498,9 @@ no dives into dfui's source and 30% less code. What's left:
 - [x] Live-phase CPU "rose" from 37 to 53–57 ms/s: a low first sample.
       Interleaved runs put the original app at 49–56 on dfui before and
       after `fe4b9ea`, level with the reruns. Profiling showed 12% of the
-      CPU in SipHash on node-id maps; `IdMap` cut live CPU ~15%.
+      CPU in SipHash on node-id maps; `IdMap` (`0abb6ed`) took the
+      same app's live-phase median from 52 to 47 ms/s over 5 alternating
+      runs, with filter and drawer unchanged within the ±8 noise.
 - [ ] Node ids are still derived with `DefaultHasher` (SipHash) per node
       per frame in `layout::flatten`, and text caches key by SipHash too;
       a cheaper mix there is the next slice of that 12%.
