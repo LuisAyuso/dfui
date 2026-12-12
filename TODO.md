@@ -431,6 +431,31 @@ networking, and the charts were a few lines each. What it ran into:
       threads while the bench clock is virtual; screenshots of loaded data
       needed `thread::sleep` and `advance` in a loop.
 
+## Findings from a framework comparison
+
+From uibench (~/code/uibench): one agent per framework built the same fleet
+monitor in dfui, egui, iced and Slint. dfui used the least CPU on live
+updates (37 ms/s against 51–999) but its agent spent the most tokens (160k
+against 96–116k). What it ran into:
+
+- [x] An output reporting a 0 Hz refresh rate (headless sway) made every
+      animation panic in `Duration::from_secs_f64`; it falls back to 60 Hz.
+- [ ] A non-modal side panel: `drawer` is modal, 280 px and left-edge only,
+      so a 360 px detail panel sliding in from the right was hand-rolled
+      (~40 lines). Its slide-out also only ran when opened from a handler.
+- [ ] Opacity animation on a plain box: a pulsing status dot painted
+      itself.
+- [ ] Checkbox (again, see above).
+- [ ] `progress` eases over a fixed 250 ms; no way to set the duration.
+- [ ] Initial window size: the app can't ask for 1280×800.
+- [ ] State changed from a timer or worker can't use `stateful`, so all
+      state moved into one `Arc<Mutex<Model>>` + `Notifier` + root `watch`,
+      rebuilding the whole view on each update. Docs should say which
+      pattern fits app-driven state, or `stateful` should be reachable
+      from outside a handler.
+- [ ] Memory: a bare spinner app peaks at 329 MB RSS on NVIDIA/Vulkan
+      against Slint's 164 MB on GL; see how much is the driver.
+
 ## From the code review
 - [x] Shape storage: equal shapes share one copy, and shapes not drawn for 600
       painted frames give their space back.
