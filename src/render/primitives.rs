@@ -70,6 +70,26 @@ impl Color {
         self.mix(Color::BLACK.alpha(self.a), t)
     }
 
+    /// WCAG contrast ratio between two opaque colors, 1 (none) to 21.
+    pub fn contrast(self, other: Color) -> f32 {
+        let lin = |v: f32| match v <= 0.04045 {
+            true => v / 12.92,
+            false => ((v + 0.055) / 1.055).powf(2.4),
+        };
+        let l = |c: Color| 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
+        let (a, b) = (l(self), l(other));
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+
+    /// Whichever of `a` and `b` contrasts more with `self`, e.g. dark or
+    /// white text on a badge of any color.
+    pub fn readable(self, a: Color, b: Color) -> Color {
+        match self.contrast(a) >= self.contrast(b) {
+            true => a,
+            false => b,
+        }
+    }
+
     pub(super) fn rgba(self) -> [f32; 4] {
         [self.r, self.g, self.b, self.a]
     }
@@ -271,7 +291,18 @@ pub struct Shadow {
 
 #[cfg(test)]
 mod tests {
-    use super::{Bitmap, Placer, Rect};
+    use super::{Bitmap, Color, Placer, Rect};
+
+    #[test]
+    fn readable_picks_the_higher_contrast() {
+        assert!((Color::BLACK.contrast(Color::WHITE) - 21.0).abs() < 0.01);
+        let ink = Color::hex(0x1d2030);
+        assert_eq!(
+            Color::hex(0x004572).readable(ink, Color::WHITE),
+            Color::WHITE
+        );
+        assert_eq!(Color::hex(0x7fc700).readable(ink, Color::WHITE), ink);
+    }
 
     #[test]
     fn placer_takes_the_first_free_spot() {

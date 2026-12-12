@@ -1,6 +1,6 @@
 use std::any::Any;
 
-use taffy::{FlexDirection, Style};
+use taffy::{Display, FlexDirection, Style};
 
 use super::Styled;
 use super::label::Emphasis;
@@ -20,7 +20,8 @@ pub struct Container {
     emphasis: Option<Emphasis>,
 }
 
-/// Lays `children` out left to right.
+/// Lays `children` out left to right. A child that may be absent can be an
+/// `Option`: `cond.then(|| button(..)).into()`.
 pub fn row(children: impl IntoIterator<Item = Element>) -> Container {
     Container {
         style: Style {
@@ -94,6 +95,21 @@ impl Container {
 impl From<Container> for Element {
     fn from(w: Container) -> Self {
         Element::new(w)
+    }
+}
+
+/// A child that may be absent, e.g. `row([title.into(), edit.then(|| save).into()])`.
+/// `None` takes no space and no gap, and keeps its slot so later siblings keep their state.
+impl<E: Into<Element>> From<Option<E>> for Element {
+    fn from(e: Option<E>) -> Self {
+        e.map_or_else(
+            || {
+                let mut none = spacer();
+                none.style.display = Display::None;
+                none.into()
+            },
+            Into::into,
+        )
     }
 }
 

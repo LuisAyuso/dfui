@@ -100,6 +100,8 @@ Every public function, method and type, with the first sentence of its docs. Gen
 - `Color::mix(self, to: Color, t: f32) -> Color`: `self` at `t` 0, `to` at `t` 1, blended per channel, alpha included.
 - `Color::lighten(self, t: f32) -> Color`: Moves `t` of the way to white, keeping alpha.
 - `Color::darken(self, t: f32) -> Color`: Moves `t` of the way to black, keeping alpha.
+- `Color::contrast(self, other: Color) -> f32`: WCAG contrast ratio between two opaque colors, 1 (none) to 21.
+- `Color::readable(self, a: Color, b: Color) -> Color`: Whichever of `a` and `b` contrasts more with `self`, e.g. dark or white text on a badge of any color.
 - `struct Rect`: An axis-aligned box in logical px, y growing downward.
 - `Rect::new(x: f32, y: f32, w: f32, h: f32) -> Rect`: A box with its top-left corner at `x`, `y`.
 - `Rect::contains(&self, x: f32, y: f32) -> bool`: Whether the point is inside: left and top edges count, right and bottom don't.
@@ -385,11 +387,12 @@ Every public function, method and type, with the first sentence of its docs. Gen
 
 ### src/widgets/page.rs
 
-- `fn page(title: impl Into<Element>) -> Page`: A screen: a header row (a back or menu button, then `title`) above the body, padded and filling its parent.
+- `fn page(title: impl Into<Element>) -> Page`: A screen: a header row (a back or menu button, `title`, then any actions) above the body, padded and filling its parent.
 - `fn heading(s: impl Into<String>) -> Label`: Bold text sized for a [`page`] title.
 - `struct Page`: A screen built by [`page`].
 - `Page::back(self, f: impl Fn(&mut EventCx) + 'static) -> Self`: An arrow before the title that runs `f`, which Escape and the Android back button run too, as [`on_back`] does.
 - `Page::menu(self, f: impl Fn(&mut EventCx) + 'static) -> Self`: A menu button before the title that runs `f`, e.g. showing a `drawer`.
+- `Page::action(self, e: impl Into<Element>) -> Self`: Adds `e` at the right end of the header, e.g. a settings `icon_button`.
 - `Page::child(self, e: impl Into<Element>) -> Self`: Adds `e` to the body, below the header and the children before it.
 - `Page::children<E: Into<Element>>(self, items: impl IntoIterator<Item = E>) -> Self`: Adds each of `items` to the body.
 

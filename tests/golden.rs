@@ -504,12 +504,17 @@ fn page_headers() {
                 .child(text("Stops"))
                 .into()
         },
-        (300.0, 110.0),
+        (320.0, 110.0),
     )
     .image(SCALE);
     let menu = bench(
-        || page(heading("Innsbruck Bus")).menu(|_| {}).into(),
-        (300.0, 110.0),
+        || {
+            page(heading("Innsbruck Bus"))
+                .menu(|_| {})
+                .action(icon_button(&dfui::icons::close()))
+                .into()
+        },
+        (320.0, 110.0),
     )
     .image(SCALE);
     check("page_headers", &strip(&[back, menu]));

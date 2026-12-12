@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use taffy::AlignItems;
+use taffy::{AlignItems, JustifyContent};
 
 use super::{Label, Styled, column, icon_button, on_back, row, text};
 use crate::icons;
@@ -14,14 +14,15 @@ enum Lead {
     Menu(Action),
 }
 
-/// A screen: a header row (a back or menu button, then `title`) above the
-/// body, padded and filling its parent. `title` is any widget: a
+/// A screen: a header row (a back or menu button, `title`, then any actions)
+/// above the body, padded and filling its parent. `title` is any widget: a
 /// [`heading`], or tabs.
 #[doc = example!("page")]
 pub fn page(title: impl Into<Element>) -> Page {
     Page {
         title: title.into(),
         lead: None,
+        actions: Vec::new(),
         body: Vec::new(),
     }
 }
@@ -35,6 +36,7 @@ pub fn heading(s: impl Into<String>) -> Label {
 pub struct Page {
     title: Element,
     lead: Option<Lead>,
+    actions: Vec<Element>,
     body: Vec<Element>,
 }
 
@@ -49,6 +51,12 @@ impl Page {
     /// A menu button before the title that runs `f`, e.g. showing a `drawer`.
     pub fn menu(mut self, f: impl Fn(&mut EventCx) + 'static) -> Self {
         self.lead = Some(Lead::Menu(Rc::new(f)));
+        self
+    }
+
+    /// Adds `e` at the right end of the header, e.g. a settings `icon_button`.
+    pub fn action(mut self, e: impl Into<Element>) -> Self {
+        self.actions.push(e.into());
         self
     }
 
@@ -67,23 +75,28 @@ impl Page {
 
 impl From<Page> for Element {
     fn from(p: Page) -> Element {
-        let mut items: Vec<Element> = Vec::new();
-        let mut head: Vec<Element> = Vec::new();
-        let lead = match p.lead {
+        let (lead, back) = match p.lead {
             Some(Lead::Back(f)) => {
                 let g = f.clone();
-                items.push(on_back(move |cx| g(cx)).into());
-                Some((icons::back(), f))
+                (Some((icons::back(), f)), Some(on_back(move |cx| g(cx))))
             }
-            Some(Lead::Menu(f)) => Some((icons::menu(), f)),
-            None => None,
+            Some(Lead::Menu(f)) => (Some((icons::menu(), f)), None),
+            None => (None, None),
         };
-        if let Some((shape, f)) = lead {
-            head.push(icon_button(&shape).on_click(move |cx| f(cx)).into());
-        }
-        head.push(p.title);
-        items.push(row(head).align(AlignItems::CENTER).gap(4.0).into());
-        items.extend(p.body);
-        column(items).gap(12.0).padding(16.0).fill().into()
+        let lead = lead.map(|(shape, f)| icon_button(&shape).on_click(move |cx| f(cx)));
+        let actions = (!p.actions.is_empty()).then(|| {
+            row(p.actions)
+                .gap(4.0)
+                .grow(1.0)
+                .justify(JustifyContent::END)
+        });
+        let head = row([lead.into(), p.title, actions.into()])
+            .align(AlignItems::CENTER)
+            .gap(4.0);
+        column([back.into(), head.into()].into_iter().chain(p.body))
+            .gap(12.0)
+            .padding(16.0)
+            .fill()
+            .into()
     }
 }

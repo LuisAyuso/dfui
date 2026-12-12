@@ -1,6 +1,6 @@
 //! The patterns apps are built from, driven through input events like a user.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -72,6 +72,71 @@ fn counter_rebuilds_from_its_state() {
     tap(&mut b, 20.0, 20.0);
     tap(&mut b, 20.0, 20.0);
     assert_eq!(logged().last().unwrap(), "count 2");
+}
+
+#[test]
+fn an_absent_child_takes_no_space() {
+    let mut b = run(
+        || {
+            let at = |l: &'static str| {
+                button(text(l))
+                    .on_click(move |_| log(l))
+                    .width(50.0)
+                    .height(40.0)
+            };
+            row([at("a").into(), None::<Element>.into(), at("b").into()])
+                .gap(10.0)
+                .into()
+        },
+        (200.0, 100.0),
+    );
+    tap(&mut b, 65.0, 20.0);
+    assert_eq!(logged(), ["b"]);
+}
+
+#[test]
+fn an_absent_child_keeps_later_siblings_state() {
+    let shown = Rc::new(Cell::new(false));
+    let s = shown.clone();
+    let view = move || -> Element {
+        column([
+            s.get().then(|| text("note")).into(),
+            stateful(|n: &i32, h| {
+                log(format!("count {n}"));
+                tall("+", h.with(|ui| *ui += 1))
+            })
+            .into(),
+        ])
+        .into()
+    };
+    let mut b = run(view, (200.0, 100.0));
+    tap(&mut b, 20.0, 20.0);
+    shown.set(true);
+    logged();
+    b.update(|_| {});
+    assert_eq!(logged().last().unwrap(), "count 1");
+}
+
+#[test]
+fn keyed_rows_keep_their_state_when_one_is_removed() {
+    let ids = Rc::new(RefCell::new(vec![1u64, 2, 3]));
+    let rows = ids.clone();
+    let view = move || -> Element {
+        column(rows.borrow().iter().map(|&id| {
+            Element::from(stateful(move |n: &i32, h| {
+                log(format!("{id}:{n}"));
+                tall("+", h.with(|ui| *ui += 1))
+            }))
+            .key(id)
+        }))
+        .into()
+    };
+    let mut b = run(view, (200.0, 200.0));
+    tap(&mut b, 20.0, 100.0);
+    ids.borrow_mut().remove(0);
+    logged();
+    b.update(|_| {});
+    assert_eq!(logged(), ["2:0", "3:1"]);
 }
 
 struct Form {

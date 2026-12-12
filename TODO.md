@@ -297,9 +297,9 @@ Layout and widgets:
 - [ ] A fixed `.width()` on a `container` doesn't hold when the content is
       wider (min-content wins), so badges of "3" and "STB" differ in width.
       Flex behavior, but surprising; document next to `width`.
-- [ ] Readable text on an arbitrary background: the app computes brightness
-      to pick dark or white text on each line color. `Role::OnAccent`
-      covers theme colors only; a small `Color` helper would cover the rest.
+- [x] Readable text on an arbitrary background: `bg.readable(ink, white)`
+      picks the higher WCAG contrast (`Color::contrast`). On five of
+      busapp's line colors it picks dark ink where the app uses white.
 
 Testing:
 
@@ -324,9 +324,9 @@ replaced egui's repaint polling with a `Notifier`. What it hand-rolled:
 - [x] Setter boilerplate: `Handle::with` and `Handle::set` build the
       handler, so `on_change(h.set(|ui, v| ui.x = v))` replaces
       `move |cx, v| cx.update(h, move |s: &mut S| s.x = v)`.
-- [ ] Rows of editable entries lose their state slots' meaning when one is
-      removed (state is keyed by position) and there's no id to `key` them by.
-      Document the pattern, or key by a generated id helper.
+- [x] Rows of editable entries lose their state when one is removed: key
+      each row by an id kept in the entry (`Element::key` docs, `stateful`
+      page, `keyed_rows_keep_their_state_when_one_is_removed`).
 - [ ] Checkbox: `toggle` stands in, but a form of options reads better
       with checkboxes.
 - [ ] Striped grid of plain rows: `table` needs a `Keyed` model; a
@@ -339,9 +339,9 @@ replaced egui's repaint polling with a `Notifier`. What it hand-rolled:
       doesn't know.
 - [x] A light button for list items: `Button::list_item`, see the third
       app's findings; meteo hit it too.
-- [ ] Children built conditionally: `Vec<Element>` with `push(x.into())`
-      everywhere. Accept `Option<Element>` in `row`/`column` children, or a
-      small `children![]` macro.
+- [x] Children built conditionally: an `Option` converts into an `Element`
+      (`cond.then(|| x).into()`); `None` takes no space or gap and keeps its
+      slot, so later siblings keep their state.
 - [ ] Async results into a model: the app drains an mpsc channel inside its
       `watch` build. A documented pattern (or a channel source that applies
       results to a `stateful`) for "spawn work, merge result into app state".
@@ -422,9 +422,8 @@ networking, and the charts were a few lines each. What it ran into:
 - [ ] Bucketed stats next to raw x: a `Stat::Mean` line over hourly buckets
       plotted beside exact times needs the app to centre the buckets
       (`floor + 0.5`); a `Layer::bin(width)` could do it.
-- [ ] Header actions: `page` has `back` and `menu` on the left but nothing on
-      the right; a settings gear took a `row([heading, spacer, icon_button])`
-      as the title.
+- [x] Header actions: `Page::action` adds widgets at the right end of the
+      header.
 - [ ] A writable app directory: the app took `AndroidApp::internal_data_path`
       and an XDG fallback on the desktop by hand to keep settings and a
       cache. A `dfui::data_dir()` would save every app that.

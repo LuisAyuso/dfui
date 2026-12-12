@@ -128,16 +128,6 @@ impl From<Role> for Ink {
 mod tests {
     use super::*;
 
-    fn contrast(a: Color, b: Color) -> f32 {
-        let lin = |v: f32| match v <= 0.04045 {
-            true => v / 12.92,
-            false => ((v + 0.055) / 1.055).powf(2.4),
-        };
-        let l = |c: Color| 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
-        let (a, b) = (l(a), l(b));
-        (a.max(b) + 0.05) / (a.min(b) + 0.05)
-    }
-
     #[test]
     fn default_text_roles_reach_wcag_aa() {
         let t = Theme::default();
@@ -148,7 +138,7 @@ mod tests {
             ("on_accent/accent", t.on_accent, t.accent),
             ("on_inverse/inverse", t.on_inverse, t.inverse),
         ] {
-            assert!(contrast(fg, bg) >= 4.5, "{name}: {}", contrast(fg, bg));
+            assert!(fg.contrast(bg) >= 4.5, "{name}: {}", fg.contrast(bg));
         }
     }
 }

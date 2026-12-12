@@ -8,16 +8,15 @@ fn view() -> Element {
 
 fn card(n: u32) -> Element {
     stateful(move |&open: &bool, h| {
-        let mut body = vec![text(format!("Card {n}")).size(18.0).into()];
-        if open {
-            body.push(
-                text("This text is shown from the card's own state.")
-                    .color(Color::hex(0x6b7080))
-                    .into(),
-            );
-        }
+        let body = column([
+            text(format!("Card {n}")).size(18.0).into(),
+            open.then(|| {
+                text("This text is shown from the card's own state.").color(Color::hex(0x6b7080))
+            })
+            .into(),
+        ]);
         row([
-            column(body).gap(4.0).grow(1.0).shrink(1.0).into(),
+            body.gap(4.0).grow(1.0).shrink(1.0).into(),
             button(text(if open { "Less" } else { "More" }).color(Color::WHITE))
                 .on_click(h.with(|ui| *ui = !*ui))
                 .into(),

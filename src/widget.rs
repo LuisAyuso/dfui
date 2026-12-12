@@ -122,6 +122,8 @@ impl Element {
     }
 
     /// Stable identity for state across rebuilds, e.g. items in a reorderable list.
+    /// Rows of editable entries need an id kept with each entry, given when it's
+    /// made, not its index: removing a row would hand its state to the next one.
     pub fn key(mut self, key: u64) -> Self {
         self.key = Some(key);
         self
