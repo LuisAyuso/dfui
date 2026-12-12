@@ -442,13 +442,13 @@ for the others, which the model already knows from training. Where it went:
 
 - [x] An output reporting a 0 Hz refresh rate (headless sway) made every
       animation panic in `Duration::from_secs_f64`; it falls back to 60 Hz.
-- [ ] Orientation, ~70 KB: the agent read `docs/api.md` whole (51 KB, the
-      largest single read) and `docs/architecture.md` (15 KB) before
+- [ ] Orientation, ~85 KB: the agent read `docs/api.md` whole (51 KB, the
+      largest single read) and `docs/architecture.md` (15 KB), plus README and examples, before
       writing a line. A short task-oriented entry for app authors ("which
       widget for what", the state patterns, theming, a full small app), with
       `AGENTS.md` saying to grep `api.md` rather than read it, would cover
       most of that in a few KB.
-- [ ] A side panel, ~45 KB of source: `drawer` is modal, 280 px and left
+- [ ] A side panel, ~43 KB of source: `drawer` is modal, 280 px and left
       edge only (its slide-out also only ran when opened from a handler), so
       the agent read `overlay.rs`, `layout.rs`, `widget.rs`, `button.rs` and
       the runtime's dispatch to hand-roll a 360 px right-hand panel. Gaps
@@ -459,7 +459,7 @@ for the others, which the model already knows from training. Where it went:
         `request_placement`.
   - [ ] Content on a `Layer` doesn't block pointer events below it; the
         panel hit-tests itself and calls `cx.stop()`.
-- [ ] App-driven state, ~21 KB: `stateful` can't be changed from a timer or
+- [ ] App-driven state, ~19 KB: `stateful` can't be changed from a timer or
       worker, and nothing says what to use instead; the agent read
       `stateful.rs`, `builder.rs`, the concepts page and
       `docs/async-and-state.md` before settling on `Arc<Mutex<Model>>` +
