@@ -269,6 +269,30 @@ impl<S> Clone for Handle<S> {
 
 impl<S> Copy for Handle<S> {}
 
+impl<S: 'static> Handle<S> {
+    /// A handler that applies `f` to this state, e.g. `on_click(h.with(|ui| ui.n += 1))`.
+    pub fn with(self, f: impl Fn(&mut S) + 'static) -> impl Fn(&mut EventCx) + Clone + 'static {
+        let f = Rc::new(f);
+        move |cx| {
+            let f = f.clone();
+            cx.update(self, move |ui| f(ui))
+        }
+    }
+
+    /// A handler that writes a reported value into this state, e.g.
+    /// `on_change(h.set(|ui, v| ui.query = v))`.
+    pub fn set<V: 'static>(
+        self,
+        f: impl Fn(&mut S, V) + 'static,
+    ) -> impl Fn(&mut EventCx, V) + Clone + 'static {
+        let f = Rc::new(f);
+        move |cx, v| {
+            let f = f.clone();
+            cx.update(self, move |ui| f(ui, v))
+        }
+    }
+}
+
 pub(crate) type Update = (u64, Box<dyn FnOnce(&mut State)>);
 
 /// A handler for the value a widget reports (a toggle's state, a slider's

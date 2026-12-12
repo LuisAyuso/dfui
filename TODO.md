@@ -321,9 +321,9 @@ replaced egui's repaint polling with a `Notifier`. What it hand-rolled:
       so a year couldn't be typed from "2".
 - [ ] `number_input` follow-ups: clamp on blur too (only Enter now), step
       with Up/Down or drag like egui's `DragValue`, formatting (decimals).
-- [ ] Setter boilerplate: `move |cx, v| cx.update(h, move |s: &mut S| s.x = v)`
-      per field, against egui's `&mut self.x`. A helper that turns a
-      `fn(&mut S, V)` into the handler (`h.set(|s, v| s.x = v)`) would halve it.
+- [x] Setter boilerplate: `Handle::with` and `Handle::set` build the
+      handler, so `on_change(h.set(|ui, v| ui.x = v))` replaces
+      `move |cx, v| cx.update(h, move |s: &mut S| s.x = v)`.
 - [ ] Rows of editable entries lose their state slots' meaning when one is
       removed (state is keyed by position) and there's no id to `key` them by.
       Document the pattern, or key by a generated id helper.

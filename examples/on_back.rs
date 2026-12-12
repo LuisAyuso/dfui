@@ -5,13 +5,13 @@ fn view() -> Element {
     stateful(|&inner: &bool, h| -> Element {
         if inner {
             column([
-                on_back(move |cx| cx.update(h, |s: &mut bool| *s = false)).into(),
+                on_back(h.with(|ui| *ui = false)).into(),
                 text("Details. Press Escape to go back.").into(),
             ])
             .into()
         } else {
             button(text("Open details"))
-                .on_click(move |cx| cx.update(h, |s: &mut bool| *s = true))
+                .on_click(h.with(|ui| *ui = true))
                 .into()
         }
     })

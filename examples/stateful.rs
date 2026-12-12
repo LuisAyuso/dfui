@@ -19,7 +19,7 @@ fn card(n: u32) -> Element {
         row([
             column(body).gap(4.0).grow(1.0).shrink(1.0).into(),
             button(text(if open { "Less" } else { "More" }).color(Color::WHITE))
-                .on_click(move |cx| cx.update(h, |o: &mut bool| *o = !*o))
+                .on_click(h.with(|ui| *ui = !*ui))
                 .into(),
         ])
         .gap(12.0)

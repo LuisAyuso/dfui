@@ -10,8 +10,7 @@ use dfui::widgets::{
     tree_view, wait_bar,
 };
 use dfui::{
-    Animated, App, Bitmap, Color, Element, EventCx, Font, Handle, PaintCx, Path, Rect, Scope,
-    Shadow, Widget,
+    Animated, App, Bitmap, Color, Element, Font, Handle, PaintCx, Path, Rect, Scope, Shadow, Widget,
 };
 use futures_channel::{mpsc, oneshot};
 
@@ -58,14 +57,6 @@ impl Default for Screen {
     }
 }
 
-/// Handler that applies `f` to the state behind `h`.
-fn on<S: Default + 'static>(
-    h: Handle<S>,
-    f: impl Fn(&mut S) + Copy + 'static,
-) -> impl Fn(&mut EventCx) + 'static {
-    move |cx| cx.update(h, f)
-}
-
 const PAGES: [&str; 7] = [
     "Basics", "Controls", "Focus", "Motion", "Cards", "Async", "Images",
 ];
@@ -79,7 +70,7 @@ impl Screen {
             text("dfui").font(Font::BOLD).size(28.0).color(INK).into(),
             spacer().grow(1.0).into(),
             button(text("Bench").color(INK))
-                .on_click(on(h, |s| s.bench = true))
+                .on_click(h.with(|ui| ui.bench = true))
                 .color(Color::hex(0xe8e9ef))
                 .into(),
         ])
@@ -108,7 +99,7 @@ impl Screen {
             header.into(),
             tabs(PAGES, self.tab)
                 .accent(ACCENT)
-                .on_change(move |cx, i| cx.update(h, move |s: &mut Screen| s.tab = i))
+                .on_change(h.set(|ui, v| ui.tab = v))
                 .into(),
             // Keyed per page so each keeps its own scroll offset.
             body.key(self.tab as u64),
@@ -132,7 +123,7 @@ impl Screen {
                     .placeholder("Your name")
                     .color(INK)
                     .accent(ACCENT)
-                    .on_change(move |cx, v| cx.update(h, |n: &mut String| *n = v))
+                    .on_change(h.set(|ui, v| *ui = v))
                     .grow(1.0)
                     .into(),
                 text(hi).size(18.0).color(INK).into(),
@@ -147,17 +138,17 @@ impl Screen {
                 .placeholder("Password")
                 .color(INK)
                 .accent(ACCENT)
-                .on_change(move |cx, v| cx.update(h, |p: &mut String| *p = v))
+                .on_change(h.set(|ui, v| *ui = v))
         });
 
         let counter = row([
             button(text("−").size(22.0).color(Color::WHITE))
-                .on_click(on(h, |s| s.count -= 1))
+                .on_click(h.with(|ui| ui.count -= 1))
                 .width(64.0)
                 .into(),
             text(self.count.to_string()).size(22.0).color(INK).into(),
             button(text("+").size(22.0).color(Color::WHITE))
-                .on_click(on(h, |s| s.count += 1))
+                .on_click(h.with(|ui| ui.count += 1))
                 .width(64.0)
                 .into(),
         ])
@@ -206,7 +197,7 @@ impl Screen {
             }
             .into(),
             button(text(if self.playing { "Pause" } else { "Resume" }).color(INK))
-                .on_click(on(h, |s| s.playing = !s.playing))
+                .on_click(h.with(|ui| ui.playing = !ui.playing))
                 .color(Color::hex(0xe8e9ef))
                 .width(96.0)
                 .into(),
@@ -221,7 +212,7 @@ impl Screen {
                     .placeholder("Type a character")
                     .color(INK)
                     .accent(ACCENT)
-                    .on_change(move |cx, v| cx.update(h, |t: &mut String| *t = v))
+                    .on_change(h.set(|ui, v| *ui = v))
                     .into(),
                 Zoom {
                     // The latest typed character.
@@ -241,30 +232,30 @@ impl Screen {
     fn cards(&self, h: Handle<Screen>) -> Element {
         let next = |s: &Screen| s.items.iter().map(|i| i.0).max().unwrap_or(0) + 1;
         let add = button(text("Add").color(Color::WHITE))
-            .on_click(on(h, move |s| {
-                let n = next(s);
-                s.items.insert(0, Item(n));
+            .on_click(h.with(move |ui| {
+                let n = next(ui);
+                ui.items.insert(0, Item(n));
             }))
             .color(Color::hex(0x2f9e6a));
         let many = button(text("+100").color(INK))
-            .on_click(on(h, move |s| {
-                let n = next(s);
-                s.items.extend((n..n + 100).map(Item));
+            .on_click(h.with(move |ui| {
+                let n = next(ui);
+                ui.items.extend((n..n + 100).map(Item));
             }))
             .color(Color::hex(0xe8e9ef));
         let shuffle = button(text("Shuffle").color(INK))
-            .on_click(on(h, |s| {
+            .on_click(h.with(|ui| {
                 // Deterministic shuffle: a fixed stride through the list.
-                let n = s.items.len();
+                let n = ui.items.len();
                 let stride = (1..n)
                     .rev()
                     .find(|k| gcd(*k, n) == 1 && *k < n * 2 / 3)
                     .unwrap_or(1);
-                s.items = (0..n).map(|i| s.items[i * stride % n].clone()).collect();
+                ui.items = (0..n).map(|i| ui.items[i * stride % n].clone()).collect();
             }))
             .color(Color::hex(0xe8e9ef));
         let views = segmented(["List", "Table", "Tree"], self.cards_view)
-            .on_change(move |cx, i| cx.update(h, move |s: &mut Screen| s.cards_view = i));
+            .on_change(h.set(|ui, v| ui.cards_view = v));
         let controls = row([add.into(), many.into(), shuffle.into()])
             .gap(8.0)
             .wrap();
@@ -393,7 +384,7 @@ fn gcd(a: usize, b: usize) -> usize {
 /// A "×" that removes card `n`.
 fn remove(n: u32, root: Handle<Screen>) -> Element {
     button(text("×").size(20.0).color(INK))
-        .on_click(on(root, move |s| s.items.retain(|i| i.0 != n)))
+        .on_click(root.with(move |ui| ui.items.retain(|i| i.0 != n)))
         .color(Color::hex(0xe8e9ef))
         .flat()
         .into()
@@ -455,7 +446,7 @@ fn jobs() -> Element {
     stateful(|&run: &u32, h| {
         let start =
             button(text(if run == 0 { "Start job" } else { "Restart job" }).color(Color::WHITE))
-                .on_click(on(h, |run: &mut u32| *run += 1));
+                .on_click(h.with(|ui| *ui += 1));
         let log: Element = if run == 0 {
             text("A background thread sends an entry every 300 ms; a stream builder collects them.")
                 .size(15.0)
@@ -565,7 +556,7 @@ fn bench(h: Handle<Screen>) -> Element {
             FpsMeter.into(),
             spacer().grow(1.0).into(),
             button(text("Back").color(Color::WHITE))
-                .on_click(on(h, |s| s.bench = false))
+                .on_click(h.with(|ui| ui.bench = false))
                 .into(),
         ])
         .align(AlignItems::CENTER)
@@ -874,7 +865,7 @@ fn controls() -> Element {
                 spacer().grow(1.0).into(),
                 toggle(s.wifi)
                     .accent(ACCENT)
-                    .on_change(move |cx, on| cx.update(h, move |s: &mut Settings| s.wifi = on))
+                    .on_change(h.set(|ui, v| ui.wifi = v))
                     .into(),
             ])
             .align(AlignItems::CENTER)
@@ -883,7 +874,7 @@ fn controls() -> Element {
                 label(format!("Volume {:.0}", s.volume)).width(100.0).into(),
                 slider(s.volume, 0.0..=100.0)
                     .accent(ACCENT)
-                    .on_change(move |cx, v| cx.update(h, move |s: &mut Settings| s.volume = v))
+                    .on_change(h.set(|ui, v| ui.volume = v))
                     .grow(1.0)
                     .into(),
             ])
@@ -898,12 +889,12 @@ fn controls() -> Element {
                 .map(|(i, l)| {
                     radio(s.size == i, label(l.into()))
                         .accent(ACCENT)
-                        .on_select(move |cx| cx.update(h, move |s: &mut Settings| s.size = i))
+                        .on_select(h.with(move |ui| ui.size = i))
                         .into()
                 }),
         );
-        let range = segmented(["Day", "Week", "Month"], s.range)
-            .on_change(move |cx, i| cx.update(h, move |s: &mut Settings| s.range = i));
+        let range =
+            segmented(["Day", "Week", "Month"], s.range).on_change(h.set(|ui, v| ui.range = v));
         let v = s.volume / 100.0;
         let bars = column([
             progress(v).accent(ACCENT).fill_width().into(),
@@ -951,30 +942,29 @@ struct Focusable {
 /// One of every widget that takes keyboard focus, to tune the focus ring and its glide.
 fn focus() -> Element {
     stateful(|s: &Focusable, h| {
-        let set = move |f: fn(&mut Focusable)| move |cx: &mut EventCx| cx.update(h, f);
         let label = |l: String| text(l).size(16.0).color(INK);
         let buttons = row([
             button(text("Primary").color(Color::WHITE))
                 .color(ACCENT)
-                .on_click(set(|s| s.clicks += 1))
+                .on_click(h.with(|ui| ui.clicks += 1))
                 .into(),
             button(text("Flat").color(INK))
                 .flat()
                 .color(Color::hex(0xe8e9ef))
-                .on_click(set(|s| s.clicks += 1))
+                .on_click(h.with(|ui| ui.clicks += 1))
                 .into(),
             button(text("Disabled").color(MUTED))
                 .enabled(false)
-                .on_click(set(|s| s.clicks += 1))
+                .on_click(h.with(|ui| ui.clicks += 1))
                 .into(),
-            CLOSE.with(|c| icon_button(c).color(INK).on_click(set(|s| s.clicks = 0)).into()),
+            CLOSE.with(|c| icon_button(c).color(INK).on_click(h.with(|ui| ui.clicks = 0)).into()),
             label(format!("{} clicks", s.clicks)).into(),
         ])
         .gap(12.0)
         .align(AlignItems::CENTER);
         let chips = row(["All", "Unread", "Starred"].into_iter().enumerate().map(|(i, l)| {
             choice_chip(l, s.chip == i)
-                .on_click(move |cx| cx.update(h, move |s: &mut Focusable| s.chip = i))
+                .on_click(h.with(move |ui| ui.chip = i))
                 .into()
         }))
         .gap(8.0);
@@ -984,7 +974,7 @@ fn focus() -> Element {
                 spacer().grow(1.0).into(),
                 toggle(s.on)
                     .accent(ACCENT)
-                    .on_change(move |cx, on| cx.update(h, move |s: &mut Focusable| s.on = on))
+                    .on_change(h.set(|ui, v| ui.on = v))
                     .into(),
             ])
             .align(AlignItems::CENTER)
@@ -993,7 +983,7 @@ fn focus() -> Element {
                 label(format!("Slider {:.0}", s.level)).width(100.0).into(),
                 slider(s.level, 0.0..=100.0)
                     .accent(ACCENT)
-                    .on_change(move |cx, v| cx.update(h, move |s: &mut Focusable| s.level = v))
+                    .on_change(h.set(|ui, v| ui.level = v))
                     .grow(1.0)
                     .into(),
             ])
@@ -1004,15 +994,15 @@ fn focus() -> Element {
         let radios = column(["Small", "Medium", "Large"].into_iter().enumerate().map(|(i, l)| {
             radio(s.size == i, label(l.into()))
                 .accent(ACCENT)
-                .on_select(move |cx| cx.update(h, move |s: &mut Focusable| s.size = i))
+                .on_select(h.with(move |ui| ui.size = i))
                 .into()
         }));
         let pickers = row([
             segmented(["Day", "Week", "Month"], s.range)
-                .on_change(move |cx, i| cx.update(h, move |s: &mut Focusable| s.range = i))
+                .on_change(h.set(|ui, v| ui.range = v))
                 .into(),
             dropdown(["Apple", "Pear", "Plum"], s.fruit)
-                .on_change(move |cx, i| cx.update(h, move |s: &mut Focusable| s.fruit = i))
+                .on_change(h.set(|ui, v| ui.fruit = v))
                 .into(),
         ])
         .gap(12.0)
@@ -1021,7 +1011,7 @@ fn focus() -> Element {
             .placeholder("Name")
             .color(INK)
             .accent(ACCENT)
-            .on_change(move |cx, v| cx.update(h, move |s: &mut Focusable| s.name = v));
+            .on_change(h.set(|ui, v| ui.name = v));
         column([
             text("Tab and Shift+Tab move the focus, Enter or Space presses, arrows change sliders and segments.")
                 .size(15.0)
@@ -1073,7 +1063,7 @@ fn card(n: u32, root: Handle<Screen>) -> Element {
                 .into(),
             column(body).gap(4.0).grow(1.0).shrink(1.0).into(),
             button(text(if open { "less" } else { "more" }).size(14.0).color(INK))
-                .on_click(move |cx| cx.update(h, |open: &mut bool| *open = !*open))
+                .on_click(h.with(|ui| *ui = !*ui))
                 .color(Color::hex(0xe8e9ef))
                 .into(),
             remove(n, root),

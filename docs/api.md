@@ -214,6 +214,8 @@ Every public function, method and type, with the first sentence of its docs. Gen
 - `struct State(Option<Box<dyn Any>>)`: Framework-owned per-widget state slot.
 - `State::get<T: Default + 'static>(&mut self) -> &mut T`
 - `struct Handle<S>`: Typed reference to a stateful widget's state, cheap to capture in handlers.
+- `Handle::with(self, f: impl Fn(&mut S) + 'static) -> impl Fn(&mut EventCx) + Clone + 'static`: A handler that applies `f` to this state, e.g. `on_click(h.with(|ui| ui.n += 1))`.
+- `Handle::set<V: 'static>(self, f: impl Fn(&mut S, V) + 'static) -> impl Fn(&mut EventCx, V) + Clone + 'static`: A handler that writes a reported value into this state, e.g. `on_change(h.set(|ui, v| ui.query = v))`.
 - `type OnChange<T> = Box<dyn Fn(&mut EventCx, T)>`: A handler for the value a widget reports (a toggle's state, a slider's value, a picked index), as widgets with an `on_change` store it.
 - `struct Scope<'a>(pub(crate) &'a [&'a dyn Any])`: Values provided by ancestors (`provide`), innermost last.
 - `Scope::get<T: 'static>(&self) -> Option<&'a T>`: The nearest ancestor-provided `T`.

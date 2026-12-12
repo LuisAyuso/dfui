@@ -7,7 +7,7 @@ fn view() -> Element {
     stateful(|&selected: &usize, h| {
         column([
             segmented(RANGES, selected)
-                .on_change(move |cx, i| cx.update(h, move |s: &mut usize| *s = i))
+                .on_change(h.set(|ui, v| *ui = v))
                 .into(),
             text(format!("Showing one {}", RANGES[selected].to_lowercase()))
                 .size(18.0)

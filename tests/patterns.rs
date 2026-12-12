@@ -62,7 +62,7 @@ fn counter_rebuilds_from_its_state() {
         || {
             stateful(|n: &i32, h| {
                 log(format!("count {n}"));
-                tall("+", move |cx| cx.update(h, |n: &mut i32| *n += 1))
+                tall("+", h.with(|ui| *ui += 1))
             })
             .into()
         },
@@ -87,7 +87,7 @@ fn form_starts_from_data_and_saves_only_when_valid() {
                 let name = f.name.clone();
                 column([
                     text_input(f.name.clone())
-                        .on_change(move |cx, v| cx.update(h, move |f: &mut Form| f.name = v))
+                        .on_change(h.set(|ui, v| ui.name = v))
                         .height(40.0)
                         .into(),
                     button(text("Save"))
@@ -163,7 +163,7 @@ fn typing_reaches_an_input_inside_a_dialog() {
                 dialog(stateful(|v: &String, h| {
                     log(format!("value {v}"));
                     text_input(v.clone())
-                        .on_change(move |cx, v| cx.update(h, move |s: &mut String| *s = v))
+                        .on_change(h.set(|ui, v| *ui = v))
                         .height(40.0)
                         .width(120.0)
                 }))
@@ -197,7 +197,7 @@ fn list_rows_keep_their_state_when_an_item_above_goes() {
                 let k = it.0;
                 stateful(move |n: &i32, h| {
                     log(format!("row {k} = {n}"));
-                    tall("+", move |cx| cx.update(h, |n: &mut i32| *n += 1))
+                    tall("+", h.with(|ui| *ui += 1))
                 })
                 .into()
             });
@@ -478,7 +478,7 @@ fn dropdown_selection_feeds_back_into_the_view() {
             stateful(|&i: &usize, h| {
                 log(format!("picked {i}"));
                 row([dropdown(["A", "B", "C"], i)
-                    .on_change(move |cx, v| cx.update(h, move |s: &mut usize| *s = v))
+                    .on_change(h.set(|ui, v| *ui = v))
                     .into()])
             })
             .into()

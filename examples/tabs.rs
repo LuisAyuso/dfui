@@ -12,7 +12,7 @@ fn view() -> Element {
         column([
             tabs(PAGES.map(|(label, _)| label), tab)
                 .accent(Color::hex(0x3b6fe0))
-                .on_change(move |cx, i| cx.update(h, move |t: &mut usize| *t = i))
+                .on_change(h.set(|ui, v| *ui = v))
                 .into(),
             text(PAGES[tab].1).size(18.0).into(),
         ])

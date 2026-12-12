@@ -7,7 +7,7 @@ fn view() -> Element {
             text(format!("Volume {volume:.0}")).size(18.0).into(),
             slider(volume, 0.0..=100.0)
                 .accent(Color::hex(0x3b6fe0))
-                .on_change(move |cx, v| cx.update(h, move |s: &mut f32| *s = v))
+                .on_change(h.set(|ui, v| *ui = v))
                 .into(),
         ])
         .gap(12.0)

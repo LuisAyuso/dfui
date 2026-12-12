@@ -6,16 +6,13 @@ fn view() -> Element {
         stateful(move |open: &bool, h| -> Element {
             if *open {
                 page(heading("Details"))
-                    .back(move |cx| cx.update(h, |o: &mut bool| *o = false))
+                    .back(h.with(|ui| *ui = false))
                     .child(text("Back, Escape or the Android back button return."))
                     .into()
             } else {
                 page(heading("Home"))
                     .menu(move |cx| ov.show(cx, |_| drawer(text("Menu"))))
-                    .child(
-                        button(text("Open details"))
-                            .on_click(move |cx| cx.update(h, |o: &mut bool| *o = true)),
-                    )
+                    .child(button(text("Open details")).on_click(h.with(|ui| *ui = true)))
                     .into()
             }
         })

@@ -31,7 +31,7 @@ impl App for Counter {
     fn view(&self) -> Element {
         stateful(|_: &i32, h| {
             button(text("+"))
-                .on_click(move |cx| cx.update(h, |n: &mut i32| *n += 1))
+                .on_click(h.with(|ui| *ui += 1))
                 .height(40.0)
         })
         .into()
@@ -65,10 +65,7 @@ struct Field;
 
 impl App for Field {
     fn view(&self) -> Element {
-        stateful(|v: &String, h| {
-            text_input(v.clone()).on_change(move |cx, v| cx.update(h, |s: &mut String| *s = v))
-        })
-        .into()
+        stateful(|v: &String, h| text_input(v.clone()).on_change(h.set(|ui, v| *ui = v))).into()
     }
 }
 
@@ -89,10 +86,8 @@ struct TwoFields {
 impl App for Screens {
     fn view(&self) -> Element {
         stateful(|s: &TwoFields, h| match s.second {
-            false => text_input(s.a.clone())
-                .on_change(move |cx, v| cx.update(h, |s: &mut TwoFields| s.a = v)),
-            true => text_input(s.b.clone())
-                .on_change(move |cx, v| cx.update(h, |s: &mut TwoFields| s.b = v)),
+            false => text_input(s.a.clone()).on_change(h.set(|ui, v| ui.a = v)),
+            true => text_input(s.b.clone()).on_change(h.set(|ui, v| ui.b = v)),
         })
         .into()
     }
@@ -107,7 +102,7 @@ impl App for Year {
             |&y: &f64, h| {
                 number_input(y)
                     .range(1990.0..=2100.0)
-                    .on_change(move |cx, v| cx.update(h, move |s: &mut f64| *s = v))
+                    .on_change(h.set(|ui, v| *ui = v))
             },
         )
         .into()
@@ -245,8 +240,7 @@ struct Menu;
 impl App for Menu {
     fn view(&self) -> Element {
         stateful(|&v: &usize, h| {
-            dropdown((0..30).map(|i| i.to_string()), v)
-                .on_change(move |cx, i| cx.update(h, move |s: &mut usize| *s = i))
+            dropdown((0..30).map(|i| i.to_string()), v).on_change(h.set(|ui, v| *ui = v))
         })
         .into()
     }
@@ -282,11 +276,11 @@ struct Disabled;
 impl App for Disabled {
     fn view(&self) -> Element {
         stateful(|_: &i32, h| {
-            let bump = move |cx: &mut EventCx| cx.update(h, |n: &mut i32| *n += 1);
+            let bump = h.with(|ui| *ui += 1);
             column([
                 button(text("+"))
                     .enabled(false)
-                    .on_click(bump)
+                    .on_click(bump.clone())
                     .height(40.0)
                     .into(),
                 icon(&Shape::new(
@@ -318,10 +312,7 @@ struct BackCounter;
 
 impl App for BackCounter {
     fn view(&self) -> Element {
-        stateful(|_: &i32, h| {
-            column([on_back(move |cx| cx.update(h, |n: &mut i32| *n += 1)).into()])
-        })
-        .into()
+        stateful(|_: &i32, h| column([on_back(h.with(|ui| *ui += 1)).into()])).into()
     }
 }
 
@@ -340,7 +331,7 @@ impl App for Keys {
     fn view(&self) -> Element {
         stateful(|_: &Vec<Key>, h| {
             column([
-                on_key(move |cx, k| cx.update(h, move |v: &mut Vec<Key>| v.push(k))).into(),
+                on_key(h.set(|ui, v| ui.push(v))).into(),
                 text_input("").into(),
             ])
         })
@@ -384,8 +375,7 @@ struct TwoButtons;
 impl App for TwoButtons {
     fn view(&self) -> Element {
         stateful(|_: &Vec<u8>, h| {
-            let press =
-                move |n: u8| move |cx: &mut EventCx| cx.update(h, move |v: &mut Vec<u8>| v.push(n));
+            let press = move |n: u8| h.with(move |ui| ui.push(n));
             column([
                 button(text("a")).on_click(press(1)).into(),
                 text("not focusable").into(),
@@ -645,18 +635,16 @@ impl App for ControlsApp {
     fn view(&self) -> Element {
         stateful(|s: &Controls, h| {
             column([
-                toggle(s.on)
-                    .on_change(move |cx, b| cx.update(h, move |s: &mut Controls| s.on = b))
-                    .into(),
+                toggle(s.on).on_change(h.set(|ui, v| ui.on = v)).into(),
                 slider(s.level, 0.0..=10.0)
-                    .on_change(move |cx, v| cx.update(h, move |s: &mut Controls| s.level = v))
+                    .on_change(h.set(|ui, v| ui.level = v))
                     .width(122.0)
                     .into(),
                 radio(s.picked, text("pick"))
-                    .on_select(move |cx| cx.update(h, |s: &mut Controls| s.picked = true))
+                    .on_select(h.with(|ui| ui.picked = true))
                     .into(),
                 segmented(["a", "b", "c"], s.seg)
-                    .on_change(move |cx, i| cx.update(h, move |s: &mut Controls| s.seg = i))
+                    .on_change(h.set(|ui, v| ui.seg = v))
                     .width(150.0)
                     .into(),
             ])
@@ -748,19 +736,16 @@ struct LayersApp;
 impl App for LayersApp {
     fn view(&self) -> Element {
         stateful(|_: &Layers, h| {
-            let ok =
-                button(text("ok")).on_click(move |cx| cx.update(h, |s: &mut Layers| s.ok += 1));
+            let ok = button(text("ok")).on_click(h.with(|ui| ui.ok += 1));
             let anchored = column([
                 button(text("+"))
-                    .on_click(move |cx| cx.update(h, |s: &mut Layers| s.taps += 1))
+                    .on_click(h.with(|ui| ui.taps += 1))
                     .height(40.0)
                     .into(),
                 popup(column([]).width(50.0).height(10.0)).into(),
             ]);
             column([
-                dialog(ok)
-                    .on_dismiss(move |cx| cx.update(h, |s: &mut Layers| s.dismissed += 1))
-                    .into(),
+                dialog(ok).on_dismiss(h.with(|ui| ui.dismissed += 1)).into(),
                 scroll(anchored).height(60.0).into(),
             ])
             .padding(10.0)
@@ -1048,11 +1033,11 @@ impl App for PickApp {
         stateful(|s: &Pick, h| {
             column([
                 dropdown(["a", "b", "c"], s.selected)
-                    .on_change(move |cx, i| cx.update(h, move |s: &mut Pick| s.selected = i))
+                    .on_change(h.set(|ui, v| ui.selected = v))
                     .into(),
                 button(text("below"))
                     .height(150.0)
-                    .on_click(move |cx| cx.update(h, |s: &mut Pick| s.below += 1))
+                    .on_click(h.with(|ui| ui.below += 1))
                     .into(),
             ])
         })
@@ -1534,7 +1519,7 @@ impl App for Secret {
         stateful(|v: &String, h| {
             text_input(v.clone())
                 .password()
-                .on_change(move |cx, v| cx.update(h, |s: &mut String| *s = v))
+                .on_change(h.set(|ui, v| *ui = v))
         })
         .into()
     }
@@ -1676,7 +1661,7 @@ fn flinging(row: fn(Handle<i32>) -> Element) -> Runtime<FlingOver> {
 fn press_that_catches_a_fling_does_not_tap() {
     let mut rt = flinging(|h| {
         button(text("x"))
-            .on_click(move |cx| cx.update(h, |n: &mut i32| *n += 1))
+            .on_click(h.with(|ui| *ui += 1))
             .height(50.0)
             .into()
     });

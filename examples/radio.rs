@@ -8,7 +8,7 @@ fn view() -> Element {
         column(SIZES.into_iter().enumerate().map(|(i, label)| {
             radio(picked == i, text(label))
                 .accent(Color::hex(0x3b6fe0))
-                .on_select(move |cx| cx.update(h, move |p: &mut usize| *p = i))
+                .on_select(h.with(move |ui| *ui = i))
                 .into()
         }))
         .gap(4.0)

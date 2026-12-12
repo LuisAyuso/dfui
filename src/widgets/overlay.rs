@@ -709,8 +709,7 @@ impl From<Dropdown> for Element {
         } = d;
         let on_change: OnPick = on_change.unwrap_or_else(|| Rc::new(|_, _| {}));
         stateful(move |&open: &bool, h| {
-            let set =
-                move |v: bool| move |cx: &mut EventCx| cx.update(h, move |o: &mut bool| *o = v);
+            let set = move |v: bool| h.with(move |ui| *ui = v);
             let field = button(
                 row([
                     text(&labels[selected]).color(Role::Ink).into(),

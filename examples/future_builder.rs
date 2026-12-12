@@ -18,7 +18,7 @@ fn view() -> Element {
         );
         column([
             row([button(text("Reload").color(Color::WHITE))
-                .on_click(move |cx| cx.update(h, |n: &mut u32| *n += 1))
+                .on_click(h.with(|ui| *ui += 1))
                 .into()])
             .into(),
             result.into(),

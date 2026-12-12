@@ -25,7 +25,7 @@ struct Counter;
 impl App for Counter {
     fn view(&self) -> Element {
         stateful(|n: &i32, h| {
-            button(text(format!("+ {n}"))).on_click(move |cx| cx.update(h, |n: &mut i32| *n += 1))
+            button(text(format!("+ {n}"))).on_click(h.with(|ui| *ui += 1))
         })
         .into()
     }

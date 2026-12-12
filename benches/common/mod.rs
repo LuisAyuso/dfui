@@ -188,7 +188,7 @@ impl App for Typing {
             column([
                 text_input(name.clone())
                     .placeholder("Your name")
-                    .on_change(move |cx, v| cx.update(h, |n: &mut String| *n = v))
+                    .on_change(h.set(|ui, v| *ui = v))
                     .into(),
                 text(format!("Hello, {name}!")).into(),
             ])

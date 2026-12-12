@@ -2053,7 +2053,7 @@ fn stateful_with_lab() -> impl Into<Element> {
                         .width(120.0)
                         .into(),
                     button(text(if s.playing { "Pause" } else { "Play" }))
-                        .on_click(move |cx| cx.update(h, |s: &mut S| s.playing = !s.playing))
+                        .on_click(h.with(|ui| ui.playing = !ui.playing))
                         .into(),
                     slider(s.t, 0.0..=1.0)
                         .on_change(move |cx, v| {

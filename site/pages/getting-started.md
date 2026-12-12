@@ -25,7 +25,7 @@ impl App for Counter {
             column([
                 text(format!("Clicked {count} times")).size(20.0).into(),
                 button(text("Click").color(Color::WHITE))
-                    .on_click(move |cx| cx.update(h, |n: &mut u32| *n += 1))
+                    .on_click(h.with(|ui| *ui += 1))
                     .into(),
             ])
             .gap(12.0)

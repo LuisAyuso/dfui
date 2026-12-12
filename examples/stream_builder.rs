@@ -42,7 +42,7 @@ fn view() -> Element {
         );
         column([
             row([button(text("Restart").color(Color::WHITE))
-                .on_click(move |cx| cx.update(h, |r: &mut u32| *r += 1))
+                .on_click(h.with(|ui| *ui += 1))
                 .into()])
             .into(),
             feed.grow(1.0).into(),

@@ -26,7 +26,7 @@ fn view() -> Element {
             icon_button(&star)
                 .size(32.0)
                 .color(Color::hex(0xf5a524))
-                .on_click(move |cx| cx.update(h, |n: &mut u32| *n += 1))
+                .on_click(h.with(|ui| *ui += 1))
                 .into(),
             text(format!("{stars} stars")).size(18.0).into(),
             icon(&star).size(12.0).color(Color::hex(0x6b7080)).into(),

@@ -40,7 +40,7 @@ fn content(ov: Handle<Overlays>) -> Element {
             .into(),
             row([
                 dropdown(["Small", "Medium", "Large"], size)
-                    .on_change(move |cx, i| cx.update(h, move |s: &mut usize| *s = i))
+                    .on_change(h.set(|ui, v| *ui = v))
                     .into(),
                 tooltip(open("Snack", |_| snackbar("Saved")), "Shows a snackbar").into(),
             ])

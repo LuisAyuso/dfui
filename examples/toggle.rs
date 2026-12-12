@@ -7,7 +7,7 @@ fn view() -> Element {
         row([
             toggle(on)
                 .accent(Color::hex(0x4cae6e))
-                .on_change(move |cx, v| cx.update(h, move |s: &mut bool| *s = v))
+                .on_change(h.set(|ui, v| *ui = v))
                 .into(),
             text(if on { "Wi-Fi on" } else { "Wi-Fi off" })
                 .size(18.0)

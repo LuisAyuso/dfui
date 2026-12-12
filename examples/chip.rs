@@ -6,7 +6,7 @@ fn view() -> Element {
     stateful(|&picked: &usize, h| {
         let choice = move |i: usize, label: &str| -> Element {
             choice_chip(label, picked == i)
-                .on_click(move |cx| cx.update(h, move |p: &mut usize| *p = i))
+                .on_click(h.with(move |ui| *ui = i))
                 .into()
         };
         column([

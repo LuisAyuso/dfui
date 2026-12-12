@@ -73,8 +73,9 @@ the window through the `Host` trait.
   update. Use `key` for reorderable lists.
 - UI state lives in `stateful(|s: &S, h: Handle<S>| ...)` widgets, including
   app-wide state in a root `stateful`. Handlers capture the `Copy` handle,
-  never the state, and call `cx.update(h, |s: &mut S| ...)`; the runtime
-  lends the state during the call, so there are no borrow problems.
+  never the state: `h.with(|ui| ...)` for a click, `h.set(|ui, v| ...)` for a
+  reported value, or `cx.update(h, |ui| ...)` inside a handler that does more.
+  The runtime lends the state during the call, so there are no borrow problems.
 - `stateful` builds its subtree lazily in `flatten` via `Widget::expand`, with
   `S` read from its state slot. Queued updates are applied after dispatch,
   then the tree is rebuilt.

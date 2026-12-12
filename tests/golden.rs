@@ -647,7 +647,7 @@ fn scroll_clamps_when_its_content_shrinks() {
             let list = (1..=n).map(|i| text(format!("Row {i}")).into());
             column([
                 button(text("Swap"))
-                    .on_click(move |cx| cx.update(h, |s: &mut bool| *s = true))
+                    .on_click(h.with(|ui| *ui = true))
                     .into(),
                 scroll(column(list).gap(8.0)).fill().into(),
             ])
@@ -769,10 +769,7 @@ fn stateful_with_starts_from_its_value() {
     let v = || {
         padded(stateful_with(
             || Form(41),
-            |f: &Form, h| {
-                button(text(format!("{}", f.0)))
-                    .on_click(move |cx| cx.update(h, |f: &mut Form| f.0 += 1))
-            },
+            |f: &Form, h| button(text(format!("{}", f.0))).on_click(h.with(|ui| ui.0 += 1)),
         ))
     };
     let mut b = bench(v, (120.0, 56.0));
@@ -789,7 +786,7 @@ fn confirm_runs_on_ok_only() {
         overlays(|ov| {
             stateful(move |n: &u32, h| {
                 button(text(format!("Deleted {n}"))).on_click(move |cx| {
-                    let done = move |cx: &mut dfui::EventCx| cx.update(h, |n: &mut u32| *n += 1);
+                    let done = h.with(|ui| *ui += 1);
                     ov.confirm(cx, "Delete it?", "This can't be undone.", "Delete", done);
                 })
             })

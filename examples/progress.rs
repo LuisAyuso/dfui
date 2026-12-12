@@ -10,7 +10,7 @@ fn view() -> Element {
         column([
             text(format!("{:.0}%", v * 100.0)).size(18.0).into(),
             slider(v, 0.0..=1.0)
-                .on_change(move |cx, v| cx.update(h, move |s: &mut f32| *s = v))
+                .on_change(h.set(|ui, v| *ui = v))
                 .fill_width()
                 .into(),
             progress(v).fill_width().into(),

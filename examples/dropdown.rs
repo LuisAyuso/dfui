@@ -6,9 +6,7 @@ const SIZES: [&str; 4] = ["Small", "Medium", "Large", "Huge"];
 fn view() -> Element {
     stateful(|&i: &usize, h| {
         column([
-            dropdown(SIZES, i)
-                .on_change(move |cx, v| cx.update(h, move |s: &mut usize| *s = v))
-                .into(),
+            dropdown(SIZES, i).on_change(h.set(|ui, v| *ui = v)).into(),
             text(format!("Picked {}", SIZES[i])).into(),
         ])
         .gap(12.0)

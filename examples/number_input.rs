@@ -8,7 +8,7 @@ fn view() -> Element {
             column([
                 number_input(year)
                     .range(1990.0..=2100.0)
-                    .on_change(move |cx, v| cx.update(h, move |y: &mut f64| *y = v))
+                    .on_change(h.set(|ui, v| *ui = v))
                     .into(),
                 text(format!("Starts in {year}")).size(18.0).into(),
             ])

@@ -12,7 +12,7 @@ fn view() -> Element {
             text_input(name.clone())
                 .placeholder("Your name")
                 .accent(Color::hex(0x3b6fe0))
-                .on_change(move |cx, v| cx.update(h, |n: &mut String| *n = v))
+                .on_change(h.set(|ui, v| *ui = v))
                 .into(),
             text(greeting).size(18.0).into(),
         ])
