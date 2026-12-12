@@ -68,6 +68,10 @@ impl<A: App> ApplicationHandler for Runtime<A> {
                     .fullscreen()
                     .then_some(winit::window::Fullscreen::Borderless(None)),
             );
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some((w, h)) = self.app.size() {
+            attrs = attrs.with_inner_size(winit::dpi::LogicalSize::new(w, h));
+        }
         // The page sizes the canvas with CSS.
         #[cfg(target_arch = "wasm32")]
         {

@@ -8,10 +8,11 @@ use std::time::Duration;
 use dfui::anim::Morph;
 use dfui::taffy::{AvailableSpace, Size};
 use dfui::widgets::{
-    Overlay, Shown, Styled, badge, bottom_sheet, button, chip, choice_chip, column, container,
-    dialog, drawer, dropdown, heading, icon, icon_button, image, overlays, page, progress, provide,
-    radio, row, scroll, segmented, slider, snackbar, spacer, spinner, stacked_progress, stateful,
-    stateful_with, tabs, text, text_input, toggle, tooltip, wait_bar,
+    Overlay, Shown, Styled, badge, bottom_sheet, button, checkbox, chip, choice_chip, column,
+    container, dialog, drawer, dropdown, heading, icon, icon_button, image, overlays, page,
+    progress, provide, radio, row, scroll, segmented, side_panel, slider, snackbar, spacer,
+    spinner, stacked_progress, stateful, stateful_with, tabs, text, text_input, toggle, tooltip,
+    wait_bar,
 };
 use dfui::{
     App, Bench, Bitmap, Color, Element, Event, Font, PaintCx, Path, Rect, Role, Shape, Text, Theme,
@@ -243,6 +244,33 @@ fn toggle_off_on() {
             .into()
     };
     check("toggle", &bench(v, (130.0, 50.0)).image(SCALE));
+}
+
+#[test]
+fn checkbox_off_on() {
+    let v = || {
+        row([checkbox(false).into(), checkbox(true).into()])
+            .gap(8.0)
+            .padding(8.0)
+            .into()
+    };
+    check("checkbox", &bench(v, (70.0, 36.0)).image(SCALE));
+}
+
+#[test]
+fn side_panel_open() {
+    let v = || {
+        column([
+            text("Hosts").into(),
+            side_panel(text("host-7"), 120.0).open(true).into(),
+        ])
+        .padding(8.0)
+        .fill()
+        .into()
+    };
+    let mut b = bench(v, (240.0, 120.0));
+    b.settle();
+    check("side_panel", &b.image(SCALE));
 }
 
 #[test]

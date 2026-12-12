@@ -1,0 +1,123 @@
+# Writing an app on dfui
+
+Start here when building an app on dfui rather than working on dfui itself.
+This page is enough to write most apps. For a widget's exact methods, search
+`docs/api.md` for its name: it is a 50 KB index, one line per item, made to
+be searched rather than read through.
+
+## An app
+
+```rust,no_run
+use dfui::widgets::{Styled, button, column, stateful, text};
+use dfui::{App, Element, Theme};
+
+struct Counter;
+
+impl App for Counter {
+    fn view(&self) -> Element {
+        stateful(|n: &i32, h| {
+            column([
+                text(format!("Clicked {n} times")).into(),
+                button(text("Click")).on_click(h.with(|n| *n += 1)).into(),
+            ])
+            .gap(12.0)
+            .padding(16.0)
+        })
+        .into()
+    }
+    fn title(&self) -> String { "Counter".into() }
+    fn size(&self) -> Option<(f32, f32)> { Some((800.0, 600.0)) }
+    fn theme(&self) -> Theme { Theme::default() }
+}
+
+fn main() { dfui::run(Counter); }
+```
+
+`view` builds the tree. A plain `fn view() -> Element` works as an app too:
+`dfui::run(view)`. Layout is flexbox: `row`, `column`, and `Styled` methods
+(`gap`, `padding`, `grow`, `fill`, `width`, `align`, `justify`) on any widget.
+
+## State: pick one of three
+
+| Who changes it | Use | Example |
+|---|---|---|
+| Only handlers in one part of the UI (a form, a toggle, a selection) | `stateful(\|s: &S, h\| ..)`; `h.with(\|s\| ..)` and `h.set(\|s, v\| ..)` make handlers | `examples/stateful.rs` |
+| Anything besides a handler: worker threads, timers, a network client, or several screens | `Store<T>`: `store.view(\|m\| ..)` builds, `store.update(\|m\| ..)` changes it from any thread, `store.with` / `store.set` make handlers | `examples/store.rs` |
+| One async result or a stream, fetched while a widget is shown | `future_builder`, `stream_builder`, `polled`; `provide` hands them a client | `examples/future_builder.rs` |
+
+A whole app driven by background data is one `Store` at the root:
+
+```rust,ignore
+let store = Store::new(Model::default());
+let s = store.clone();
+std::thread::spawn(move || loop {
+    let batch = fetch();
+    s.update(|m| m.items.extend(batch));
+});
+dfui::run(MyApp(store)); // view: self.0.view(|m| ..)
+```
+
+Each `update` rebuilds the store's views; a burst of updates costs one
+rebuild per frame. `stateful` state can only change from its handlers, so
+don't use it for state a thread or timer writes.
+
+## Which widget
+
+| For | Use |
+|---|---|
+| Text, headings | `text`, `heading` |
+| Buttons | `button`, `icon_button`; `.list_item()` for a clickable row |
+| Text and number fields | `text_input`, `number_input` |
+| On/off | `toggle` (acts at once), `checkbox` (an option in a form) |
+| One of several | `radio`, `segmented`, `tabs`, `dropdown` |
+| A value in a range | `slider` |
+| Progress | `progress` (eases to new values; `.ease(d)` sets how fast), `spinner`, `wait_bar` |
+| Long lists and tables | `list` (virtualized, items `Keyed`), `table`, `tree_view` |
+| Scrolling | `scroll`; `list` scrolls by itself |
+| Boxes, colors, borders | `container(..).bg(..).radius(..).border(..)`, `chip`, `badge` |
+| A pulsing marker | `container(..).pulse(period)` |
+| Screens with a header and Back | `page`, `on_back` |
+| Dialogs, menus, sheets | `dialog`, `drawer` (modal, left), `bottom_sheet`, `snackbar`, `tooltip`, `popup` |
+| A detail panel beside a list | `side_panel(child, width)`, not modal, over the right edge of its parent |
+| Images and icons | `image`, `icon`, the `icons` module, `svg2path` for your own |
+
+Overlays opened from a handler go through `overlays(..)` and
+`Handle<Overlays>::show` (`examples/overlays.rs`). An overlay that state
+opens and closes stays in the tree with `.open(bool)`, and slides in and out
+as the value changes.
+
+## Animation
+
+Most widgets animate on their own: `progress` eases, `toggle` and
+`checkbox` slide, overlays slide, `list` animates inserts and moves by key.
+For a custom widget, keep an `Animated<T>` in its state, call
+`to(target, now, duration, ease)` while painting, and `cx.request_frame()`
+while `running(now)`. Nothing redraws when nothing changes, so an idle app
+uses no CPU.
+
+## Theme
+
+`App::theme` returns the colors, read every frame, so a dark-mode switch is
+`theme(store.lock().dark)`:
+
+```rust,ignore
+Theme { background: Color::hex(0x15171c), surface: Color::hex(0x1f2229),
+        ink: Color::hex(0xe6e8ee), accent: Color::hex(0x5b86ff), ..Theme::default() }
+```
+
+Widgets take roles (`Role::Accent`, `Role::Muted`, ...) or plain colors.
+`docs/theming.md` has the details.
+
+## Not there yet
+
+These are on the roadmap (`TODO.md`); build a stand-in if you need one:
+
+- Fading or moving a whole subtree: `pulse` fades a container's own fill;
+  `side_panel` and the overlays slide, but there is no general opacity or
+  offset animation.
+- `drawer` from the right or without a scrim: use `side_panel`.
+
+## When you hand-roll something
+
+If an app needs a widget or pattern dfui lacks, add it to `TODO.md` in the
+dfui repo, so it gets built once rather than in every app.

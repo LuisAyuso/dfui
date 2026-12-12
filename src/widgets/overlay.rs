@@ -176,6 +176,13 @@ impl Overlay {
         self.on_dismiss = Some(Box::new(f));
         self
     }
+    /// Keeps the overlay in the tree and slides it in or out as `open`
+    /// changes, e.g. from a `Store` a timer or worker updates. Closed, it
+    /// takes no input.
+    pub fn open(mut self, open: bool) -> Self {
+        self.closing = !open;
+        self
+    }
 }
 
 impl From<Overlay> for Element {
@@ -385,6 +392,36 @@ pub fn drawer(child: impl Into<Element>) -> Overlay {
     o
 }
 
+/// Panel `width` logical px wide over the right edge of its parent, full
+/// height, sliding in from the right. Not modal: the rest of the parent
+/// stays usable, and presses on the panel don't reach what's under it.
+/// Show and hide it with [`Overlay::open`].
+#[doc = example!("side_panel")]
+pub fn side_panel(child: impl Into<Element>, width: f32) -> Overlay {
+    let (zero, auto) = (
+        LengthPercentageAuto::length(0.0),
+        LengthPercentageAuto::auto(),
+    );
+    let sink = Style {
+        position: Position::Absolute,
+        inset: taffy::Rect {
+            top: zero,
+            bottom: zero,
+            left: auto,
+            right: zero,
+        },
+        size: taffy::Size {
+            width: Dimension::length(width),
+            height: Dimension::auto(),
+        },
+        ..column_style()
+    };
+    let panel = card(child).radius(0.0).grow(1.0);
+    let mut o = layer(Layer::Parent, Style::default(), sink, panel.into());
+    o.slide = Some((1.0, 0.0));
+    o
+}
+
 /// Modal panel along the bottom edge, full width.
 #[doc = example!("bottom_sheet")]
 pub fn bottom_sheet(child: impl Into<Element>) -> Overlay {
@@ -578,7 +615,7 @@ fn entry(e: &Entry, h: Handle<Overlays>) -> Element {
         }
         let shown = Shown { h, key };
         let mut o = build(shown);
-        o.closing = closing;
+        o.closing |= closing;
         if o.scrim.is_some() && o.on_dismiss.is_none() {
             o.on_dismiss = Some(Box::new(move |cx| shown.close(cx)));
         }

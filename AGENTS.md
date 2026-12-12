@@ -1,12 +1,18 @@
 # Working on dfui
 
+Building an app on dfui rather than changing dfui? Read `docs/apps.md`
+instead of this file: it covers the app, state, widgets, animation and
+theming in a few pages. Search `docs/api.md` for exact signatures; don't
+read it whole.
+
 Start with `README.md` for the commands, `docs/architecture.md` for how it fits
 together, and `TODO.md` for the roadmap. Tick off or add items in `TODO.md` as
 part of a change.
 
 Before writing a helper, a layout workaround or a widget, look it up in
-`docs/api.md`: every public function, method and type, one line each. Apps
-on dfui (busapp, meteo) live in their own repos and point here too.
+`docs/api.md`: every public function, method and type, one line each; search
+it rather than reading it through. Apps on dfui (busapp, meteo) live in
+their own repos and start from `docs/apps.md`.
 
 ## Layout
 
@@ -20,6 +26,7 @@ on dfui (busapp, meteo) live in their own repos and point here too.
 - `site/` — docs site published to GitHub Pages: guide pages and a live example per widget
 - `tools/api-index/` — writes `docs/api.md` from the sources
 - `tools/svg2path/` — converts SVG icons to shapes an app can bundle (see Icons in `README.md`)
+- `docs/apps.md` — the guide for app authors: start here to build on dfui
 - `docs/api.md` — generated index of the public API, one line per item
 - `docs/architecture.md` — how it fits together
 - `docs/rendering.md` — renderer details and design decisions

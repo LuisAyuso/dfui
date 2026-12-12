@@ -1,4 +1,5 @@
 use std::any::Any;
+use std::time::{Duration, Instant};
 
 use taffy::{Display, FlexDirection, Style};
 
@@ -18,6 +19,7 @@ pub struct Container {
     border: (f32, Ink),
     shadow: Option<Shadow>,
     emphasis: Option<Emphasis>,
+    pulse: Option<Duration>,
 }
 
 /// Lays `children` out left to right. A child that may be absent can be an
@@ -34,6 +36,7 @@ pub fn row(children: impl IntoIterator<Item = Element>) -> Container {
         border: (0.0, Color::TRANSPARENT.into()),
         shadow: None,
         emphasis: None,
+        pulse: None,
     }
 }
 
@@ -78,6 +81,13 @@ impl Container {
     /// Corner radius of the background and border, logical px.
     pub fn radius(mut self, r: f32) -> Self {
         self.radius = r;
+        self
+    }
+    /// Fades the background and border 1 → 0.3 → 1 once every `period`, for
+    /// as long as the box is shown, e.g. a status dot that needs attention.
+    /// The children don't fade.
+    pub fn pulse(mut self, period: Duration) -> Self {
+        self.pulse = Some(period);
         self
     }
     /// Border `width` logical px wide, drawn inside the box.
@@ -133,9 +143,17 @@ impl Widget for Container {
         if let Some(s) = self.shadow {
             cx.shadow(cx.rect, self.radius, s);
         }
-        let bg = cx.color(self.bg);
+        let mut bg = cx.color(self.bg);
+        let mut border = cx.color(self.border.1);
+        if let Some(period) = self.pulse.filter(|p| !p.is_zero()) {
+            let now = cx.now;
+            let start = *cx.state.get::<Option<Instant>>().get_or_insert(now);
+            let turn = now.saturating_duration_since(start).as_secs_f32() / period.as_secs_f32();
+            let a = 0.65 + 0.35 * (turn * std::f32::consts::TAU).cos();
+            (bg.a, border.a) = (bg.a * a, border.a * a);
+            cx.request_frame();
+        }
         if bg.a > 0.0 || self.border.0 > 0.0 {
-            let border = cx.color(self.border.1);
             cx.fill_bordered(cx.rect, self.radius, bg, self.border.0, border);
         }
     }

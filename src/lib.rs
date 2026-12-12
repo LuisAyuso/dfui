@@ -42,6 +42,7 @@ pub use widget::{
     BuildCx, Element, Event, EventCx, Focus, Handle, Key, Keyboard, Layer, OnChange, PaintCx,
     Placement, Scope, State, Widget,
 };
+pub use widgets::Store;
 
 // Compiles the README's examples as doc tests without publishing it as docs.
 #[cfg(doctest)]
@@ -69,6 +70,11 @@ pub trait App: 'static {
     /// Desktop window title, read when the window opens.
     fn title(&self) -> String {
         "dfui".into()
+    }
+    /// Inner size of the desktop window in logical px, read when it opens;
+    /// `None` leaves it to the system.
+    fn size(&self) -> Option<(f32, f32)> {
+        None
     }
     /// Opens the desktop window borderless fullscreen, e.g. for a TV.
     fn fullscreen(&self) -> bool {

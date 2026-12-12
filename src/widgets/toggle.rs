@@ -5,6 +5,7 @@ use taffy::{Dimension, Size, Style};
 use super::Styled;
 use super::button::Tap;
 use crate::anim::{Animated, Lerp, ease};
+use crate::icons;
 use crate::render::{Color, Rect, Shadow};
 use crate::theme::{Ink, Role};
 use crate::widget::{Element, Event, EventCx, Focus, OnChange, PaintCx, Widget};
@@ -106,6 +107,103 @@ impl Widget for Toggle {
     }
     fn event(&self, ev: &Event, cx: &mut EventCx) {
         let (fire, _) = Tap::feed(ev, cx, |s: &mut ToggleState| &mut s.tap);
+        if fire && let Some(f) = &self.on_change {
+            f(cx, !self.on);
+        }
+    }
+}
+
+const TICK: Duration = Duration::from_millis(120);
+
+#[derive(Default)]
+struct CheckboxState {
+    tap: Tap,
+    /// 0 unchecked, 1 checked.
+    fill: Animated<f32>,
+}
+
+/// Controlled checkbox: shows `on`, reports taps via `on_change`.
+pub struct Checkbox {
+    on: bool,
+    accent: Ink,
+    on_change: Option<OnChange<bool>>,
+    style: Style,
+}
+
+/// A 20 px checkbox, for one of several options; `on_change` gets the new
+/// value. Put a `text` beside it in a `row` for its label.
+#[doc = example!("checkbox")]
+pub fn checkbox(on: bool) -> Checkbox {
+    Checkbox {
+        on,
+        accent: Role::Accent.into(),
+        on_change: None,
+        style: Style {
+            size: Size {
+                width: Dimension::length(20.0),
+                height: Dimension::length(20.0),
+            },
+            flex_shrink: 0.0,
+            ..Style::default()
+        },
+    }
+}
+
+impl Checkbox {
+    /// Called with the flipped value.
+    pub fn on_change(mut self, f: impl Fn(&mut EventCx, bool) + 'static) -> Self {
+        self.on_change = Some(Box::new(f));
+        self
+    }
+    /// Fill color when checked; [`Role::Accent`] by default.
+    pub fn accent(mut self, c: impl Into<Ink>) -> Self {
+        self.accent = c.into();
+        self
+    }
+}
+
+impl From<Checkbox> for Element {
+    fn from(w: Checkbox) -> Self {
+        Element::new(w)
+    }
+}
+
+impl Styled for Checkbox {
+    fn style_mut(&mut self) -> &mut Style {
+        &mut self.style
+    }
+}
+
+impl Widget for Checkbox {
+    fn focus(&self) -> Option<Focus> {
+        self.on_change.is_some().then_some(Focus {
+            radius: 4.0,
+            keyboard: None,
+        })
+    }
+    fn style(&self) -> Style {
+        self.style.clone()
+    }
+    fn paint(&self, cx: &mut PaintCx) {
+        let (now, r) = (cx.now, cx.rect);
+        let s = cx.state.get::<CheckboxState>();
+        s.fill
+            .to(if self.on { 1.0 } else { 0.0 }, now, TICK, ease::out_cubic);
+        let t = s.fill.get(now);
+        if s.fill.running(now) {
+            cx.request_frame();
+        }
+        let accent = cx.color(self.accent);
+        let border = cx.theme.outline.lerp(accent, t);
+        cx.fill_bordered(r, 4.0, accent.alpha(accent.a * t), 2.0, border);
+        if t > 0.0 {
+            let ink = cx.color(Role::OnAccent);
+            let inset = Rect::new(r.x + 2.0, r.y + 2.0, r.w - 4.0, r.h - 4.0);
+            cx.shape(&icons::check(), inset, ink.alpha(ink.a * t));
+        }
+    }
+    fn event(&self, ev: &Event, cx: &mut EventCx) {
+        let (fire, _) = Tap::feed(ev, cx, |s: &mut CheckboxState| &mut s.tap);
         if fire && let Some(f) = &self.on_change {
             f(cx, !self.on);
         }

@@ -35,6 +35,7 @@ mod scroll;
 mod segmented;
 mod slider;
 mod stateful;
+mod store;
 mod table;
 mod text_input;
 mod toggle;
@@ -56,7 +57,7 @@ pub use list::{List, list};
 pub use number_input::{NumberInput, number_input};
 pub use overlay::{
     Dropdown, OnBack, OnKey, Overlay, Overlays, Shown, backdrop, bottom_sheet, dialog, drawer,
-    dropdown, on_back, on_key, overlay, overlays, popup, screen, snackbar, tooltip,
+    dropdown, on_back, on_key, overlay, overlays, popup, screen, side_panel, snackbar, tooltip,
 };
 pub use page::{Page, heading, page};
 pub use progress::{Progress, Spinner, progress, spinner, stacked_progress, wait_bar};
@@ -66,9 +67,10 @@ pub use scroll::{Scroll, scroll};
 pub use segmented::{Segmented, segmented, tabs};
 pub use slider::{Slider, slider};
 pub use stateful::{Stateful, stateful, stateful_with};
+pub use store::Store;
 pub use table::{Column, TableSort, table};
 pub use text_input::{TextInput, text_input};
-pub use toggle::{Toggle, toggle};
+pub use toggle::{Checkbox, Toggle, checkbox, toggle};
 pub use tree::{Expanded, tree_view};
 
 /// Flex-layout modifiers shared by every widget that owns a [`Style`].

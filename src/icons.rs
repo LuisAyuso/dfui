@@ -23,6 +23,7 @@ thread_local! {
         &[[12.0, 19.0], [5.0, 12.0], [12.0, 5.0]],
     ]);
     static CLOSE: Shape = lines(&[&[[18.0, 6.0], [6.0, 18.0]], &[[6.0, 6.0], [18.0, 18.0]]]);
+    static CHECK: Shape = lines(&[&[[20.0, 6.0], [9.0, 17.0], [4.0, 12.0]]]);
 }
 
 /// Three bars, for a button that opens a menu or drawer.
@@ -38,4 +39,9 @@ pub fn back() -> Shape {
 /// A cross, for closing.
 pub fn close() -> Shape {
     CLOSE.with(Shape::clone)
+}
+
+/// A tick, for something done or chosen.
+pub fn check() -> Shape {
+    CHECK.with(Shape::clone)
 }

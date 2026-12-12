@@ -327,7 +327,7 @@ replaced egui's repaint polling with a `Notifier`. What it hand-rolled:
 - [x] Rows of editable entries lose their state when one is removed: key
       each row by an id kept in the entry (`Element::key` docs, `stateful`
       page, `keyed_rows_keep_their_state_when_one_is_removed`).
-- [ ] Checkbox: `toggle` stands in, but a form of options reads better
+- [x] Checkbox: `toggle` stands in, but a form of options reads better
       with checkboxes.
 - [ ] Striped grid of plain rows: `table` needs a `Keyed` model; a
       `grid(rows)` with column widths and a highlighted row would do for
@@ -442,40 +442,45 @@ for the others, which the model already knows from training. Where it went:
 
 - [x] An output reporting a 0 Hz refresh rate (headless sway) made every
       animation panic in `Duration::from_secs_f64`; it falls back to 60 Hz.
-- [ ] Orientation, ~85 KB: the agent read `docs/api.md` whole (51 KB, the
-      largest single read) and `docs/architecture.md` (15 KB), plus README and examples, before
-      writing a line. A short task-oriented entry for app authors ("which
-      widget for what", the state patterns, theming, a full small app), with
-      `AGENTS.md` saying to grep `api.md` rather than read it, would cover
-      most of that in a few KB.
+- [x] Orientation, ~85 KB: the agent read `docs/api.md` whole (51 KB, the
+      largest single read) and `docs/architecture.md` (15 KB), plus README
+      and examples, before writing a line. `docs/apps.md` (5 KB) is now the
+      entry for app authors, and `AGENTS.md`, the README and `api.md`'s
+      header send them there and say to search `api.md`.
 - [ ] A side panel, ~43 KB of source: `drawer` is modal, 280 px and left
       edge only (its slide-out also only ran when opened from a handler), so
       the agent read `overlay.rs`, `layout.rs`, `widget.rs`, `button.rs` and
       the runtime's dispatch to hand-roll a 360 px right-hand panel. Gaps
       behind it:
-  - [ ] A non-modal `drawer` from either edge with a set width.
+  - [x] A non-modal panel with a set width: `side_panel(child, width)`,
+        over the right edge of its parent. `drawer` is still left-only.
   - [ ] An animated offset/translate for a widget: the panel slides by
         returning its offset from `Widget::scroll` and calling
         `request_placement`.
-  - [ ] Content on a `Layer` doesn't block pointer events below it; the
-        panel hit-tests itself and calls `cx.stop()`.
-- [ ] App-driven state, ~19 KB: `stateful` can't be changed from a timer or
+  - [x] Its content blocks pointer events below it, as overlays' content
+        does.
+  - [x] State-driven overlays: `Overlay::open(bool)` keeps one in the tree
+        and slides it in and out, without the `Overlays` host.
+- [x] App-driven state, ~19 KB: `stateful` can't be changed from a timer or
       worker, and nothing says what to use instead; the agent read
       `stateful.rs`, `builder.rs`, the concepts page and
       `docs/async-and-state.md` before settling on `Arc<Mutex<Model>>` +
       `Notifier` + a root `watch`, which rebuilds the whole view on each
-      update. A guide section on app-driven state, or a `stateful` handle
-      usable from outside a handler.
+      update. `Store<T>` is that pattern as a type (`view`, `update`,
+      `with`, `set`), and `docs/apps.md` says which of `stateful`, `Store`
+      and the builders fits.
 - [ ] Animation primitives, ~9 KB (`progress.rs`, `anim.rs`):
-  - [ ] `progress` eases over a fixed 250 ms; no way to set the duration.
-  - [ ] A repeating animation (pulse) and opacity on a plain box: the status
-        dot is a custom widget that paints `alpha` from a static epoch and
-        calls `request_frame` every frame.
-- [ ] Initial window size, ~5 KB: greps through `lib.rs` and
+  - [x] `progress` eased over a fixed 250 ms: `Progress::ease`.
+  - [x] A repeating pulse on a plain box: `Container::pulse(period)`.
+  - [ ] Opacity of a whole subtree, animated or not: `pulse` fades only the
+        container's own fill and border.
+- [x] Initial window size, ~5 KB: greps through `lib.rs` and
       `runtime/winit_app.rs` to find there's no way to ask for 1280×800.
-- [ ] Theming: the agent read `src/theme.rs` to set a custom palette;
-      `docs/theming.md` wasn't found from the entry points it read.
-- [ ] Checkbox (again, see above): a toggle stood in.
+      `App::size`.
+- [x] Theming: the agent read `src/theme.rs` to set a custom palette;
+      `docs/theming.md` wasn't found from the entry points it read. The
+      app guide shows a palette and links it.
+- [x] Checkbox (again, see above): a toggle stood in. `checkbox`.
 - [ ] Memory: a bare spinner app peaks at 329 MB RSS on NVIDIA/Vulkan
       against Slint's 164 MB on GL; see how much is the driver.
 
@@ -594,7 +599,7 @@ for the others, which the model already knows from training. Where it went:
 - [x] Kinetic scrolling: a released drag flings with exponential friction,
       stopping at the edges; re-placed per frame via `request_placement`.
 - [ ] Horizontal scroll; overscroll bounce/glow.
-- [ ] Widget library: checkbox.
+- [x] Widget library: checkbox.
 - [x] Layers: widgets that float above the tree outside its layout
       (`Widget::layer`); `dialog`, `drawer`, `bottom_sheet`, `snackbar`,
       `tooltip`, `dropdown`.

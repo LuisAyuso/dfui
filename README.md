@@ -87,6 +87,9 @@ kept for them.
 
 ## Documentation
 
+- [Writing an app](https://github.com/LuisAyuso/dfui/blob/main/docs/apps.md):
+  the app, state, widgets, animation and theming on a few pages; start
+  here, and point coding agents here.
 - [Examples and guides](https://luisayuso.github.io/dfui/): getting started,
   concepts, and a live page per widget.
 - [API reference](https://docs.rs/dfui) and the

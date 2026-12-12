@@ -34,6 +34,7 @@ pub struct Progress {
     layers: Vec<(f32, Ink)>,
     accent: Ink,
     track: Ink,
+    ease: Duration,
     style: Style,
 }
 
@@ -52,6 +53,7 @@ pub fn stacked_progress(layers: impl IntoIterator<Item = (f32, Color)>) -> Progr
         layers: layers.into_iter().map(|(v, c)| (v, c.into())).collect(),
         accent: Role::Accent.into(),
         track: Role::Track.into(),
+        ease: STEP,
         style: Style::default(),
     }
 }
@@ -74,6 +76,11 @@ impl Progress {
     /// Color of the unfilled bar; [`Role::Track`] by default.
     pub fn track(mut self, c: impl Into<Ink>) -> Self {
         self.track = c.into();
+        self
+    }
+    /// How long a change of value eases in; 250 ms by default, zero jumps.
+    pub fn ease(mut self, d: Duration) -> Self {
+        self.ease = d;
         self
     }
 }
@@ -126,7 +133,7 @@ impl Widget for Progress {
         s.shown.resize_with(self.layers.len(), Animated::default);
         let mut shown = Vec::with_capacity(self.layers.len());
         for (a, &(v, color)) in s.shown.iter_mut().zip(&self.layers) {
-            a.to(v.clamp(0.0, 1.0), now, STEP, ease::out_cubic);
+            a.to(v.clamp(0.0, 1.0), now, self.ease, ease::out_cubic);
             shown.push((a.get(now), color));
         }
         if s.shown.iter().any(|a| a.running(now)) {
