@@ -484,6 +484,30 @@ for the others, which the model already knows from training. Where it went:
 - [ ] Memory: a bare spinner app peaks at 329 MB RSS on NVIDIA/Vulkan
       against Slint's 164 MB on GL; see how much is the driver.
 
+After `docs/apps.md`, `Store`, `side_panel`, `pulse`, `checkbox` and
+`App::size`, two fresh agents built the same app with 121k and 113k tokens
+(from 160k; iced 116k, egui 105k, Slint 96k), reading 104 and 97 KB, with
+no dives into dfui's source and 30% less code. What's left:
+
+- [ ] Both still read `docs/api.md` whole (54 KB, over half of what they
+      read): they came in through the README, not `AGENTS.md`, and one read
+      beats twenty searches when writing a whole app. Split the index: an
+      app-facing file (app, widgets, state, theme, models, ~25 KB) and one
+      for custom widgets and internals (`widget.rs`, paths, kinetic, bench,
+      embed, GPU, ~17 KB) and the libs (~9 KB).
+- [ ] Live-phase CPU rose from 37 to 53–57 ms/s (egui 51). An A/B on one
+      app: without the pulse it drops to ~33, and the closed `side_panel` is
+      within noise. On `Bench`, 20 `Container::pulse` dots cost about the
+      same as 20 hand-painted ones, so the cost is per-frame work on these
+      apps' scene while anything animates; profile a frame of it.
+- [ ] A dark theme preset: setting `background`, `surface`, `ink` and
+      `accent` left `selected`, `track`, `outline` and `divider` light, and
+      the dropdown unreadable. `Theme::dark()`, or derive those four.
+- [ ] `Dropdown` takes no width and sizes to its label.
+- [ ] `list` animates inserts by default (450 ms), so rows slide in with
+      every loaded batch and filter step; one agent turned it off. Consider
+      not animating a batch that arrives in one rebuild.
+
 ## From the code review
 - [x] Shape storage: equal shapes share one copy, and shapes not drawn for 600
       painted frames give their space back.
