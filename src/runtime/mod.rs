@@ -765,7 +765,8 @@ impl<A: App> Runtime<A> {
                 // Canvas untouched: keep diffing against what it actually holds.
                 Outcome::Failed => return,
                 Outcome::Idle if frame && !self.occluded => {
-                    let mhz = r.window().refresh_mhz();
+                    // Monitors with an unknown rate report 0.
+                    let mhz = r.window().refresh_mhz().filter(|&m| m > 0);
                     let interval = Duration::from_secs_f64(1000.0 / mhz.unwrap_or(60_000) as f64);
                     self.next_frame = Some(Instant::now() + interval);
                 }
