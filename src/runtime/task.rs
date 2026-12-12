@@ -1,7 +1,7 @@
 //! Futures and streams owned by widgets, polled on the UI thread.
 
+use crate::idmap::IdMap;
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -26,14 +26,14 @@ pub(crate) struct Task {
 }
 
 /// Tasks by node id. Dropped with their node, which cancels them.
-pub(crate) type Tasks = HashMap<u64, Task>;
+pub(crate) type Tasks = IdMap<Task>;
 
 /// Polls live tasks once, or with `only_new` those never polled; returns
 /// whether any changed its node's state.
 // ponytail: one waker for all tasks, so any wake polls them all; per-task wakers if there are many.
 pub(crate) fn poll(
     tasks: &mut Tasks,
-    states: &mut HashMap<u64, State>,
+    states: &mut IdMap<State>,
     waker: &Waker,
     only_new: bool,
 ) -> bool {

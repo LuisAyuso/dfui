@@ -1,5 +1,5 @@
+use crate::idmap::{IdMap, IdSet};
 use std::cell::{OnceCell, RefCell};
-use std::collections::{HashMap, HashSet};
 use std::mem;
 use std::ops::Range;
 use std::rc::Rc;
@@ -60,7 +60,7 @@ where
 }
 
 /// Measured row heights by key, written by each row as it is placed.
-type Heights = Rc<RefCell<HashMap<u64, f32>>>;
+type Heights = Rc<RefCell<IdMap<f32>>>;
 
 /// Offset animation: x in widths of the row, y in px, as `scroll` returns it.
 #[derive(Clone, Copy)]
@@ -105,11 +105,11 @@ struct ListState {
     /// Built rows in order, with their builders.
     shown: Vec<(u64, Thunk)>,
     /// Screen y (relative to the list's top) of each built row at the last paint.
-    painted: HashMap<u64, f32>,
+    painted: IdMap<f32>,
     /// Every key at the last build, in order, and each one's index.
     keys: Vec<u64>,
-    index: HashMap<u64, usize>,
-    anims: HashMap<u64, Anim>,
+    index: IdMap<usize>,
+    anims: IdMap<Anim>,
     ghosts: Vec<Ghost>,
     built_once: bool,
     /// Anchor key and the content y the last build gave it from estimates.
@@ -234,7 +234,7 @@ impl List {
         s.anims.retain(|_, a| a.running(now));
         s.ghosts
             .retain(|g| now < g.since + MOTION && !index.contains_key(&g.key));
-        let ghosts: HashSet<u64> = s.ghosts.iter().map(|g| g.key).collect();
+        let ghosts: IdSet = s.ghosts.iter().map(|g| g.key).collect();
         s.heights
             .borrow_mut()
             .retain(|k, _| index.contains_key(k) || ghosts.contains(k));
@@ -279,8 +279,8 @@ impl List {
         &self,
         s: &mut ListState,
         keys: &[u64],
-        index: &HashMap<u64, usize>,
-        old: Option<&HashMap<u64, usize>>,
+        index: &IdMap<usize>,
+        old: Option<&IdMap<usize>>,
         ys: &[f32],
         offset: f32,
         now: Instant,
@@ -459,7 +459,7 @@ impl Widget for List {
         let (offset, vh) = (s.scroll.offset, s.viewport());
         let mut y = s.top - offset;
         let mut anchor = None;
-        let mut painted = HashMap::with_capacity(s.shown.len());
+        let mut painted = IdMap::with_capacity_and_hasher(s.shown.len(), Default::default());
         for (j, &(key, _)) in s.shown.iter().enumerate() {
             let h = s.height(key, est);
             if anchor.is_none() && y + h > 0.0 {
@@ -509,7 +509,7 @@ mod tests {
 
     thread_local! {
         /// Where each row was painted in the last frame.
-        static PAINTED: RefCell<HashMap<u64, (f32, f32)>> = RefCell::default();
+        static PAINTED: RefCell<IdMap<(f32, f32)>> = RefCell::default();
     }
 
     struct Probe(u64);
@@ -538,7 +538,7 @@ mod tests {
         }
     }
 
-    fn painted(b: &mut Bench<L>) -> HashMap<u64, (f32, f32)> {
+    fn painted(b: &mut Bench<L>) -> IdMap<(f32, f32)> {
         PAINTED.with(|p| p.borrow_mut().clear());
         b.paint();
         PAINTED.with(|p| p.take())

@@ -1,5 +1,5 @@
+use crate::idmap::IdMap;
 use std::any::Any;
-use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use web_time::Instant;
 
@@ -42,11 +42,11 @@ pub(crate) struct Placed {
 /// starting or keeping their tasks.
 pub(crate) fn flatten<'a>(
     root: &'a Element,
-    states: &mut HashMap<u64, State>,
+    states: &mut IdMap<State>,
     tasks: &mut Tasks,
 ) -> Vec<Node<'a>> {
     struct Cx<'s, 'a> {
-        states: &'s mut HashMap<u64, State>,
+        states: &'s mut IdMap<State>,
         tasks: &'s mut Tasks,
         provided: Vec<&'a dyn Any>,
         out: Vec<Node<'a>>,
@@ -182,7 +182,7 @@ struct Entry {
 /// taffy recomputes just their path to the root.
 pub(crate) struct Layout {
     tree: TaffyTree<u64>,
-    entries: HashMap<u64, Entry>,
+    entries: IdMap<Entry>,
     /// Nodes for ids repeated within one tree (duplicate keys); they can't be
     /// matched across rebuilds, so they are rebuilt each time.
     spares: Vec<NodeId>,
@@ -193,7 +193,7 @@ impl Default for Layout {
     fn default() -> Self {
         Layout {
             tree: TaffyTree::new(),
-            entries: HashMap::new(),
+            entries: IdMap::default(),
             spares: Vec::new(),
             generation: 0,
         }
@@ -218,7 +218,7 @@ impl Layout {
             tree.remove(n).unwrap();
         }
         let mut ids = vec![NodeId::from(0u64); nodes.len()];
-        let mut index = HashMap::with_capacity(nodes.len());
+        let mut index = IdMap::with_capacity_and_hasher(nodes.len(), Default::default());
         for i in (0..nodes.len()).rev() {
             let mut style = nodes[i].w.style();
             if i == 0 {
@@ -360,7 +360,7 @@ impl Layout {
 pub(crate) fn place(
     nodes: &[Node<'_>],
     measured: &[Measured],
-    states: &mut HashMap<u64, State>,
+    states: &mut IdMap<State>,
     now: Instant,
 ) -> Vec<Placed> {
     let full = Rect::new(
@@ -500,7 +500,7 @@ mod tests {
         .padding(10.0)
         .gap(5.0)
         .into();
-        let mut states = HashMap::new();
+        let mut states = IdMap::default();
         let nodes = flatten(&root, &mut states, &mut Default::default());
         let m = Layout::default().measure(&nodes, &Text::default(), (100.0, 200.0), [0.0; 4]);
         let p = place(&nodes, &m, &mut states, Instant::now());
@@ -520,7 +520,7 @@ mod tests {
         let page = column([row([]).height(20.0).into(), list.into()]);
         let page = if fill { page.fill() } else { page.grow(1.0) };
         let root: Element = column([page.into()]).into();
-        let mut states = HashMap::new();
+        let mut states = IdMap::default();
         let nodes = flatten(&root, &mut states, &mut Default::default());
         let m = Layout::default().measure(&nodes, &Text::default(), (100.0, 200.0), [0.0; 4]);
         place(&nodes, &m, &mut states, Instant::now())[3].rect
@@ -550,7 +550,7 @@ mod tests {
             stateful(|_: &u8, _| row([text("x").into(), spacer().into()])).into(),
         ])
         .into();
-        let mut states = HashMap::new();
+        let mut states = IdMap::default();
         let flat = flatten(&root, &mut states, &mut Default::default());
         let ids: Vec<u64> = flat.iter().map(|n| n.id).collect();
         let walked = walk(&root, &ids);
@@ -569,7 +569,7 @@ mod tests {
         let mut kept = Layout::default();
         for kids in [vec![popup(text("menu")).into()], vec![]] {
             let root: Element = column([row(kids).into()]).into();
-            let mut states = HashMap::new();
+            let mut states = IdMap::default();
             let nodes = flatten(&root, &mut states, &mut Default::default());
             kept.measure(&nodes, &t, (300.0, 400.0), [0.0; 4]);
         }
@@ -589,7 +589,7 @@ mod tests {
         let mut kept = Layout::default();
         for (n, items) in steps.iter().enumerate() {
             let root = list(items);
-            let mut states = HashMap::new();
+            let mut states = IdMap::default();
             let nodes = flatten(&root, &mut states, &mut Default::default());
             let got = kept.measure(&nodes, &text, (300.0, 400.0), [0.0; 4]);
             let want = Layout::default().measure(&nodes, &text, (300.0, 400.0), [0.0; 4]);

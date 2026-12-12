@@ -495,11 +495,13 @@ no dives into dfui's source and 30% less code. What's left:
       app-facing file (app, widgets, state, theme, models, ~25 KB) and one
       for custom widgets and internals (`widget.rs`, paths, kinetic, bench,
       embed, GPU, ~17 KB) and the libs (~9 KB).
-- [ ] Live-phase CPU rose from 37 to 53–57 ms/s (egui 51). An A/B on one
-      app: without the pulse it drops to ~33, and the closed `side_panel` is
-      within noise. On `Bench`, 20 `Container::pulse` dots cost about the
-      same as 20 hand-painted ones, so the cost is per-frame work on these
-      apps' scene while anything animates; profile a frame of it.
+- [x] Live-phase CPU "rose" from 37 to 53–57 ms/s: a low first sample.
+      Interleaved runs put the original app at 49–56 on dfui before and
+      after `fe4b9ea`, level with the reruns. Profiling showed 12% of the
+      CPU in SipHash on node-id maps; `IdMap` cut live CPU ~15%.
+- [ ] Node ids are still derived with `DefaultHasher` (SipHash) per node
+      per frame in `layout::flatten`, and text caches key by SipHash too;
+      a cheaper mix there is the next slice of that 12%.
 - [ ] A dark theme preset: setting `background`, `surface`, `ink` and
       `accent` left `selected`, `track`, `outline` and `divider` light, and
       the dropdown unreadable. `Theme::dark()`, or derive those four.

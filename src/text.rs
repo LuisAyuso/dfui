@@ -1,3 +1,4 @@
+use crate::idmap::IdMap;
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -112,15 +113,15 @@ pub struct Text {
     buffer: RefCell<Option<Buffer>>,
     /// Shaped words by hash of (face, word).
     // ponytail: cleared whole at WORD_CACHE entries; LRU if apps cycle through more words than that.
-    words: RefCell<HashMap<u64, Rc<ShapedWord>>>,
+    words: RefCell<IdMap<Rc<ShapedWord>>>,
     glyphs: HashMap<(FaceId, GlyphId), Option<Glyph>>,
     /// [`Shape`]s by content, stored like glyphs in units of the view's larger side.
-    shapes: HashMap<u64, StoredShape>,
+    shapes: IdMap<StoredShape>,
     /// Counts painted frames, to age `shapes`.
     frame: u64,
     /// Layouts by hash of (text, font, size, max width); `view` rebuilds the
     /// same strings every frame and taffy measures each label several times.
-    layouts: RefCell<HashMap<u64, Cached>>,
+    layouts: RefCell<IdMap<Cached>>,
     pub(crate) outlines: Outlines,
 }
 
@@ -132,7 +133,7 @@ impl Default for Text {
             buffer: RefCell::default(),
             words: RefCell::default(),
             glyphs: HashMap::new(),
-            shapes: HashMap::new(),
+            shapes: IdMap::default(),
             frame: 0,
             layouts: RefCell::default(),
             outlines: Outlines::default(),

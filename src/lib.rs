@@ -6,6 +6,7 @@
 pub mod anim;
 pub mod icons;
 pub mod kinetic;
+mod idmap;
 mod layout;
 pub mod model;
 mod outline;

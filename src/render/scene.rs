@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use crate::idmap::{IdMap, IdSet};
 use std::f32::consts::FRAC_1_SQRT_2;
 use std::ops::Range;
 
@@ -152,8 +152,8 @@ pub(crate) fn damage(
     fn bytes<'a>(s: &'a Scene, r: &Range<usize>) -> &'a [u8] {
         bytemuck::cast_slice(&s.instances[r.clone()])
     }
-    let prev: HashMap<u64, &Range<usize>> = old_spans.iter().map(|(id, r)| (*id, r)).collect();
-    let mut seen = HashSet::new();
+    let prev: IdMap<&Range<usize>> = old_spans.iter().map(|(id, r)| (*id, r)).collect();
+    let mut seen = IdSet::default();
     let mut out: Option<Rect> = None;
     let mut add = |r: Option<Rect>| {
         if let Some(r) = r {

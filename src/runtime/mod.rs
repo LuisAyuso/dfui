@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use crate::idmap::{IdMap, IdSet};
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -91,7 +91,7 @@ pub(crate) struct Runtime<A: App> {
     rank: Vec<usize>,
     /// Indices of layer widgets.
     layers: Vec<usize>,
-    states: HashMap<u64, State>,
+    states: IdMap<State>,
     tasks: Tasks,
     /// Wakes the event loop when a task can progress; a no-op without one.
     waker: Waker,
@@ -198,8 +198,8 @@ impl Stats {
 impl<A: App> Runtime<A> {
     pub fn new(app: A) -> Self {
         let root = app.view();
-        let mut states = HashMap::new();
-        let mut tasks = Tasks::new();
+        let mut states = IdMap::default();
+        let mut tasks = Tasks::default();
         let f = flat_ids(&root, &mut states, &mut tasks);
         Runtime {
             app,
@@ -271,7 +271,7 @@ impl<A: App> Runtime<A> {
     // ponytail: any change rebuilds the whole tree; rebuild only dirty subtrees if views get expensive.
     fn rebuild(&mut self) {
         self.set_root(self.app.view());
-        let live: std::collections::HashSet<u64> = self.ids.iter().copied().collect();
+        let live: IdSet = self.ids.iter().copied().collect();
         self.states.retain(|id, _| live.contains(id));
         self.tasks.retain(|id, _| live.contains(id));
         if self.focused.is_some_and(|id| !live.contains(&id)) {
@@ -467,7 +467,7 @@ impl<A: App> Runtime<A> {
         sorted.sort_unstable();
         let widgets = walk_to(&self.root, &self.ends, &sorted);
         let widget = |i: usize| widgets[sorted.binary_search(&i).unwrap()];
-        let mut send = |i: usize, ev: &Event, states: &mut HashMap<u64, State>| {
+        let mut send = |i: usize, ev: &Event, states: &mut IdMap<State>| {
             let (id, p) = (self.ids[i], self.placed[i]);
             let mut cx = EventCx {
                 now,
@@ -903,7 +903,7 @@ struct Flat {
     layers: Vec<usize>,
 }
 
-fn flat_ids(root: &Element, states: &mut HashMap<u64, State>, tasks: &mut Tasks) -> Flat {
+fn flat_ids(root: &Element, states: &mut IdMap<State>, tasks: &mut Tasks) -> Flat {
     let nodes = flatten(root, states, tasks);
     let order = order(&nodes);
     let mut rank = vec![0; nodes.len()];
