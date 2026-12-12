@@ -435,24 +435,47 @@ networking, and the charts were a few lines each. What it ran into:
 
 From uibench (~/code/uibench): one agent per framework built the same fleet
 monitor in dfui, egui, iced and Slint. dfui used the least CPU on live
-updates (37 ms/s against 51–999) but its agent spent the most tokens (160k
-against 96–116k). What it ran into:
+updates (37 ms/s against 51–999), but its agent spent the most tokens:
+160k against 96–116k. The code took one try (one compile error); the
+difference is reading. It took in 175 KB of tool output against 25–74 KB
+for the others, which the model already knows from training. Where it went:
 
 - [x] An output reporting a 0 Hz refresh rate (headless sway) made every
       animation panic in `Duration::from_secs_f64`; it falls back to 60 Hz.
-- [ ] A non-modal side panel: `drawer` is modal, 280 px and left-edge only,
-      so a 360 px detail panel sliding in from the right was hand-rolled
-      (~40 lines). Its slide-out also only ran when opened from a handler.
-- [ ] Opacity animation on a plain box: a pulsing status dot painted
-      itself.
-- [ ] Checkbox (again, see above).
-- [ ] `progress` eases over a fixed 250 ms; no way to set the duration.
-- [ ] Initial window size: the app can't ask for 1280×800.
-- [ ] State changed from a timer or worker can't use `stateful`, so all
-      state moved into one `Arc<Mutex<Model>>` + `Notifier` + root `watch`,
-      rebuilding the whole view on each update. Docs should say which
-      pattern fits app-driven state, or `stateful` should be reachable
-      from outside a handler.
+- [ ] Orientation, ~70 KB: the agent read `docs/api.md` whole (51 KB, the
+      largest single read) and `docs/architecture.md` (15 KB) before
+      writing a line. A short task-oriented entry for app authors ("which
+      widget for what", the state patterns, theming, a full small app), with
+      `AGENTS.md` saying to grep `api.md` rather than read it, would cover
+      most of that in a few KB.
+- [ ] A side panel, ~45 KB of source: `drawer` is modal, 280 px and left
+      edge only (its slide-out also only ran when opened from a handler), so
+      the agent read `overlay.rs`, `layout.rs`, `widget.rs`, `button.rs` and
+      the runtime's dispatch to hand-roll a 360 px right-hand panel. Gaps
+      behind it:
+  - [ ] A non-modal `drawer` from either edge with a set width.
+  - [ ] An animated offset/translate for a widget: the panel slides by
+        returning its offset from `Widget::scroll` and calling
+        `request_placement`.
+  - [ ] Content on a `Layer` doesn't block pointer events below it; the
+        panel hit-tests itself and calls `cx.stop()`.
+- [ ] App-driven state, ~21 KB: `stateful` can't be changed from a timer or
+      worker, and nothing says what to use instead; the agent read
+      `stateful.rs`, `builder.rs`, the concepts page and
+      `docs/async-and-state.md` before settling on `Arc<Mutex<Model>>` +
+      `Notifier` + a root `watch`, which rebuilds the whole view on each
+      update. A guide section on app-driven state, or a `stateful` handle
+      usable from outside a handler.
+- [ ] Animation primitives, ~9 KB (`progress.rs`, `anim.rs`):
+  - [ ] `progress` eases over a fixed 250 ms; no way to set the duration.
+  - [ ] A repeating animation (pulse) and opacity on a plain box: the status
+        dot is a custom widget that paints `alpha` from a static epoch and
+        calls `request_frame` every frame.
+- [ ] Initial window size, ~5 KB: greps through `lib.rs` and
+      `runtime/winit_app.rs` to find there's no way to ask for 1280×800.
+- [ ] Theming: the agent read `src/theme.rs` to set a custom palette;
+      `docs/theming.md` wasn't found from the entry points it read.
+- [ ] Checkbox (again, see above): a toggle stood in.
 - [ ] Memory: a bare spinner app peaks at 329 MB RSS on NVIDIA/Vulkan
       against Slint's 164 MB on GL; see how much is the driver.
 
