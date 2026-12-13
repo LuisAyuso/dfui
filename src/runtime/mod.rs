@@ -143,6 +143,8 @@ pub(crate) struct Runtime<A: App> {
     pending_renderer: Option<PendingRenderer>,
     viewport: (f32, f32),
     cursor: (f32, f32),
+    /// Wheel deltas not yet dispatched: one dispatch per loop pass, not per event.
+    wheel: Option<(f32, f32)>,
     /// Fingers down, by id, at most two.
     fingers: Vec<(u64, (f32, f32))>,
     /// Added to the fingers' midpoint so the pointer doesn't jump when one
@@ -249,6 +251,7 @@ impl<A: App> Runtime<A> {
             pending_renderer: None,
             viewport: (0.0, 0.0),
             cursor: (0.0, 0.0),
+            wheel: None,
             fingers: Vec::new(),
             finger_shift: (0.0, 0.0),
             clipboard: Clipboard::default(),

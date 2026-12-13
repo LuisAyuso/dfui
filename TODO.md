@@ -609,6 +609,10 @@ response that rebuilds, on resize and on the live chart.
       clip that hold no layer are neither walked nor painted.
 - [ ] Placement, and layout after a rebuild (taffy's rounding, the
       `Measured` copy), still visit every node.
+- [x] Wheel events are dispatched once per event-loop pass: a wheel
+      glide at 3000 rows placed the tree per event, fell behind and the
+      compositor dropped the connection.
+- [ ] Pointer moves still place the whole tree per event.
 
 ## Framework
 

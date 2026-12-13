@@ -120,6 +120,7 @@ impl<A: App> ApplicationHandler for Runtime<A> {
     fn user_event(&mut self, _: &ActiveEventLoop, (): ()) {}
 
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
+        self.flush_wheel();
         // Not in `user_event`: X11 drains those until none are left, so a wake
         // sent while handling one would starve redraws.
         if self.loop_waker.as_ref().is_some_and(|w| w.pending()) {
@@ -147,6 +148,13 @@ impl<A: App> ApplicationHandler for Runtime<A> {
 
     fn window_event(&mut self, el: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
         let scale = self.scale();
+        if let WindowEvent::MouseWheel { delta, .. } = event {
+            let (dx, dy) = wheel_delta(delta, scale);
+            let (x, y) = self.wheel.unwrap_or_default();
+            self.wheel = Some((x + dx, y + dy));
+            return;
+        }
+        self.flush_wheel();
         match event {
             WindowEvent::CloseRequested => el.exit(),
             WindowEvent::Resized(size) => self.resized(size.width, size.height),
@@ -187,20 +195,8 @@ impl<A: App> Runtime<A> {
                 })
             }
             WindowEvent::MouseWheel { delta, .. } => {
-                let (mut dx, mut dy) = match delta {
-                    MouseScrollDelta::LineDelta(x, y) => (-x * 40.0, -y * 40.0),
-                    MouseScrollDelta::PixelDelta(p) => (-p.x as f32 / scale, -p.y as f32 / scale),
-                };
-                if self.mods.shift_key() && dx == 0.0 {
-                    (dx, dy) = (dy, 0.0);
-                }
-                let (x, y) = self.cursor;
-                if self.mods.control_key() {
-                    let scale = (-dy / 200.0).exp();
-                    self.dispatch(Event::Pinch { x, y, scale })
-                } else {
-                    self.dispatch(Event::Wheel { x, y, dx, dy })
-                }
+                let (dx, dy) = wheel_delta(delta, scale);
+                self.wheel(dx, dy)
             }
             WindowEvent::PinchGesture { delta, .. } => {
                 let (x, y) = self.cursor;
@@ -231,5 +227,31 @@ impl<A: App> Runtime<A> {
             _ => false,
         };
         took || self.captured.is_some()
+    }
+
+    fn flush_wheel(&mut self) {
+        if let Some((dx, dy)) = self.wheel.take() {
+            self.wheel(dx, dy);
+        }
+    }
+
+    fn wheel(&mut self, mut dx: f32, mut dy: f32) -> bool {
+        if self.mods.shift_key() && dx == 0.0 {
+            (dx, dy) = (dy, 0.0);
+        }
+        let (x, y) = self.cursor;
+        if self.mods.control_key() {
+            let scale = (-dy / 200.0).exp();
+            self.dispatch(Event::Pinch { x, y, scale })
+        } else {
+            self.dispatch(Event::Wheel { x, y, dx, dy })
+        }
+    }
+}
+
+fn wheel_delta(delta: MouseScrollDelta, scale: f32) -> (f32, f32) {
+    match delta {
+        MouseScrollDelta::LineDelta(x, y) => (-x * 40.0, -y * 40.0),
+        MouseScrollDelta::PixelDelta(p) => (-p.x as f32 / scale, -p.y as f32 / scale),
     }
 }
