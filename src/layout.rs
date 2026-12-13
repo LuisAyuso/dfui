@@ -305,8 +305,11 @@ pub(crate) struct Layout {
 
 impl Default for Layout {
     fn default() -> Self {
+        // `place` rounds: taffy's own pass visits every node per layout.
+        let mut tree = TaffyTree::new();
+        tree.disable_rounding();
         Layout {
-            tree: TaffyTree::new(),
+            tree,
             entries: IdMap::default(),
             spares: Vec::new(),
             generation: 0,
@@ -474,21 +477,31 @@ impl Layout {
             )
         })
         .unwrap();
+        // Rounded as taffy would, from each box's unrounded place in the layout.
+        let mut abs = vec![(0.0, 0.0); nodes.len()];
+        let mut rects = Vec::with_capacity(nodes.len());
+        for (i, n) in nodes.iter().enumerate() {
+            let l = tree.layout(ids[i]).unwrap();
+            let base = match (n.parent, n.w.layer()) {
+                (None, _) => (0.0, 0.0),
+                (Some(_), Some(Layer::Window | Layer::Screen)) => abs[0],
+                (Some(p), _) => abs[p],
+            };
+            abs[i] = (base.0 + l.location.x, base.1 + l.location.y);
+            rects.push(snap(
+                base,
+                Rect::new(l.location.x, l.location.y, l.size.width, l.size.height),
+            ));
+        }
         (0..nodes.len())
-            .map(|i| {
-                let l = tree.layout(ids[i]).unwrap();
-                Measured {
-                    rect: Rect::new(l.location.x, l.location.y, l.size.width, l.size.height),
-                    content: children(nodes, i)
-                        .filter(|&c| nodes[c].w.layer().is_none())
-                        .fold(Size::ZERO, |s, c| {
-                            let cl = tree.layout(ids[c]).unwrap();
-                            Size {
-                                width: s.width.max(cl.location.x + cl.size.width),
-                                height: s.height.max(cl.location.y + cl.size.height),
-                            }
-                        }),
-                }
+            .map(|i| Measured {
+                rect: rects[i],
+                content: children(nodes, i)
+                    .filter(|&c| nodes[c].w.layer().is_none())
+                    .fold(Size::ZERO, |s, c| Size {
+                        width: s.width.max(rects[c].x + rects[c].w),
+                        height: s.height.max(rects[c].y + rects[c].h),
+                    }),
             })
             .collect()
     }
@@ -600,6 +613,18 @@ pub(crate) fn place(
         }
     }
     placed
+}
+
+/// `r`, relative to a parent at `base`, on whole pixels: edges are rounded
+/// where they fall in the layout, so sizes don't drift along a row.
+fn snap(base: (f32, f32), r: Rect) -> Rect {
+    let (x, y) = (base.0 + r.x, base.1 + r.y);
+    Rect::new(
+        x.round() - base.0.round(),
+        y.round() - base.1.round(),
+        (x + r.w).round() - x.round(),
+        (y + r.h).round() - y.round(),
+    )
 }
 
 /// How far to move `content`, floating at `anchor`, to keep it in `window`:

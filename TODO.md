@@ -607,8 +607,11 @@ response that rebuilds, on resize and on the live chart.
       and redraws without a rebuild skip taffy (scroll frame 31 → 6 ms).
 - [x] Skip off-screen scroll content when painting: subtrees outside their
       clip that hold no layer are neither walked nor painted.
-- [ ] Layout after a rebuild (taffy's rounding, the `Measured` copy)
-      still visits every widget.
+- [x] Layout rounds boxes in its `Measured` copy and taffy's own
+      rounding pass is off: it visited every node per layout (menu click
+      at 3000 rows 19.5 → 10 ms).
+- [ ] Layout after a rebuild (the walk, the `Measured` copy, the entry
+      map) still visits every widget.
 - [x] Wheel events are dispatched once per event-loop pass: a wheel
       glide at 3000 rows placed the tree per event, fell behind and the
       compositor dropped the connection.
