@@ -610,6 +610,9 @@ response that rebuilds, on resize and on the live chart.
 - [x] Layout rounds boxes in its `Measured` copy and taffy's own
       rounding pass is off: it visited every node per layout (menu click
       at 3000 rows 19.5 → 10 ms).
+- [x] taffy builds without grid, float, calc and content size: every
+      rebuilt node clones and compares a `Style`, and grid's fields made
+      that most of a sort at 3000 rows (71 → 51 ms).
 - [ ] Layout after a rebuild (the walk, the `Measured` copy, the entry
       map) still visits every widget.
 - [x] Wheel events are dispatched once per event-loop pass: a wheel
