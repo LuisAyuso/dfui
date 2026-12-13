@@ -28,17 +28,18 @@ pub(crate) struct Task {
 /// Tasks by node id. Dropped with their node, which cancels them.
 pub(crate) type Tasks = IdMap<Task>;
 
-/// Polls live tasks once, or with `only_new` those never polled; returns
-/// whether any changed its node's state.
+/// Polls live tasks once, or with `only_new` those never polled; adds the
+/// nodes whose state changed to `changed` and returns whether there were any.
 // ponytail: one waker for all tasks, so any wake polls them all; per-task wakers if there are many.
 pub(crate) fn poll(
     tasks: &mut Tasks,
     states: &mut IdMap<State>,
     waker: &Waker,
     only_new: bool,
+    changed: &mut Vec<u64>,
 ) -> bool {
     let mut cx = Context::from_waker(waker);
-    let mut changed = false;
+    let before = changed.len();
     for (id, t) in tasks.iter_mut() {
         if only_new && t.polled {
             continue;
@@ -46,13 +47,15 @@ pub(crate) fn poll(
         t.polled = true;
         if let Some(p) = &mut t.poll {
             let (c, done) = p(&mut cx, states.entry(*id).or_default());
-            changed |= c;
+            if c {
+                changed.push(*id);
+            }
             if done {
                 t.poll = None;
             }
         }
     }
-    changed
+    changed.len() > before
 }
 
 /// Wakes the event loop from any thread or runtime; one pending wake at a time.

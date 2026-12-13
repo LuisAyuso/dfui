@@ -19,7 +19,8 @@ web constraints) and the "Global state" and "Partial rebuild" studies in
 
 - `App` owns domain state and changes it through `Msg`; `stateful` widgets own
   ephemeral UI state, changed by their handlers via `Handle`.
-- Every message reruns all of `App::view`, `flatten` and paint. Layout is
+- A change rebuilds and flattens only the subtree of the `stateful` or
+  builder that owns the state; paint still covers the whole tree. Layout is
   incremental (taffy tree kept, only changed nodes dirtied) and the GPU redraws
   only damaged areas.
 - Measured: 1000-card edit frame 11 ms after incremental layout (was 35 ms),
@@ -192,8 +193,8 @@ Observations:
 - Layout and GPU are already incremental, so the choice mostly decides
   **build + flatten + paint** cost, the CPU half of an update.
 - **Component granularity** matches structures dfui already has: per-node ids,
-  `State` slots, and layout reuse by id. Rebuilding only dirty `stateful`
-  subtrees is the open "Partial rebuild" item in `TODO.md`.
+  `State` slots, and layout reuse by id; dirty `stateful` and builder
+  subtrees rebuild alone (`docs/tree.md`).
 - **Memoization** is the cheapest change: an equality check on inputs, no new
   tracking. It requires discipline (memo inputs must capture everything the
   subtree reads).

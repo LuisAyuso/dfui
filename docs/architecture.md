@@ -63,8 +63,9 @@ the window through the `Host` trait.
 
 ## Widgets and state
 
-- `view` rebuilds the whole `Element` tree after every state update or task
-  result. Elements are cheap boxed descriptions.
+- `view` builds the `Element` tree once. A state update or task result
+  rebuilds only the subtree of the `stateful` or builder that owns the
+  state (`docs/tree.md`). Elements are cheap boxed descriptions.
 - Composite widgets are plain functions returning `Element`. Implement
   `Widget` only for new layout, paint or input behavior.
 - Framework-owned per-widget state (`State`, a typed `Box<dyn Any>` slot) is

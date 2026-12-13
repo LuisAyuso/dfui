@@ -205,7 +205,9 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `trait Widget`: Primitive building block.
 - `Widget::style(&self) -> Style`
 - `Widget::children(&self) -> &[Element]`
+- `Widget::children_mut(&mut self) -> &mut [Element]`: The same children as `children`, so a state change below rebuilds only the subtree that owns the state.
 - `Widget::expand(&self, _cx: &mut BuildCx)`: Runs before `children` with this node's id, state slot and providers; lets a widget build its subtree from framework-owned state.
+- `Widget::unexpand(&mut self)`: Drops what `expand` built, so the next `expand` builds it again from the state as it is now.
 - `Widget::layer(&self) -> Option<Layer>`: Takes this subtree out of the layout flow: it covers [`Layer`]'s box, isn't clipped by ancestors, paints above and gets input before the rest of the tree.
 - `Widget::inert(&self) -> bool`: Whether this subtree is drawn but ignores the pointer.
 - `Widget::focus(&self) -> Option<Focus>`: Lets Tab move keyboard focus here.
@@ -228,7 +230,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `struct PaintCx<'a>`
 - `PaintCx::with_state<T: Default + 'static, R>(&mut self, f: impl FnOnce(&mut T, &mut Self) -> R) -> R`: `f` with this widget's state and the context together, which `cx.state.get()` can't give: its borrow blocks every `cx` method.
 - `PaintCx::color(&self, ink: impl Into<crate::Ink>) -> Color`: `ink` in this widget's theme.
-- `PaintCx::request_rebuild(&mut self)`: Rebuild the tree after this frame, for widgets that build their children from what is on screen (a virtualized list scrolled past the rows it built).
+- `PaintCx::request_rebuild(&mut self)`: Rebuild this widget's subtree after this frame, for widgets that build their children from what is on screen (a virtualized list scrolled past the rows it built).
 - `PaintCx::request_frame(&mut self)`: Paint again next frame, for animations or live readouts.
 - `PaintCx::request_placement(&mut self)`: Re-run placement ([`Widget::scroll`]) and paint again next frame, for animated scroll offsets.
 - `PaintCx::request_frame_at(&mut self, t: Instant)`: Paint again at `t`, for slow animations like a caret blink; the runtime sleeps until then instead of painting every frame.

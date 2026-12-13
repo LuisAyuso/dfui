@@ -35,7 +35,7 @@ The hashing is the expensive part. At 1000 cards (about 11k nodes) one
 
 ## The id cache
 
-The tree only changes when `App::view` runs. Hover, press, scroll and caret
+The tree only changes on a rebuild (below). Hover, press, scroll and caret
 frames reuse the same tree, yet each one used to flatten it up to three times:
 
 ```
@@ -66,25 +66,43 @@ a `flatten`.
 ## Invalidation
 
 There's no per-entry eviction. `ids` is one value: the ids of the current
-`root`. `Runtime::set_root` is the only place `root` is replaced, and it
-re-flattens straight away, so the two can't drift apart. The old list is
-dropped whole.
+`root`. The tree's shape changes in two places, and both fix `ids` (and
+`ends`, `order`, `rank`, `layers`) before returning:
 
-This holds because the tree's shape can only change through `set_root`:
+- `Runtime::set_root` replaces the whole tree, from `App::view`: at the
+  start, for new insets, and for `Embedded::update`. It re-flattens.
+- `Runtime::rebuild_dirty` rebuilds the subtrees of the nodes whose state
+  changed: the `stateful` a handler updated, the builder whose task
+  produced, the list that asked while painting.
 
-- `stateful` children are built in `expand` behind a `OnceCell`. That runs
-  during the `flatten` in `set_root`, and the cell is never reset for that
-  element.
-- State updates and task results always end in `App::view`, which creates
-  new elements with empty cells and goes through `set_root`.
-- Hover, press, scroll and caret change state and positions, never the
-  shape.
+Hover, press, scroll and caret change state and positions, never the shape.
 
-`walk` checks the node count against `ids` in debug builds, which catches a
-tree changed without re-flattening.
+## Partial rebuild
 
-`states` is separate and does need pruning: after a rebuild, slots whose id
-isn't in the new `ids` are dropped.
+`stateful`, builders and `list` build their children in `expand` behind a
+`OnceCell`. A rebuild of node `i`:
+
+1. finds its path of child slots from `ends`, walks it with
+   `Widget::children_mut` and calls `Widget::unexpand`, which empties the
+   cell;
+2. walks the same path again to collect what the ancestors `provide`;
+3. runs `flatten_at` on the node with its old id, which expands it from the
+   current state;
+4. drops the state and tasks of old ids that are gone, splices the new ids
+   and ends in, and shifts the ends after it and those of its ancestors.
+
+Dirty nodes inside another dirty node's subtree are skipped, and the rest
+go back to front, so indices still to do keep their place. Paint `order`
+comes from `ends` and `layers` alone. A widget on the path without
+`children_mut` (a custom container) makes it a full rebuild.
+
+The rest of the tree is kept as built, which is right as long as views read
+changing data only inside the closure of the `stateful` or builder that
+owns it: a clone captured elsewhere isn't re-read.
+
+Layout checks styles only in the rebuilt ranges and the root (whose size
+is the viewport). Without a rebuild no style can change, so a relayout
+for a resize checks just the root.
 
 ## Measured
 
@@ -120,5 +138,5 @@ is all that's left of the cost: `frame/pointer_move` at 1000 cards went
 
 ## Not done
 
-- A rebuild re-flattens the whole tree even when `view` changed one label;
-  that belongs with partial rebuild in `TODO.md`.
+- Every frame still walks, places and paints the whole tree, so a large
+  tree costs O(nodes) per frame even when one label changed.

@@ -123,6 +123,9 @@ impl Widget for Scroll {
     fn children(&self) -> &[Element] {
         &self.child
     }
+    fn children_mut(&mut self) -> &mut [Element] {
+        &mut self.child
+    }
     fn scroll(&self, state: &mut State, at: Placement, now: Instant) -> Option<(f32, f32)> {
         let s = state.get::<ScrollState>();
         if let Some(o) = s.drag.fling(now, s.max) {

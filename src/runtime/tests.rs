@@ -2004,3 +2004,108 @@ fn embedded_draws_an_overlay_into_the_hosts_texture() {
     assert!(ui.event(Event::PointerUp { x: 50.0, y: 20.0 }));
     assert!(!ui.event(Event::PointerDown { x: 50.0, y: 80.0 }));
 }
+
+/// Records the `u32` an ancestor provides each time it is expanded.
+struct Provided(Rc<Cell<Option<u32>>>);
+
+impl Widget for Provided {
+    fn expand(&self, cx: &mut crate::widget::BuildCx) {
+        self.0.set(cx.scope.get::<u32>().copied());
+    }
+}
+
+struct Partial {
+    store: crate::Store<u32>,
+    views: Rc<Cell<u32>>,
+    seen: Rc<Cell<Option<u32>>>,
+}
+
+impl App for Partial {
+    fn view(&self) -> Element {
+        self.views.set(self.views.get() + 1);
+        let seen = self.seen.clone();
+        column([
+            stateful(|n: &u32, h| {
+                column([
+                    button(text("add"))
+                        .on_click(h.with(|n| *n += 1))
+                        .height(40.0)
+                        .into(),
+                    column((0..*n).map(|i| text(format!("row {i}")).into())).into(),
+                    // A layer inside the rebuilt subtree, and one after it that moves.
+                    column([popup(text(format!("{n} rows"))).into()]).into(),
+                    stateful(|m: &u32, _| text(format!("inner {m}"))).into(),
+                ])
+            })
+            .into(),
+            provide(
+                7u32,
+                self.store.view(move |v| {
+                    column([
+                        text(format!("store {v}")).into(),
+                        Element::new(Provided(seen.clone())),
+                    ])
+                }),
+            )
+            .into(),
+            column([popup(text("tail")).into()]).into(),
+        ])
+        .into()
+    }
+}
+
+/// Everything a rebuild and layout produce, to compare against a full rebuild.
+#[allow(clippy::type_complexity)]
+fn tree<A: App>(
+    rt: &Runtime<A>,
+) -> (
+    Vec<u64>,
+    Vec<usize>,
+    Vec<usize>,
+    Vec<usize>,
+    Vec<Measured>,
+    Vec<Rect>,
+) {
+    let placed = rt.placed.iter().map(|p| p.rect).collect();
+    let (ids, ends, order) = (rt.ids.clone(), rt.ends.clone(), rt.order.clone());
+    (
+        ids,
+        ends,
+        order,
+        rt.layers.clone(),
+        rt.measured.clone(),
+        placed,
+    )
+}
+
+#[test]
+fn state_changes_rebuild_only_their_subtree_and_match_a_full_rebuild() {
+    let (views, seen) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(None)));
+    let store = crate::Store::new(0);
+    let mut rt = Runtime::new(Partial {
+        store: store.clone(),
+        views: views.clone(),
+        seen: seen.clone(),
+    });
+    rt.viewport = (300.0, 600.0);
+    rt.drive();
+    rt.relayout();
+    assert_eq!(seen.get(), Some(7));
+    let before = rt.ids.len();
+    for _ in 0..2 {
+        rt.dispatch(Event::PointerDown { x: 10.0, y: 10.0 });
+        rt.dispatch(Event::PointerUp { x: 10.0, y: 10.0 });
+    }
+    assert_eq!(rt.ids.len(), before + 2, "two rows");
+    seen.set(None);
+    store.update(|v| *v = 5);
+    rt.drive();
+    rt.relayout();
+    assert_eq!(seen.get(), Some(7), "rebuilt below its provider");
+    assert_eq!(views.get(), 1, "App::view ran only at the start");
+    let partial = tree(&rt);
+    rt.rebuild();
+    rt.drive();
+    rt.relayout();
+    assert_eq!(partial, tree(&rt));
+}

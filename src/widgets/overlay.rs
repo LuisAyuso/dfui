@@ -217,6 +217,9 @@ impl Widget for Overlay {
     fn children(&self) -> &[Element] {
         &self.child
     }
+    fn children_mut(&mut self) -> &mut [Element] {
+        &mut self.child
+    }
     fn scroll(&self, state: &mut State, at: Placement, now: Instant) -> Option<(f32, f32)> {
         let s = state.get::<OverlayState>();
         let first = s.since.is_none();
@@ -351,6 +354,9 @@ impl Widget for Sink {
     }
     fn children(&self) -> &[Element] {
         &self.child
+    }
+    fn children_mut(&mut self) -> &mut [Element] {
+        &mut self.child
     }
     fn event(&self, ev: &Event, cx: &mut EventCx) {
         if let Some((x, y)) = pointer(ev)

@@ -75,4 +75,10 @@ impl<S: 'static> Widget for Stateful<S> {
     fn children(&self) -> &[Element] {
         self.child.get().map_or(&[], |c| c.as_slice())
     }
+    fn children_mut(&mut self) -> &mut [Element] {
+        self.child.get_mut().map_or(&mut [], |c| c.as_mut_slice())
+    }
+    fn unexpand(&mut self) {
+        self.child.take();
+    }
 }

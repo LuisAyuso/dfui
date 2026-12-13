@@ -1,6 +1,7 @@
 use crate::idmap::IdMap;
 use std::any::Any;
 use std::hash::{DefaultHasher, Hash, Hasher};
+use std::ops::Range;
 use web_time::Instant;
 
 use taffy::util::ResolveOrZero;
@@ -45,18 +46,34 @@ pub(crate) fn flatten<'a>(
     states: &mut IdMap<State>,
     tasks: &mut Tasks,
 ) -> Vec<Node<'a>> {
+    flatten_at(root, node_id(None, root, 0), Vec::new(), states, tasks)
+}
+
+/// The id of `e`, child `slot` of the node with id `parent`.
+fn node_id(parent: Option<u64>, e: &Element, slot: u64) -> u64 {
+    let mut h = DefaultHasher::new();
+    parent.hash(&mut h);
+    e.key.is_some().hash(&mut h);
+    e.key.unwrap_or(slot).hash(&mut h);
+    h.finish()
+}
+
+/// [`flatten`] of the subtree at `root`, whose id is `id`, below ancestors
+/// that provide `provided`. Parents in the result are relative to `root`.
+pub(crate) fn flatten_at<'a>(
+    root: &'a Element,
+    id: u64,
+    provided: Vec<&'a dyn Any>,
+    states: &mut IdMap<State>,
+    tasks: &mut Tasks,
+) -> Vec<Node<'a>> {
     struct Cx<'s, 'a> {
         states: &'s mut IdMap<State>,
         tasks: &'s mut Tasks,
         provided: Vec<&'a dyn Any>,
         out: Vec<Node<'a>>,
     }
-    fn go<'a>(e: &'a Element, parent: Option<usize>, slot: u64, cx: &mut Cx<'_, 'a>) {
-        let mut h = DefaultHasher::new();
-        parent.map(|p| cx.out[p].id).hash(&mut h);
-        e.key.is_some().hash(&mut h);
-        e.key.unwrap_or(slot).hash(&mut h);
-        let id = h.finish();
+    fn go<'a>(e: &'a Element, parent: Option<usize>, id: u64, cx: &mut Cx<'_, 'a>) {
         e.widget.expand(&mut BuildCx {
             id,
             state: cx.states.entry(id).or_default(),
@@ -72,7 +89,7 @@ pub(crate) fn flatten<'a>(
         });
         let provides = e.widget.provide().map(|v| cx.provided.push(v)).is_some();
         for (n, c) in e.widget.children().iter().enumerate() {
-            go(c, Some(i), n as u64, cx);
+            go(c, Some(i), node_id(Some(id), c, n as u64), cx);
         }
         if provides {
             cx.provided.pop();
@@ -82,10 +99,10 @@ pub(crate) fn flatten<'a>(
     let mut cx = Cx {
         states,
         tasks,
-        provided: Vec::new(),
+        provided,
         out: Vec::new(),
     };
-    go(root, None, 0, &mut cx);
+    go(root, None, id, &mut cx);
     cx.out
 }
 
@@ -145,12 +162,16 @@ pub(crate) fn walk_to<'a>(root: &'a Element, ends: &[usize], at: &[usize]) -> Ve
 
 /// Paint order: pre-order, with each layer's subtree after everything it
 /// covers. Input goes in reverse.
-pub(crate) fn order(nodes: &[Node<'_>]) -> Vec<usize> {
-    let mut z = vec![0u32; nodes.len()];
-    for i in 1..nodes.len() {
-        z[i] = z[nodes[i].parent.unwrap()] + nodes[i].w.layer().is_some() as u32;
+pub(crate) fn order(ends: &[usize], layers: &[usize]) -> Vec<usize> {
+    let mut o: Vec<usize> = (0..ends.len()).collect();
+    if layers.is_empty() {
+        return o;
     }
-    let mut o: Vec<usize> = (0..nodes.len()).collect();
+    // How many layers each node is inside, itself included.
+    let mut z = vec![0u32; ends.len()];
+    for &l in layers {
+        z[l..ends[l]].iter_mut().for_each(|z| *z += 1);
+    }
     o.sort_by_key(|&i| z[i]);
     o
 }
@@ -204,15 +225,30 @@ impl Layout {
     /// Flex layout via taffy. The root fills the viewport; `insets` (system
     /// bars) are added to its padding so backgrounds bleed edge to edge while
     /// content stays clear. Only needed when the tree or viewport changes.
+    /// `stale` limits the style and children checks to those ranges and the
+    /// root; the other nodes are as last time. `None` checks every node.
     pub(crate) fn measure(
         &mut self,
         nodes: &[Node<'_>],
         text: &Text,
         viewport: (f32, f32),
         insets: Insets,
+        stale: Option<&[Range<usize>]>,
     ) -> Vec<Measured> {
         self.generation = self.generation.wrapping_add(1);
         let generation = self.generation;
+        // Spares are dropped below and rebuilt from every node that has one.
+        let check = match stale {
+            Some(r) if self.spares.is_empty() => {
+                let mut check = vec![false; nodes.len()];
+                check[0] = true;
+                for r in r {
+                    check[r.clone()].fill(true);
+                }
+                check
+            }
+            _ => vec![true; nodes.len()],
+        };
         let tree = &mut self.tree;
         for n in self.spares.drain(..) {
             tree.remove(n).unwrap();
@@ -220,6 +256,16 @@ impl Layout {
         let mut ids = vec![NodeId::from(0u64); nodes.len()];
         let mut index = IdMap::with_capacity_and_hasher(nodes.len(), Default::default());
         for i in (0..nodes.len()).rev() {
+            let id = nodes[i].id;
+            if !check[i]
+                && let Some(e) = self.entries.get_mut(&id)
+                && e.seen != generation
+            {
+                e.seen = generation;
+                ids[i] = e.node;
+                index.insert(id, i);
+                continue;
+            }
             let mut style = nodes[i].w.style();
             if i == 0 {
                 style.size = Size {
@@ -502,7 +548,7 @@ mod tests {
         .into();
         let mut states = IdMap::default();
         let nodes = flatten(&root, &mut states, &mut Default::default());
-        let m = Layout::default().measure(&nodes, &Text::default(), (100.0, 200.0), [0.0; 4]);
+        let m = Layout::default().measure(&nodes, &Text::default(), (100.0, 200.0), [0.0; 4], None);
         let p = place(&nodes, &m, &mut states, Instant::now());
         assert_eq!(p[0].rect, Rect::new(0.0, 0.0, 100.0, 200.0));
         assert_eq!(p[1].rect, Rect::new(10.0, 10.0, 80.0, 20.0));
@@ -522,7 +568,7 @@ mod tests {
         let root: Element = column([page.into()]).into();
         let mut states = IdMap::default();
         let nodes = flatten(&root, &mut states, &mut Default::default());
-        let m = Layout::default().measure(&nodes, &Text::default(), (100.0, 200.0), [0.0; 4]);
+        let m = Layout::default().measure(&nodes, &Text::default(), (100.0, 200.0), [0.0; 4], None);
         place(&nodes, &m, &mut states, Instant::now())[3].rect
     }
 
@@ -571,7 +617,7 @@ mod tests {
             let root: Element = column([row(kids).into()]).into();
             let mut states = IdMap::default();
             let nodes = flatten(&root, &mut states, &mut Default::default());
-            kept.measure(&nodes, &t, (300.0, 400.0), [0.0; 4]);
+            kept.measure(&nodes, &t, (300.0, 400.0), [0.0; 4], None);
         }
     }
 
@@ -591,8 +637,8 @@ mod tests {
             let root = list(items);
             let mut states = IdMap::default();
             let nodes = flatten(&root, &mut states, &mut Default::default());
-            let got = kept.measure(&nodes, &text, (300.0, 400.0), [0.0; 4]);
-            let want = Layout::default().measure(&nodes, &text, (300.0, 400.0), [0.0; 4]);
+            let got = kept.measure(&nodes, &text, (300.0, 400.0), [0.0; 4], None);
+            let want = Layout::default().measure(&nodes, &text, (300.0, 400.0), [0.0; 4], None);
             assert_eq!(got, want, "step {n}");
         }
         assert_eq!(

@@ -10,7 +10,9 @@ use winit::event::TouchPhase;
 use winit::keyboard::{Key as WKey, ModifiersState, NamedKey};
 
 use crate::App;
-use crate::layout::{Insets, Layout, Measured, Placed, flatten, order, place, walk, walk_to};
+use crate::layout::{
+    Insets, Layout, Measured, Node, Placed, flatten, flatten_at, order, place, walk, walk_to,
+};
 use crate::render::{Color, Outcome, Rect, Renderer, Scene, Spans, damage};
 use crate::text::Text;
 use crate::widget::{Element, Event, EventCx, Key, Keyboard, PaintCx, State};
@@ -116,8 +118,13 @@ pub(crate) struct Runtime<A: App> {
     wake: Option<Instant>,
     /// A widget asked for placement to rerun before the next paint.
     place: bool,
-    /// A widget asked for a rebuild after the last paint.
+    /// The whole tree rebuilds after the next paint.
     rebuild_due: bool,
+    /// Nodes whose state changed: their subtrees rebuild.
+    dirty: Vec<u64>,
+    /// Ids of the subtrees rebuilt since the last layout, whose styles it
+    /// checks; `None` checks every node.
+    stale: Option<Vec<u64>>,
     /// Hidden windows don't animate; presents would be throttled anyway.
     occluded: bool,
     /// [`App::zoom`] as last applied.
@@ -225,6 +232,8 @@ impl<A: App> Runtime<A> {
             wake: None,
             place: false,
             rebuild_due: false,
+            dirty: Vec::new(),
+            stale: None,
             occluded: false,
             zoom: 1.0,
             focused: None,
@@ -259,17 +268,22 @@ impl<A: App> Runtime<A> {
             .map_or(1.0, |r| r.window().scale() * self.zoom)
     }
 
-    /// The only way `root` changes, so `ids` always matches it.
+    /// Replaces the whole tree; `ids` always matches `root`.
     fn set_root(&mut self, root: Element) {
         self.root = root;
         let f = flat_ids(&self.root, &mut self.states, &mut self.tasks);
+        self.set_flat(f);
+        self.stale = None;
+    }
+
+    fn set_flat(&mut self, f: Flat) {
         (self.ids, self.order, self.ends, self.rank, self.layers) =
             (f.ids, f.order, f.ends, f.rank, f.layers);
     }
 
     /// Rebuilds the tree from `view`, dropping state and tasks of removed nodes.
-    // ponytail: any change rebuilds the whole tree; rebuild only dirty subtrees if views get expensive.
     fn rebuild(&mut self) {
+        self.dirty.clear();
         self.set_root(self.app.view());
         let live: IdSet = self.ids.iter().copied().collect();
         self.states.retain(|id, _| live.contains(id));
@@ -279,10 +293,118 @@ impl<A: App> Runtime<A> {
         }
     }
 
-    /// Runs a rebuild a widget asked for while painting.
+    /// Rebuilds the subtrees of the `dirty` nodes from their state. The rest
+    /// of the tree only reads state it owns, so it stays as built.
+    fn rebuild_dirty(&mut self) {
+        let dirty: IdSet = self.dirty.drain(..).collect();
+        if dirty.is_empty() {
+            return;
+        }
+        // The outermost dirty nodes: rebuilding them rebuilds what's inside.
+        let (mut at, mut found, mut inside) = (Vec::new(), IdSet::default(), 0);
+        for (i, id) in self.ids.iter().enumerate() {
+            if dirty.contains(id) {
+                found.insert(*id);
+                if i >= inside {
+                    at.push(i);
+                    inside = self.ends[i];
+                }
+            }
+        }
+        // A handler may have written the state of a node that is gone.
+        for id in dirty.difference(&found) {
+            self.states.remove(id);
+        }
+        let roots: Vec<u64> = at.iter().map(|&i| self.ids[i]).collect();
+        // Back to front, so the indices still to do keep their place.
+        for &i in at.iter().rev() {
+            if !self.rebuild_at(i) {
+                return self.rebuild();
+            }
+        }
+        let f = flat_from(
+            std::mem::take(&mut self.ids),
+            std::mem::take(&mut self.ends),
+            std::mem::take(&mut self.layers),
+        );
+        self.set_flat(f);
+        if let Some(s) = &mut self.stale {
+            s.extend(roots);
+        }
+        if self.focused.is_some_and(|id| !self.ids.contains(&id)) {
+            self.set_focus(None);
+        }
+    }
+
+    /// Rebuilds the subtree at index `i` and splices its ids in; false when a
+    /// widget on the way has no `children_mut`.
+    fn rebuild_at(&mut self, i: usize) -> bool {
+        let mut path = Vec::new();
+        let mut j = 0;
+        while j != i {
+            let (mut c, mut slot) = (j + 1, 0);
+            while self.ends[c] <= i {
+                c = self.ends[c];
+                slot += 1;
+            }
+            path.push(slot);
+            j = c;
+        }
+        let mut e = &mut self.root;
+        for &s in &path {
+            match e.widget.children_mut().get_mut(s) {
+                Some(c) => e = c,
+                None => return false,
+            }
+        }
+        e.widget.unexpand();
+        let mut provided = Vec::new();
+        let mut e = &self.root;
+        for &s in &path {
+            provided.extend(e.widget.provide());
+            e = &e.widget.children()[s];
+        }
+        let end = self.ends[i];
+        let nodes = flatten_at(e, self.ids[i], provided, &mut self.states, &mut self.tasks);
+        let new: Vec<u64> = nodes.iter().map(|n| n.id).collect();
+        // Ends after the subtree, and those of its ancestors, move by its change in size.
+        let shift = |e: &mut usize| *e = *e + nodes.len() - (end - i);
+        self.ends[..i]
+            .iter_mut()
+            .filter(|e| **e >= end)
+            .for_each(shift);
+        self.ends[end..].iter_mut().for_each(shift);
+        self.ends.splice(i..end, nodes.iter().map(|n| n.end + i));
+        self.layers.retain(|&l| l < i || l >= end);
+        self.layers
+            .iter_mut()
+            .filter(|l| **l >= end)
+            .for_each(shift);
+        self.layers.extend(
+            (0..nodes.len())
+                .filter(|&k| nodes[k].w.layer().is_some())
+                .map(|k| k + i),
+        );
+        self.layers.sort_unstable();
+        let keep: IdSet = new.iter().copied().collect();
+        for id in &self.ids[i..end] {
+            if !keep.contains(id) {
+                self.states.remove(id);
+                self.tasks.remove(id);
+            }
+        }
+        self.ids.splice(i..end, new);
+        true
+    }
+
+    /// Runs the rebuilds asked for while painting.
     fn rebuild_if_due(&mut self) {
-        if std::mem::take(&mut self.rebuild_due) {
-            self.rebuild();
+        let full = std::mem::take(&mut self.rebuild_due);
+        if full || !self.dirty.is_empty() {
+            match full {
+                true => self.rebuild(),
+                false => self.rebuild_dirty(),
+            }
             self.drive();
             self.relayout();
         }
@@ -324,8 +446,14 @@ impl<A: App> Runtime<A> {
     /// whether anything changed.
     fn drive(&mut self) -> bool {
         let (mut changed, mut only_new) = (false, false);
-        while task::poll(&mut self.tasks, &mut self.states, &self.waker, only_new) {
-            self.rebuild();
+        while task::poll(
+            &mut self.tasks,
+            &mut self.states,
+            &self.waker,
+            only_new,
+            &mut self.dirty,
+        ) {
+            self.rebuild_dirty();
             (changed, only_new) = (true, true);
         }
         changed
@@ -333,9 +461,19 @@ impl<A: App> Runtime<A> {
 
     fn relayout(&mut self) {
         let nodes = walk(&self.root, &self.ids);
-        self.measured = self
-            .layout
-            .measure(&nodes, &self.text, self.viewport, self.insets);
+        let stale = self.stale.replace(Vec::new()).map(|roots| {
+            let at = |id| self.ids.iter().position(|n| *n == id);
+            // A root missing now was inside a subtree rebuilt after it.
+            let ranges = roots.into_iter().filter_map(at);
+            ranges.map(|i| i..self.ends[i]).collect::<Vec<_>>()
+        });
+        self.measured = self.layout.measure(
+            &nodes,
+            &self.text,
+            self.viewport,
+            self.insets,
+            stale.as_deref(),
+        );
         let now = self.now();
         self.placed = place(&nodes, &self.measured, &mut self.states, now);
     }
@@ -533,8 +671,9 @@ impl<A: App> Runtime<A> {
         if rebuild {
             for (id, f) in updates {
                 f(self.states.entry(id).or_default());
+                self.dirty.push(id);
             }
-            self.rebuild();
+            self.rebuild_dirty();
             self.drive();
         }
         if rebuild {
@@ -827,6 +966,7 @@ impl<A: App> Runtime<A> {
                 spans.push((n.id, start..start));
                 continue;
             }
+            let mut rebuild = false;
             n.w.paint(&mut PaintCx {
                 now,
                 rect: p.rect,
@@ -839,8 +979,11 @@ impl<A: App> Runtime<A> {
                 frame: &mut *frame,
                 wake: &mut self.wake,
                 place: &mut self.place,
-                rebuild: &mut self.rebuild_due,
+                rebuild: &mut rebuild,
             });
+            if rebuild {
+                self.dirty.push(n.id);
+            }
             spans.push((n.id, start..scene.len()));
         }
         let to = self.focused.filter(|_| self.focus_visible).and_then(|id| {
@@ -904,18 +1047,27 @@ struct Flat {
 }
 
 fn flat_ids(root: &Element, states: &mut IdMap<State>, tasks: &mut Tasks) -> Flat {
-    let nodes = flatten(root, states, tasks);
-    let order = order(&nodes);
-    let mut rank = vec![0; nodes.len()];
+    flat(&flatten(root, states, tasks))
+}
+
+fn flat(nodes: &[Node<'_>]) -> Flat {
+    let ends: Vec<usize> = nodes.iter().map(|n| n.end).collect();
+    let layers = (0..nodes.len())
+        .filter(|&i| nodes[i].w.layer().is_some())
+        .collect();
+    flat_from(nodes.iter().map(|n| n.id).collect(), ends, layers)
+}
+
+fn flat_from(ids: Vec<u64>, ends: Vec<usize>, layers: Vec<usize>) -> Flat {
+    let order = order(&ends, &layers);
+    let mut rank = vec![0; ids.len()];
     for (r, &i) in order.iter().enumerate() {
         rank[i] = r;
     }
     Flat {
-        ids: nodes.iter().map(|n| n.id).collect(),
-        ends: nodes.iter().map(|n| n.end).collect(),
-        layers: (0..nodes.len())
-            .filter(|&i| nodes[i].w.layer().is_some())
-            .collect(),
+        ids,
+        ends,
+        layers,
         rank,
         order,
     }

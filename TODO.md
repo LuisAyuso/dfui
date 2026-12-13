@@ -82,8 +82,8 @@ State and async:
 - [ ] Keep-alive / offstage children (an `IndexedStack`): state is keyed by
       tree position, so switching tabs drops the hidden page's state (e.g.
       its scroll offset).
-- [ ] Frequent background updates (download progress at 2 Hz) rebuild the
-      whole tree; with `list` only the rows near the viewport are built.
+- [x] Frequent background updates (download progress at 2 Hz) rebuilt the
+      whole tree; now only the `store.view` or builder that shows them.
       See "Partial rebuild (CPU)".
 
 Layout:
@@ -524,24 +524,28 @@ response that rebuilds, on resize and on the live chart.
       now blend their content color in (a state layer), and the fade starts
       a frame back so the answering frame already changes: hover-nav
       42 → 6.7 ms, level with iced.
-
-## Findings from gui-bench
-
-[gui-bench](https://github.com/zortax/gui-bench) drives a dashboard
-(228 + 11 × rows elements) under a headless compositor; dfui's app is in
-its `apps/dfui`. At 1000 rows dfui trailed iced and zgui on every
-response that rebuilds, on resize and on the live chart.
-
-- [x] Hover was invisible on dark fills: the 10 % dim of a dark sidebar
-      is ~4 color levels, so the first visible frame came 40 ms in. Buttons
-      now blend their content color in (a state layer), and the fade starts
-      a frame back so the answering frame already changes: hover-nav
-      42 → 6.7 ms, level with iced.
 - [x] VRAM 216 → 68 MB: the device asks for `MemoryHints::MemoryUsage`
       (iced does too); the default reserves large blocks up front.
 - [ ] Desktop creates the instance with every backend, so the unused GL
       one loads Mesa and LLVM: +130 MB RSS. Ask for `Backends::PRIMARY`
       and fall back to all only when it finds no adapter.
+- [x] Any `Store` or `stateful` change rebuilt the whole tree: at 1000
+      rows (11k nodes) a live tick that changes four labels cost 23 ms
+      (flatten 4.7, drop 3.1, `Layout::measure` 10.6, place 1.0, paint
+      2.6). Now only the owner's subtree rebuilds and layout checks only
+      its styles: 24 → 7.2 ms a tick with paint, 87 → 31 ms at 3000 rows.
+      The rest is per-frame passes over every node (walk, place, taffy's
+      rounding, paint); see the next items.
+- [ ] The dashboard keeps all its UI state in one root `stateful`, so
+      opening the export menu or the compare toggle still rebuilds the page.
+      Small `stateful`s for those would rebuild only themselves.
+- [ ] `Layout::measure` spends 9.5 of its 10.6 ms re-checking unchanged
+      nodes: a fresh `Style` clone per node, compared and dropped, and
+      `TaffyTree::children` clones a `Vec` per node to compare.
+- [ ] Per-row cost grows with size (13 → 23 → 27 µs at 300 → 1000 → 3000
+      rows), and a redraw with nothing rebuilt still walks all nodes
+      (7.5 ms at 33k nodes): skip subtrees outside the viewport.
+- [ ] Resize at 1000 rows: 48 ms CPU a frame against 9–17 for the others.
 - [ ] Heap grows ~25 KB per row (11 nodes): 14 → 88 MB from 30 to 3000.
 
 ## From the code review
@@ -596,13 +600,13 @@ response that rebuilds, on resize and on the live chart.
 - [x] Partial repaint (GPU): scissored retained canvas, per-node damage
       from a scene diff, idle frames skipped (`docs/rendering.md`). Still to
       measure on the phone against the Bench baseline.
-- [ ] Partial rebuild (CPU): every change still runs the whole `App::view`,
-      flatten and a full paint. Layout is incremental: the taffy tree is kept
+- [x] Partial rebuild (CPU): a change rebuilds and flattens only the
+      subtree of its `stateful`, builder or list (`docs/tree.md`). Paint
+      still covers the whole tree. Layout is incremental: the taffy tree is kept
       and only changed nodes are dirtied (1000-card edit frame 35 → 11 ms),
       and redraws without a rebuild skip taffy (scroll frame 31 → 6 ms).
-      Open questions: rebuild only dirty `stateful` subtrees; skip off-screen
-      scroll content; how this interacts with global state change
-      notification.
+- [ ] Skip off-screen scroll content in walk, place and paint: every frame
+      still costs O(nodes).
 
 ## Framework
 

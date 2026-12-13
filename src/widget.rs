@@ -106,8 +106,9 @@ pub enum Key {
     Char(char),
 }
 
-/// A retained node description. `view` rebuilds the tree; framework-owned
-/// per-widget state survives rebuilds, keyed by tree position or `key`.
+/// A retained node description. `view` builds the tree and a state change
+/// rebuilds its owner's subtree; framework-owned per-widget state survives
+/// rebuilds, keyed by tree position or `key`.
 pub struct Element {
     pub(crate) widget: Box<dyn Widget>,
     pub(crate) key: Option<u64>,
@@ -168,9 +169,20 @@ pub trait Widget {
         &[]
     }
 
+    /// The same children as `children`, so a state change below rebuilds
+    /// only the subtree that owns the state. Without it, a change below this
+    /// widget rebuilds the whole tree.
+    fn children_mut(&mut self) -> &mut [Element] {
+        &mut []
+    }
+
     /// Runs before `children` with this node's id, state slot and providers;
     /// lets a widget build its subtree from framework-owned state.
     fn expand(&self, _cx: &mut BuildCx) {}
+
+    /// Drops what `expand` built, so the next `expand` builds it again from
+    /// the state as it is now.
+    fn unexpand(&mut self) {}
 
     /// Takes this subtree out of the layout flow: it covers [`Layer`]'s box,
     /// isn't clipped by ancestors, paints above and gets input before the
@@ -358,8 +370,8 @@ impl PaintCx<'_> {
         }
     }
 
-    /// Rebuild the tree after this frame, for widgets that build their
-    /// children from what is on screen (a virtualized list scrolled past
+    /// Rebuild this widget's subtree after this frame, for widgets that build
+    /// their children from what is on screen (a virtualized list scrolled past
     /// the rows it built).
     pub fn request_rebuild(&mut self) {
         *self.frame = true;

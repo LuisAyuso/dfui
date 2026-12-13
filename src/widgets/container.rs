@@ -136,6 +136,9 @@ impl Widget for Container {
     fn children(&self) -> &[Element] {
         &self.children
     }
+    fn children_mut(&mut self) -> &mut [Element] {
+        &mut self.children
+    }
     fn provide(&self) -> Option<&dyn Any> {
         self.emphasis.as_ref().map(|e| e as &dyn Any)
     }

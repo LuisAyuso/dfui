@@ -386,6 +386,9 @@ impl Widget for Slot {
     fn children(&self) -> &[Element] {
         &self.child
     }
+    fn children_mut(&mut self) -> &mut [Element] {
+        &mut self.child
+    }
     fn clips(&self) -> bool {
         false
     }
@@ -429,6 +432,12 @@ impl Widget for List {
     }
     fn children(&self) -> &[Element] {
         self.content.get().map_or(&[], |c| c.as_slice())
+    }
+    fn children_mut(&mut self) -> &mut [Element] {
+        self.content.get_mut().map_or(&mut [], |c| c.as_mut_slice())
+    }
+    fn unexpand(&mut self) {
+        self.content.take();
     }
     fn scroll(&self, state: &mut State, at: Placement, now: Instant) -> Option<(f32, f32)> {
         let s = state.get::<ListState>();

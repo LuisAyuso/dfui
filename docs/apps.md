@@ -61,6 +61,12 @@ Each `update` rebuilds the store's views; a burst of updates costs one
 rebuild per frame. `stateful` state can only change from its handlers, so
 don't use it for state a thread or timer writes.
 
+A change rebuilds only the subtree of the `stateful` or `store.view` that
+owns it; `App::view` runs once. So read changing data inside the closure of
+its owner, not from a clone captured elsewhere, and make each `Store` once,
+outside `view`. Small `stateful`s keep rebuilds small: a menu's open flag
+in its own `stateful` doesn't rebuild the page around it.
+
 ## Which widget
 
 | For | Use |

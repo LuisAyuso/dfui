@@ -45,6 +45,9 @@ impl<T: 'static> Widget for Provide<T> {
     fn children(&self) -> &[Element] {
         &self.child
     }
+    fn children_mut(&mut self) -> &mut [Element] {
+        &mut self.child
+    }
     fn provide(&self) -> Option<&dyn Any> {
         Some(&self.value)
     }
