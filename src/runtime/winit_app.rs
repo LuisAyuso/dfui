@@ -84,13 +84,27 @@ impl<A: App> ApplicationHandler for Runtime<A> {
             .unwrap_or_else(|e| startup_failed(&format!("can't create the window: {e}")));
         let window = Arc::new(window);
         let instance = self.instance.get_or_insert_with(|| {
-            let mut desc = wgpu::InstanceDescriptor::new_with_display_handle(Box::new(
-                el.owned_display_handle(),
-            ));
+            let make = |backends| {
+                let mut desc = wgpu::InstanceDescriptor::new_with_display_handle(Box::new(
+                    el.owned_display_handle(),
+                ));
+                desc.backends = backends;
+                wgpu::Instance::new(desc.with_env())
+            };
             if cfg!(target_os = "android") {
-                desc.backends = wgpu::Backends::VULKAN;
+                return make(wgpu::Backends::VULKAN);
             }
-            wgpu::Instance::new(desc.with_env())
+            // GL loads Mesa and LLVM (~130 MB) into the process, so it's only
+            // the fallback for a machine without Vulkan, Metal or DX12.
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                let primary = make(wgpu::Backends::PRIMARY);
+                let all = wgpu::Backends::all();
+                if !pollster::block_on(primary.enumerate_adapters(all)).is_empty() {
+                    return primary;
+                }
+            }
+            make(wgpu::Backends::all())
         });
         let size = window.inner_size().to_logical::<f32>(window.scale_factor());
         self.viewport = (size.width, size.height);

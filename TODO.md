@@ -526,9 +526,9 @@ response that rebuilds, on resize and on the live chart.
       42 → 6.7 ms, level with iced.
 - [x] VRAM 216 → 68 MB: the device asks for `MemoryHints::MemoryUsage`
       (iced does too); the default reserves large blocks up front.
-- [ ] Desktop creates the instance with every backend, so the unused GL
-      one loads Mesa and LLVM: +130 MB RSS. Ask for `Backends::PRIMARY`
-      and fall back to all only when it finds no adapter.
+- [x] Desktop created the instance with every backend, so the unused GL
+      one loaded Mesa and LLVM: +130 MB RSS. It asks for
+      `Backends::PRIMARY` and falls back to all only without an adapter.
 - [x] Any `Store` or `stateful` change rebuilt the whole tree: at 1000
       rows (11k nodes) a live tick that changes four labels cost 23 ms
       (flatten 4.7, drop 3.1, `Layout::measure` 10.6, place 1.0, paint
