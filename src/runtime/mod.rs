@@ -11,8 +11,8 @@ use winit::keyboard::{Key as WKey, ModifiersState, NamedKey};
 
 use crate::App;
 use crate::layout::{
-    Insets, Layout, Measured, Node, Placed, flatten, flatten_at, order, place, subtree_bounds,
-    walk, walk_some, walk_to,
+    Insets, Kind, Layout, Measured, Node, Placed, flatten, flatten_at, order, place,
+    subtree_bounds, walk, walk_some, walk_to,
 };
 use crate::render::{Color, Outcome, Rect, Renderer, Scene, Spans, damage};
 use crate::text::Text;
@@ -94,6 +94,8 @@ pub(crate) struct Runtime<A: App> {
     rank: Vec<usize>,
     /// Indices of layer widgets.
     layers: Vec<usize>,
+    /// Per index: what placement reads from the widget.
+    kinds: Vec<Kind>,
     states: IdMap<State>,
     tasks: Tasks,
     /// Wakes the event loop when a task can progress; a no-op without one.
@@ -219,6 +221,7 @@ impl<A: App> Runtime<A> {
             ends: f.ends,
             rank: f.rank,
             layers: f.layers,
+            kinds: f.kinds,
             states,
             tasks,
             waker: Waker::noop().clone(),
@@ -283,6 +286,7 @@ impl<A: App> Runtime<A> {
     fn set_flat(&mut self, f: Flat) {
         (self.ids, self.order, self.ends, self.rank, self.layers) =
             (f.ids, f.order, f.ends, f.rank, f.layers);
+        self.kinds = f.kinds;
     }
 
     /// Rebuilds the tree from `view`, dropping state and tasks of removed nodes.
@@ -330,6 +334,7 @@ impl<A: App> Runtime<A> {
             std::mem::take(&mut self.ids),
             std::mem::take(&mut self.ends),
             std::mem::take(&mut self.layers),
+            std::mem::take(&mut self.kinds),
         );
         self.set_flat(f);
         if let Some(s) = &mut self.stale {
@@ -398,6 +403,8 @@ impl<A: App> Runtime<A> {
             }
         }
         self.ids.splice(i..end, new);
+        self.kinds
+            .splice(i..end, nodes.iter().map(|n| Kind::of(n.w)));
         true
     }
 
@@ -478,8 +485,27 @@ impl<A: App> Runtime<A> {
             self.insets,
             stale.as_deref(),
         );
+        drop(nodes);
+        self.placed = self.placement();
+    }
+
+    /// Places every node from `measured`, running `scroll` only on the
+    /// widgets that scroll.
+    fn placement(&mut self) -> Vec<Placed> {
         let now = self.now();
-        self.placed = place(&nodes, &self.measured, &mut self.states, now);
+        let at: Vec<usize> = (0..self.kinds.len())
+            .filter(|&i| self.kinds[i].scrolls)
+            .collect();
+        let scrollers = walk_to(&self.root, &self.ends, &at);
+        place(
+            &self.ids,
+            &self.ends,
+            &self.kinds,
+            &scrollers,
+            &self.measured,
+            &mut self.states,
+            now,
+        )
     }
 
     /// System bars cover part of an edge-to-edge window; the content rect is what's left.
@@ -521,12 +547,10 @@ impl<A: App> Runtime<A> {
     /// Redraw for changes that keep every size (hover, press, scroll, caret):
     /// only placement reruns.
     fn reposition(&mut self) {
-        let nodes = walk(&self.root, &self.ids);
-        if nodes.len() != self.measured.len() {
+        if self.ids.len() != self.measured.len() {
             return self.redraw();
         }
-        let now = self.now();
-        self.placed = place(&nodes, &self.measured, &mut self.states, now);
+        self.placed = self.placement();
         self.request_redraw();
     }
 
@@ -938,8 +962,7 @@ impl<A: App> Runtime<A> {
     fn scene(&mut self, frame: &mut bool) -> (Scene, Spans) {
         let now = self.now();
         if std::mem::take(&mut self.place) && self.ids.len() == self.measured.len() {
-            let nodes = walk(&self.root, &self.ids);
-            self.placed = place(&nodes, &self.measured, &mut self.states, now);
+            self.placed = self.placement();
         }
         // Subtrees that can't show aren't walked or painted: rows scrolled far
         // away cost nothing. Layers escape their ancestors' clips, so a subtree
@@ -1071,6 +1094,7 @@ struct Flat {
     ends: Vec<usize>,
     rank: Vec<usize>,
     layers: Vec<usize>,
+    kinds: Vec<Kind>,
 }
 
 fn flat_ids(root: &Element, states: &mut IdMap<State>, tasks: &mut Tasks) -> Flat {
@@ -1082,10 +1106,11 @@ fn flat(nodes: &[Node<'_>]) -> Flat {
     let layers = (0..nodes.len())
         .filter(|&i| nodes[i].w.layer().is_some())
         .collect();
-    flat_from(nodes.iter().map(|n| n.id).collect(), ends, layers)
+    let kinds = nodes.iter().map(|n| Kind::of(n.w)).collect();
+    flat_from(nodes.iter().map(|n| n.id).collect(), ends, layers, kinds)
 }
 
-fn flat_from(ids: Vec<u64>, ends: Vec<usize>, layers: Vec<usize>) -> Flat {
+fn flat_from(ids: Vec<u64>, ends: Vec<usize>, layers: Vec<usize>, kinds: Vec<Kind>) -> Flat {
     let order = order(&ends, &layers);
     let mut rank = vec![0; ids.len()];
     for (r, &i) in order.iter().enumerate() {
@@ -1097,5 +1122,6 @@ fn flat_from(ids: Vec<u64>, ends: Vec<usize>, layers: Vec<usize>) -> Flat {
         layers,
         rank,
         order,
+        kinds,
     }
 }

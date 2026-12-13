@@ -396,6 +396,9 @@ impl Widget for Slot {
     fn inert(&self) -> bool {
         self.style.position == Position::Absolute
     }
+    fn scrolls(&self) -> bool {
+        true
+    }
     fn scroll(&self, _: &mut State, at: Placement, now: Instant) -> Option<(f32, f32)> {
         if self.style.position != Position::Absolute {
             self.heights.borrow_mut().insert(self.key, at.rest.h);
@@ -438,6 +441,9 @@ impl Widget for List {
     }
     fn unexpand(&mut self) {
         self.content.take();
+    }
+    fn scrolls(&self) -> bool {
+        true
     }
     fn scroll(&self, state: &mut State, at: Placement, now: Instant) -> Option<(f32, f32)> {
         let s = state.get::<ListState>();

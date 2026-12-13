@@ -220,6 +220,9 @@ impl Widget for Overlay {
     fn children_mut(&mut self) -> &mut [Element] {
         &mut self.child
     }
+    fn scrolls(&self) -> bool {
+        true
+    }
     fn scroll(&self, state: &mut State, at: Placement, now: Instant) -> Option<(f32, f32)> {
         let s = state.get::<OverlayState>();
         let first = s.since.is_none();

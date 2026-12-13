@@ -39,6 +39,27 @@ pub(crate) struct Placed {
     pub inert: bool,
 }
 
+/// What placement reads from a widget, kept beside the flat tree so it runs
+/// without walking the widgets.
+#[derive(Clone, Copy)]
+pub(crate) struct Kind {
+    pub layer: Option<Layer>,
+    pub clips: bool,
+    pub inert: bool,
+    pub scrolls: bool,
+}
+
+impl Kind {
+    pub fn of(w: &dyn Widget) -> Self {
+        Kind {
+            layer: w.layer(),
+            clips: w.clips(),
+            inert: w.inert(),
+            scrolls: w.scrolls(),
+        }
+    }
+}
+
 /// Pre-order flattening of the element tree, expanding stateful widgets and
 /// starting or keeping their tasks.
 pub(crate) fn flatten<'a>(
@@ -242,6 +263,19 @@ pub(crate) fn children(nodes: &[Node<'_>], i: usize) -> impl Iterator<Item = usi
         (j < end).then(|| {
             let c = j;
             j = nodes[c].end;
+            c
+        })
+    })
+}
+
+/// [`children`] from the flat `ends` alone.
+pub(crate) fn child_indices(ends: &[usize], i: usize) -> impl Iterator<Item = usize> {
+    let end = ends[i];
+    let mut j = i + 1;
+    std::iter::from_fn(move || {
+        (j < end).then(|| {
+            let c = j;
+            j = ends[c];
             c
         })
     })
@@ -462,8 +496,12 @@ impl Layout {
 
 /// Absolute boxes from `measure`'s result, with scroll offsets and clips;
 /// cheap enough to run on every redraw.
+/// `scrollers` are the widgets whose kind `scrolls`, in index order.
 pub(crate) fn place(
-    nodes: &[Node<'_>],
+    ids: &[u64],
+    ends: &[usize],
+    kinds: &[Kind],
+    scrollers: &[&dyn Widget],
     measured: &[Measured],
     states: &mut IdMap<State>,
     now: Instant,
@@ -474,7 +512,9 @@ pub(crate) fn place(
         f32::MAX / 2.0,
         f32::MAX / 2.0,
     );
-    let n = nodes.len();
+    let n = ids.len();
+    let mut scrollers = scrollers.iter();
+    let mut parents: Vec<usize> = Vec::new();
     let mut placed = vec![Placed::default(); n];
     let mut offsets = vec![None; n];
     // A parent layer's children rest in `rests[i]`, moved by `shifts[i]` to
@@ -482,8 +522,13 @@ pub(crate) fn place(
     let mut shifts = vec![(0.0, 0.0); n];
     let mut rests = vec![None; n];
     for i in 0..n {
-        let m = measured[i];
-        let (origin, clip) = match (nodes[i].parent, nodes[i].w.layer()) {
+        while parents.last().is_some_and(|&p| ends[p] <= i) {
+            parents.pop();
+        }
+        let parent = parents.last().copied();
+        parents.push(i);
+        let (m, kind) = (measured[i], kinds[i]);
+        let (origin, clip) = match (parent, kind.layer) {
             (None, _) => ((0.0, 0.0), full),
             // Taffy places layers relative to their containing block.
             (Some(p), Some(Layer::Parent)) => {
@@ -503,7 +548,7 @@ pub(crate) fn place(
                 let pr = placed[p].rect;
                 let (dx, dy) = offsets[p].unwrap_or((0.0, 0.0));
                 let (sx, sy) = shifts[p];
-                let clip = if offsets[p].is_some() && nodes[p].w.clips() {
+                let clip = if offsets[p].is_some() && kinds[p].clips {
                     placed[p].clip.intersect(&rests[p].unwrap_or(pr))
                 } else {
                     placed[p].clip
@@ -515,7 +560,7 @@ pub(crate) fn place(
             rect: Rect::new(origin.0 + m.rect.x, origin.1 + m.rect.y, m.rect.w, m.rect.h),
             clip,
             content: m.content,
-            inert: nodes[i].w.inert() || nodes[i].parent.is_some_and(|p| placed[p].inert),
+            inert: kind.inert || parent.is_some_and(|p| placed[p].inert),
         };
         let r = placed[i].rect;
         let mut at = Placement {
@@ -524,14 +569,14 @@ pub(crate) fn place(
             anchor: r,
             content: m.content,
         };
-        let rest = nodes[i].w.layer().and_then(|layer| {
-            let rest = children(nodes, i)
+        let rest = kind.layer.and_then(|layer| {
+            let rest = child_indices(ends, i)
                 .map(|c| measured[c].rect)
                 .map(|c| Rect::new(r.x + c.x, r.y + c.y, c.w, c.h))
                 .reduce(|a, b| a.union(&b))?;
             Some((layer, rest))
         });
-        match (rest, nodes[i].parent) {
+        match (rest, parent) {
             (Some((Layer::Parent, rest)), Some(p)) => {
                 let (sx, sy) = fit(placed[0].rect, r, rest);
                 let rest = Rect::new(rest.x + sx, rest.y + sy, rest.w, rest.h);
@@ -549,9 +594,10 @@ pub(crate) fn place(
             }
             (None, _) => {}
         }
-        offsets[i] = nodes[i]
-            .w
-            .scroll(states.entry(nodes[i].id).or_default(), at, now);
+        if kind.scrolls {
+            let w = scrollers.next().expect("a widget for each scroller");
+            offsets[i] = w.scroll(states.entry(ids[i]).or_default(), at, now);
+        }
     }
     placed
 }
@@ -595,6 +641,15 @@ mod tests {
     }
     use crate::widgets::{Styled, column, row, spacer, stateful, text};
 
+    fn place_nodes(nodes: &[Node<'_>], m: &[Measured], states: &mut IdMap<State>) -> Vec<Placed> {
+        let ids: Vec<u64> = nodes.iter().map(|n| n.id).collect();
+        let ends: Vec<usize> = nodes.iter().map(|n| n.end).collect();
+        let kinds: Vec<Kind> = nodes.iter().map(|n| Kind::of(n.w)).collect();
+        let scrollers: Vec<&dyn Widget> =
+            nodes.iter().map(|n| n.w).filter(|w| w.scrolls()).collect();
+        place(&ids, &ends, &kinds, &scrollers, m, states, Instant::now())
+    }
+
     #[test]
     fn column_padding_gap_grow() {
         let root: Element = column([
@@ -608,7 +663,7 @@ mod tests {
         let mut states = IdMap::default();
         let nodes = flatten(&root, &mut states, &mut Default::default());
         let m = Layout::default().measure(&nodes, &Text::default(), (100.0, 200.0), [0.0; 4], None);
-        let p = place(&nodes, &m, &mut states, Instant::now());
+        let p = place_nodes(&nodes, &m, &mut states);
         assert_eq!(p[0].rect, Rect::new(0.0, 0.0, 100.0, 200.0));
         assert_eq!(p[1].rect, Rect::new(10.0, 10.0, 80.0, 20.0));
         // 200 - 2*10 padding - 20 - 30 - 2*5 gap = 120
@@ -628,7 +683,7 @@ mod tests {
         let mut states = IdMap::default();
         let nodes = flatten(&root, &mut states, &mut Default::default());
         let m = Layout::default().measure(&nodes, &Text::default(), (100.0, 200.0), [0.0; 4], None);
-        place(&nodes, &m, &mut states, Instant::now())[3].rect
+        place_nodes(&nodes, &m, &mut states)[3].rect
     }
 
     #[test]

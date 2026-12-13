@@ -140,5 +140,8 @@ is all that's left of the cost: `frame/pointer_move` at 1000 cards went
 
 - Painting walks only subtrees that can show: `subtree_bounds` joins each
   node's box with its descendants' (layers aside), and `walk_some` leaves
-  out those outside their clip that hold no layer. Placement and the
-  layout after a rebuild still visit every node.
+  out those outside their clip that hold no layer. Placement visits every
+  node, but over flat arrays: each node's `Kind` (layer, clips, inert,
+  scrolls) is kept beside `ids`, and only widgets that `scrolls` are
+  reached through the tree. The layout after a rebuild still walks every
+  widget.

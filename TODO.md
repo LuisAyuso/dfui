@@ -607,12 +607,14 @@ response that rebuilds, on resize and on the live chart.
       and redraws without a rebuild skip taffy (scroll frame 31 → 6 ms).
 - [x] Skip off-screen scroll content when painting: subtrees outside their
       clip that hold no layer are neither walked nor painted.
-- [ ] Placement, and layout after a rebuild (taffy's rounding, the
-      `Measured` copy), still visit every node.
+- [ ] Layout after a rebuild (taffy's rounding, the `Measured` copy)
+      still visits every widget.
 - [x] Wheel events are dispatched once per event-loop pass: a wheel
       glide at 3000 rows placed the tree per event, fell behind and the
       compositor dropped the connection.
-- [ ] Pointer moves still place the whole tree per event.
+- [x] Placement reads flat per-node `Kind`s and walks only to widgets
+      that `scrolls`: a hover at 3000 rows (33k nodes) 7.3 → 1.1 ms.
+- [ ] Pointer moves still place every node (flat, about 1 ms at 33k).
 
 ## Framework
 

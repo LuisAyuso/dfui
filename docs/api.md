@@ -36,6 +36,10 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Drag::flinging(&self) -> bool`: A fling started on release and hasn't ended or been stopped.
 - `Drag::fling(&mut self, now: Instant, max: f32) -> Option<f32>`: Offset at `now` of a running fling, clamped to `0..=max`; the fling ends at an edge or once it's slow.
 
+### src/layout.rs
+
+- `Kind::of(w: &dyn Widget) -> Self`
+
 ### src/lib.rs
 
 - `trait App: 'static`: Root of the UI.
@@ -215,6 +219,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Widget::measure(&self, _known: Size<Option<f32>>, _available: Size<AvailableSpace>, _text: &Text) -> Size<f32>`: Intrinsic size of a leaf (children-less) widget.
 - `Widget::measure_key(&self) -> u64`: Hash of everything `measure` reads besides its arguments.
 - `Widget::scroll(&self, _state: &mut State, _at: Placement, _now: Instant) -> Option<(f32, f32)>`: Children are clipped to `at.clip` and shifted by the returned offset, as of frame time `now`.
+- `Widget::scrolls(&self) -> bool`: Whether [`scroll`](Widget::scroll) can move or hide the children; placement runs `scroll` only on widgets that say so.
 - `Widget::clips(&self) -> bool`: Whether children moved by `scroll` are clipped to this widget's box.
 - `Widget::paint(&self, _cx: &mut PaintCx)`
 - `Widget::event(&self, _ev: &Event, _cx: &mut EventCx)`: Pointer events reach a widget while the pointer is over it, once more when it leaves, and throughout a press that began on it; layers get them all.

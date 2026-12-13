@@ -230,6 +230,12 @@ pub trait Widget {
         None
     }
 
+    /// Whether [`scroll`](Widget::scroll) can move or hide the children;
+    /// placement runs `scroll` only on widgets that say so.
+    fn scrolls(&self) -> bool {
+        false
+    }
+
     /// Whether children moved by `scroll` are clipped to this widget's box.
     fn clips(&self) -> bool {
         true
