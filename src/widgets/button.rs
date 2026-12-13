@@ -13,6 +13,7 @@ use crate::widget::{Element, Event, EventCx, Focus, Key, PaintCx, Widget};
 pub(crate) type Handler = Box<dyn Fn(&mut EventCx)>;
 
 const FADE: Duration = Duration::from_millis(120);
+const FIRST_FRAME: Duration = Duration::from_millis(8);
 
 /// Press and hover tracking shared by tappable widgets.
 #[derive(Default)]
@@ -205,6 +206,9 @@ impl Widget for Button {
     fn children(&self) -> &[Element] {
         &self.child
     }
+    fn children_mut(&mut self) -> &mut [Element] {
+        &mut self.child
+    }
     fn provide(&self) -> Option<&dyn Any> {
         Some(&self.emphasis)
     }
@@ -213,21 +217,26 @@ impl Widget for Button {
         let s = cx.state.get::<ButtonState>();
         let flag = |b: bool| if b { 1.0 } else { 0.0 };
         let (hovered, pressed) = (s.tap.hovered && self.enabled, s.tap.pressed && self.enabled);
-        s.hover.to(flag(hovered), now, FADE, ease::out_cubic);
-        s.press.to(flag(pressed), now, FADE, ease::out_cubic);
+        // Started a frame back, so the frame that answers the pointer already changes.
+        let start = now.checked_sub(FIRST_FRAME).unwrap_or(now);
+        s.hover.to(flag(hovered), start, FADE, ease::out_cubic);
+        s.press.to(flag(pressed), start, FADE, ease::out_cubic);
         let (hover, press) = (s.hover.get(now), s.press.get(now));
         self.emphasis.0.set(press);
         self.emphasis.1.set(!self.enabled);
         if s.hover.running(now) || s.press.running(now) {
             cx.request_frame();
         }
-        let k = 1.0.lerp(0.9, hover).lerp(0.75, press);
+        // A state layer of the content color: it lightens dark fills and darkens light ones.
         let c = cx.color(self.color);
+        let layer = Color {
+            a: c.a,
+            ..cx.color(self.emphasis.2)
+        };
+        let k = 0.0.lerp(0.1, hover).lerp(0.2, press);
         let fill = Color {
-            r: c.r * k,
-            g: c.g * k,
-            b: c.b * k,
             a: if self.enabled { c.a } else { c.a * 0.4 },
+            ..c.lerp(layer, k)
         };
         if press < 1.0 && !self.flat && self.enabled {
             let sh = Shadow {

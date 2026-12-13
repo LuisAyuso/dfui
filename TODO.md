@@ -512,6 +512,19 @@ no dives into dfui's source and 30% less code. What's left:
       every loaded batch and filter step; one agent turned it off. Consider
       not animating a batch that arrives in one rebuild.
 
+## Findings from gui-bench
+
+[gui-bench](https://github.com/zortax/gui-bench) drives a dashboard
+(228 + 11 × rows elements) under a headless compositor; dfui's app is in
+its `apps/dfui`. At 1000 rows dfui trailed iced and zgui on every
+response that rebuilds, on resize and on the live chart.
+
+- [x] Hover was invisible on dark fills: the 10 % dim of a dark sidebar
+      is ~4 color levels, so the first visible frame came 40 ms in. Buttons
+      now blend their content color in (a state layer), and the fade starts
+      a frame back so the answering frame already changes: hover-nav
+      42 → 6.7 ms, level with iced.
+
 ## From the code review
 - [x] Shape storage: equal shapes share one copy, and shapes not drawn for 600
       painted frames give their space back.
