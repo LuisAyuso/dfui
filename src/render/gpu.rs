@@ -348,6 +348,8 @@ impl Gpu {
                     & (wgpu::Features::TIMESTAMP_QUERY
                         | wgpu::Features::VULKAN_EXTERNAL_MEMORY_DMA_BUF
                         | wgpu::Features::TEXTURE_FORMAT_16BIT_NORM),
+                // A UI allocates little; the default reserves large blocks up front.
+                memory_hints: wgpu::MemoryHints::MemoryUsage,
                 ..Default::default()
             })
             .await
