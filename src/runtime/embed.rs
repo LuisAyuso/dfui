@@ -75,6 +75,7 @@ impl<A: App> Embedded<A> {
                     | WindowEvent::PinchGesture { .. }
             );
         let took = self.rt.input(event, s);
+        self.rt.flush_input();
         took || pointer && self.over_ui(touch.unwrap_or(self.rt.cursor))
     }
 

@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use web_time::Instant;
 use winit::application::ApplicationHandler;
-use winit::event::{ElementState, Ime, MouseButton, MouseScrollDelta, WindowEvent};
+use winit::event::{ElementState, Ime, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::{Window, WindowId};
 
@@ -120,7 +120,7 @@ impl<A: App> ApplicationHandler for Runtime<A> {
     fn user_event(&mut self, _: &ActiveEventLoop, (): ()) {}
 
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
-        self.flush_wheel();
+        self.flush_input();
         // Not in `user_event`: X11 drains those until none are left, so a wake
         // sent while handling one would starve redraws.
         if self.loop_waker.as_ref().is_some_and(|w| w.pending()) {
@@ -148,13 +148,26 @@ impl<A: App> ApplicationHandler for Runtime<A> {
 
     fn window_event(&mut self, el: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
         let scale = self.scale();
-        if let WindowEvent::MouseWheel { delta, .. } = event {
-            let (dx, dy) = wheel_delta(delta, scale);
-            let (x, y) = self.wheel.unwrap_or_default();
-            self.wheel = Some((x + dx, y + dy));
-            return;
+        match event {
+            WindowEvent::MouseWheel { delta, .. } => {
+                let (dx, dy) = wheel_delta(delta, scale);
+                let (x, y) = self.wheel.unwrap_or_default();
+                self.wheel = Some((x + dx, y + dy));
+                return;
+            }
+            WindowEvent::CursorMoved { position, .. } => {
+                self.cursor = (position.x as f32 / scale, position.y as f32 / scale);
+                self.moved = true;
+                return;
+            }
+            WindowEvent::Touch(t) if t.phase == TouchPhase::Moved => {
+                let (x, y) = (t.location.x as f32 / scale, t.location.y as f32 / scale);
+                self.touch(t.id, t.phase, x, y);
+                return;
+            }
+            _ => {}
         }
-        self.flush_wheel();
+        self.flush_input();
         match event {
             WindowEvent::CloseRequested => el.exit(),
             WindowEvent::Resized(size) => self.resized(size.width, size.height),
@@ -229,7 +242,23 @@ impl<A: App> Runtime<A> {
         took || self.captured.is_some()
     }
 
-    fn flush_wheel(&mut self) {
+    /// Dispatches the moves and wheel turns held back since the last flush.
+    pub(super) fn flush_input(&mut self) {
+        if std::mem::take(&mut self.moved) {
+            let (x, y) = self.cursor;
+            self.dispatch(Event::PointerMove { x, y });
+        }
+        if let Some(before) = self.touch_moved.take() {
+            let (x, y) = self.finger_pointer();
+            self.dispatch(Event::PointerMove { x, y });
+            if let (Some(a), Some(b)) = (before, self.spread())
+                && a > 0.0
+            {
+                let (x, y) = self.midpoint();
+                let scale = b / a;
+                self.dispatch(Event::Pinch { x, y, scale });
+            }
+        }
         if let Some((dx, dy)) = self.wheel.take() {
             self.wheel(dx, dy);
         }

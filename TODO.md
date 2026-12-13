@@ -615,9 +615,11 @@ response that rebuilds, on resize and on the live chart.
       that most of a sort at 3000 rows (71 → 51 ms).
 - [ ] Layout after a rebuild (the walk, the `Measured` copy, the entry
       map) still visits every widget.
-- [x] Wheel events are dispatched once per event-loop pass: a wheel
-      glide at 3000 rows placed the tree per event, fell behind and the
-      compositor dropped the connection.
+- [x] Wheel turns, pointer moves and finger moves are dispatched once
+      per event-loop pass (desktop and Android): a wheel glide at 3000
+      rows placed the tree per event, fell behind and the compositor
+      dropped the connection. `Embedded` stays per event, as the host
+      needs each answer.
 - [x] Placement reads flat per-node `Kind`s and walks only to widgets
       that `scrolls`: a hover at 3000 rows (33k nodes) 7.3 → 1.1 ms.
 - [ ] Pointer moves still place every node (flat, about 1 ms at 33k).

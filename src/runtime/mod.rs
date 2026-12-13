@@ -145,8 +145,12 @@ pub(crate) struct Runtime<A: App> {
     pending_renderer: Option<PendingRenderer>,
     viewport: (f32, f32),
     cursor: (f32, f32),
-    /// Wheel deltas not yet dispatched: one dispatch per loop pass, not per event.
+    /// Wheel deltas, a pointer move and finger moves not yet dispatched: each
+    /// is sent once per loop pass, not per event, so input can't queue up.
     wheel: Option<(f32, f32)>,
+    moved: bool,
+    /// The fingers' spread when the pending finger moves began.
+    touch_moved: Option<Option<f32>>,
     /// Fingers down, by id, at most two.
     fingers: Vec<(u64, (f32, f32))>,
     /// Added to the fingers' midpoint so the pointer doesn't jump when one
@@ -255,6 +259,8 @@ impl<A: App> Runtime<A> {
             viewport: (0.0, 0.0),
             cursor: (0.0, 0.0),
             wheel: None,
+            moved: false,
+            touch_moved: None,
             fingers: Vec::new(),
             finger_shift: (0.0, 0.0),
             clipboard: Clipboard::default(),
@@ -809,6 +815,9 @@ impl<A: App> Runtime<A> {
     /// midpoint and send [`Event::Pinch`]; a third is ignored.
     fn touch(&mut self, id: u64, phase: TouchPhase, x: f32, y: f32) {
         let i = self.fingers.iter().position(|f| f.0 == id);
+        if phase != TouchPhase::Moved {
+            self.flush_input();
+        }
         match (phase, i) {
             (TouchPhase::Started, None) if self.fingers.is_empty() => {
                 self.fingers.push((id, (x, y)));
@@ -821,21 +830,10 @@ impl<A: App> Runtime<A> {
                 self.keep_pointer(p);
             }
             (TouchPhase::Moved, Some(i)) => {
-                let before = self.spread();
-                self.fingers[i].1 = (x, y);
-                let (px, py) = self.finger_pointer();
-                self.dispatch(Event::PointerMove { x: px, y: py });
-                if let (Some(a), Some(b)) = (before, self.spread())
-                    && a > 0.0
-                {
-                    let (mx, my) = self.midpoint();
-                    let scale = b / a;
-                    self.dispatch(Event::Pinch {
-                        x: mx,
-                        y: my,
-                        scale,
-                    });
+                if self.touch_moved.is_none() {
+                    self.touch_moved = Some(self.spread());
                 }
+                self.fingers[i].1 = (x, y);
             }
             (TouchPhase::Ended, Some(i)) if self.fingers.len() == 2 => {
                 let p = self.finger_pointer();

@@ -1847,6 +1847,27 @@ fn two_fingers_pinch_and_keep_the_pointer_steady() {
     );
 }
 
+#[test]
+fn finger_moves_in_one_pass_reach_widgets_once() {
+    let mut rt = Runtime::new(Pinchy);
+    rt.viewport = (200.0, 200.0);
+    rt.relayout();
+    rt.touch(1, TouchPhase::Started, 10.0, 10.0);
+    for x in [20.0, 30.0, 40.0] {
+        rt.touch(1, TouchPhase::Moved, x, 10.0);
+    }
+    rt.touch(1, TouchPhase::Ended, 40.0, 10.0);
+    assert_eq!(
+        SEEN.with(|s| s.take()),
+        [
+            Event::PointerDown { x: 10.0, y: 10.0 },
+            Event::PointerMove { x: 40.0, y: 10.0 },
+            Event::PointerUp { x: 40.0, y: 10.0 },
+            Event::Leave,
+        ]
+    );
+}
+
 thread_local! {
     /// The item `Shelves` keeps in view, by index; none when negative.
     static REVEAL: Cell<i32> = const { Cell::new(-1) };

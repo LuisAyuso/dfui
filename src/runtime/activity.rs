@@ -123,6 +123,7 @@ pub(crate) fn run<A: App>(mut rt: Runtime<A>, app: AndroidApp) {
         if let Ok(mut events) = app.input_events_iter() {
             while events.next(|ev| input(&mut rt, &app, ev)) {}
         }
+        rt.flush_input();
         for edit in super::editor::take() {
             match edit {
                 Edit::Text(s) => {
@@ -175,6 +176,7 @@ fn input<A: App>(rt: &mut Runtime<A>, app: &AndroidApp, ev: &InputEvent) -> Inpu
             InputStatus::Handled
         }
         InputEvent::KeyEvent(k) if k.action() == KeyAction::Down => {
+            rt.flush_input();
             let meta = k.meta_state();
             rt.mods.set(ModifiersState::SHIFT, meta.shift_on());
             rt.mods.set(ModifiersState::CONTROL, meta.ctrl_on());
