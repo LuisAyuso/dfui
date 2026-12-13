@@ -354,6 +354,11 @@ impl Gpu {
             })
             .await
             .map_err(|e| format!("the GPU can't run dfui: {e}"))?;
+        // wgpu panics on any error by default; running out of memory isn't a bug.
+        device.on_uncaptured_error(Arc::new(|e| match e {
+            wgpu::Error::OutOfMemory { .. } => crate::runtime::startup_failed("out of GPU memory"),
+            e => panic!("wgpu error: {e}"),
+        }));
         Ok(Gpu::with_device(device, queue, format))
     }
 
