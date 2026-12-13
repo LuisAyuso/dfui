@@ -53,9 +53,9 @@ in the same pre-order and pairs each widget with `ids[i]`. It rebuilds
   App::view ─► set_root ─► flatten once ─► ids: Vec<u64>
                                              │
                dispatch ──── walk_to(root, ends, targets) ┤
-               relayout ──── walk(root, ids) ┤
-               reposition ── walk(root, ids) ┤
-               scene ─────── walk(root, ids) ┘
+               relayout ──── walk_to(root, ends, rebuilt) ┤
+               reposition ── walk_to(root, ends, scrollers) ┤
+               scene ─────── walk_some(root, ids, ends, off) ┘
 ```
 
 The widget references themselves can't be cached: `Node` borrows from
@@ -89,7 +89,9 @@ Hover, press, scroll and caret change state and positions, never the shape.
 3. runs `flatten_at` on the node with its old id, which expands it from the
    current state;
 4. drops the state and tasks of old ids that are gone, splices the new ids
-   and ends in, and shifts the ends after it and those of its ancestors.
+   and ends in, and shifts the ends after it and those of its ancestors;
+   `Layout::splice` does the same to the taffy node it keeps per index, so
+   the next layout checks only the rebuilt ranges.
 
 Dirty nodes inside another dirty node's subtree are skipped, and the rest
 go back to front, so indices still to do keep their place. Paint `order`
@@ -143,5 +145,6 @@ is all that's left of the cost: `frame/pointer_move` at 1000 cards went
   out those outside their clip that hold no layer. Placement visits every
   node, but over flat arrays: each node's `Kind` (layer, clips, inert,
   scrolls) is kept beside `ids`, and only widgets that `scrolls` are
-  reached through the tree. The layout after a rebuild still walks every
-  widget.
+  reached through the tree. The layout after a rebuild reads widgets only
+  in the rebuilt ranges and the leaves taffy measures again, but still
+  copies every node's box.

@@ -256,19 +256,7 @@ pub(crate) fn order(ends: &[usize], layers: &[usize]) -> Vec<usize> {
     o
 }
 
-pub(crate) fn children(nodes: &[Node<'_>], i: usize) -> impl Iterator<Item = usize> {
-    let end = nodes[i].end;
-    let mut j = i + 1;
-    std::iter::from_fn(move || {
-        (j < end).then(|| {
-            let c = j;
-            j = nodes[c].end;
-            c
-        })
-    })
-}
-
-/// [`children`] from the flat `ends` alone.
+/// The children of `i`, from the flat `ends`.
 pub(crate) fn child_indices(ends: &[usize], i: usize) -> impl Iterator<Item = usize> {
     let end = ends[i];
     let mut j = i + 1;
@@ -301,6 +289,10 @@ pub(crate) struct Layout {
     /// matched across rebuilds, so they are rebuilt each time.
     spares: Vec<NodeId>,
     generation: u32,
+    /// Each index's node as of the last layout, spliced like the tree since.
+    nodes: Option<Vec<NodeId>>,
+    /// Ids spliced out since the last layout; removed unless seen again.
+    dropped: Vec<u64>,
 }
 
 impl Default for Layout {
@@ -313,6 +305,8 @@ impl Default for Layout {
             entries: IdMap::default(),
             spares: Vec::new(),
             generation: 0,
+            nodes: None,
+            dropped: Vec::new(),
         }
     }
 }
@@ -322,47 +316,54 @@ impl Layout {
     /// bars) are added to its padding so backgrounds bleed edge to edge while
     /// content stays clear. Only needed when the tree or viewport changes.
     /// `stale` limits the style and children checks to those ranges and the
-    /// root; the other nodes are as last time. `None` checks every node.
-    pub(crate) fn measure(
+    /// root; the other nodes are as last time, kept in step by [`splice`](Self::splice).
+    /// `None` checks every node. `widgets` returns the widgets at the given
+    /// sorted indices; only checked nodes and leaves taffy measures again are asked for.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn measure<'w>(
         &mut self,
-        nodes: &[Node<'_>],
+        ids: &[u64],
+        ends: &[usize],
+        kinds: &[Kind],
+        widgets: &mut dyn FnMut(&[usize]) -> Vec<&'w dyn Widget>,
         text: &Text,
         viewport: (f32, f32),
         insets: Insets,
         stale: Option<&[Range<usize>]>,
     ) -> Vec<Measured> {
+        let n = ids.len();
         self.generation = self.generation.wrapping_add(1);
         let generation = self.generation;
         // Spares are dropped below and rebuilt from every node that has one.
-        let check = match stale {
-            Some(r) if self.spares.is_empty() => {
-                let mut check = vec![false; nodes.len()];
+        let kept = match (self.nodes.take(), stale) {
+            (Some(v), Some(_)) if v.len() == n && self.spares.is_empty() => Some(v),
+            _ => None,
+        };
+        let at: Vec<usize> = match (&kept, stale) {
+            (Some(_), Some(r)) => {
+                let mut check = vec![false; n];
                 check[0] = true;
                 for r in r {
                     check[r.clone()].fill(true);
                 }
-                check
+                (0..n).filter(|&i| check[i]).collect()
             }
-            _ => vec![true; nodes.len()],
+            _ => (0..n).collect(),
         };
+        let full = kept.is_none();
+        let mut found: Vec<Option<&dyn Widget>> = vec![None; n];
+        for (&i, w) in at.iter().zip(widgets(&at)) {
+            found[i] = Some(w);
+        }
         let tree = &mut self.tree;
         for n in self.spares.drain(..) {
             tree.remove(n).unwrap();
         }
-        let mut ids = vec![NodeId::from(0u64); nodes.len()];
-        let mut index = IdMap::with_capacity_and_hasher(nodes.len(), Default::default());
-        for i in (0..nodes.len()).rev() {
-            let id = nodes[i].id;
-            if !check[i]
-                && let Some(e) = self.entries.get_mut(&id)
-                && e.seen != generation
-            {
-                e.seen = generation;
-                ids[i] = e.node;
-                index.insert(id, i);
-                continue;
-            }
-            let mut style = nodes[i].w.style();
+        let mut nodes = kept.unwrap_or_else(|| vec![NodeId::from(0u64); n]);
+        let mut index = IdMap::with_capacity_and_hasher(at.len(), Default::default());
+        for &i in at.iter().rev() {
+            let w = found[i].unwrap();
+            let mut style = w.style();
             if i == 0 {
                 style.size = Size {
                     width: Dimension::length(viewport.0),
@@ -381,7 +382,7 @@ impl Layout {
                     left: add(p.left, insets[3]),
                 };
             }
-            if let (Some(l), true) = (nodes[i].w.layer(), i > 0) {
+            if let (Some(l), true) = (w.layer(), i > 0) {
                 let at = match l {
                     Layer::Parent | Layer::Screen => [0.0; 4],
                     Layer::Window => insets,
@@ -399,13 +400,13 @@ impl Layout {
             }
             // Parent layers are absolute, so their parent must be positioned.
             if style.position == Position::Static
-                && children(nodes, i).any(|c| nodes[c].w.layer() == Some(Layer::Parent))
+                && child_indices(ends, i).any(|c| kinds[c].layer == Some(Layer::Parent))
             {
                 style.position = Position::Relative;
             }
-            let kids: Vec<NodeId> = children(nodes, i).map(|c| ids[c]).collect();
-            let (id, key) = (nodes[i].id, nodes[i].w.measure_key());
-            ids[i] = match self.entries.get_mut(&id) {
+            let kids: Vec<NodeId> = child_indices(ends, i).map(|c| nodes[c]).collect();
+            let (id, key) = (ids[i], w.measure_key());
+            nodes[i] = match self.entries.get_mut(&id) {
                 // taffy keeps the absolute boxes a node was the containing
                 // block of once it turns into a leaf, and still visits them
                 // when rounding; a fresh node starts without any.
@@ -416,8 +417,16 @@ impl Layout {
                 {
                     e.seen = generation;
                     e.measure_key = key;
+                    // A parent outside the checked ranges keeps its children.
+                    let slot = tree.parent(e.node).map(|p| {
+                        let k = tree.children(p).unwrap().iter().position(|&c| c == e.node);
+                        (p, k.unwrap())
+                    });
                     tree.remove(e.node).unwrap();
                     e.node = tree.new_leaf_with_context(style, id).unwrap();
+                    if let Some((p, k)) = slot {
+                        tree.insert_child_at_index(p, k, e.node).unwrap();
+                    }
                     e.node
                 }
                 Some(e) if e.seen != generation => {
@@ -454,56 +463,120 @@ impl Layout {
             };
             index.insert(id, i);
         }
-        self.entries.retain(|_, e| {
-            let live = e.seen == generation;
-            if !live {
-                tree.remove(e.node).unwrap();
+        if full {
+            self.entries.retain(|_, e| {
+                let live = e.seen == generation;
+                if !live {
+                    tree.remove(e.node).unwrap();
+                }
+                live
+            });
+        } else {
+            for id in &self.dropped {
+                if self.entries.get(id).is_some_and(|e| e.seen != generation) {
+                    tree.remove(self.entries.remove(id).unwrap().node).unwrap();
+                }
             }
-            live
-        });
+        }
+        self.dropped.clear();
         let avail = Size {
             width: AvailableSpace::Definite(viewport.0),
             height: AvailableSpace::Definite(viewport.1),
         };
-        tree.compute_layout_with_measure(ids[0], avail, |input, _, ctx, style| {
+        // Leaves outside the checked ranges are found when taffy measures them.
+        let mut all: Option<IdMap<usize>> = None;
+        tree.compute_layout_with_measure(nodes[0], avail, |input, _, ctx, style| {
             compute_leaf_layout(
                 input,
                 style,
                 |_, _| 0.0,
-                |known, available| match ctx {
-                    Some(id) => nodes[index[&*id]].w.measure(known, available, text),
-                    None => Size::ZERO,
+                |known, available| {
+                    let Some(id) = ctx.as_deref() else {
+                        return Size::ZERO;
+                    };
+                    let i = match index.get(id) {
+                        Some(&i) => i,
+                        None => all.get_or_insert_with(|| {
+                            ids.iter().enumerate().map(|(i, &id)| (id, i)).collect()
+                        })[id],
+                    };
+                    let w = *found[i].get_or_insert_with(|| widgets(&[i])[0]);
+                    w.measure(known, available, text)
                 },
             )
         })
         .unwrap();
         // Rounded as taffy would, from each box's unrounded place in the layout.
-        let mut abs = vec![(0.0, 0.0); nodes.len()];
-        let mut rects = Vec::with_capacity(nodes.len());
-        for (i, n) in nodes.iter().enumerate() {
-            let l = tree.layout(ids[i]).unwrap();
-            let base = match (n.parent, n.w.layer()) {
-                (None, _) => (0.0, 0.0),
-                (Some(_), Some(Layer::Window | Layer::Screen)) => abs[0],
-                (Some(p), _) => abs[p],
-            };
-            abs[i] = (base.0 + l.location.x, base.1 + l.location.y);
+        let mut base = vec![(0.0, 0.0); n];
+        let mut window = (0.0, 0.0);
+        let mut rects = Vec::with_capacity(n);
+        for i in 0..n {
+            let l = tree.layout(nodes[i]).unwrap();
+            let b = base[i];
+            let abs = (b.0 + l.location.x, b.1 + l.location.y);
+            if i == 0 {
+                window = abs;
+            }
             rects.push(snap(
-                base,
+                b,
                 Rect::new(l.location.x, l.location.y, l.size.width, l.size.height),
             ));
+            for c in child_indices(ends, i) {
+                base[c] = match kinds[c].layer {
+                    Some(Layer::Window | Layer::Screen) => window,
+                    _ => abs,
+                };
+            }
         }
-        (0..nodes.len())
+        let measured = (0..n)
             .map(|i| Measured {
                 rect: rects[i],
-                content: children(nodes, i)
-                    .filter(|&c| nodes[c].w.layer().is_none())
+                content: child_indices(ends, i)
+                    .filter(|&c| kinds[c].layer.is_none())
                     .fold(Size::ZERO, |s, c| Size {
                         width: s.width.max(rects[c].x + rects[c].w),
                         height: s.height.max(rects[c].y + rects[c].h),
                     }),
             })
-            .collect()
+            .collect();
+        self.nodes = Some(nodes);
+        measured
+    }
+
+    /// Replaces the nodes in `at`, whose ids were `old`, by `len` new ones
+    /// to be checked by the next [`measure`](Self::measure).
+    pub(crate) fn splice(&mut self, at: Range<usize>, old: &[u64], len: usize) {
+        match &mut self.nodes {
+            Some(v) if v.len() >= at.end => {
+                v.splice(at, std::iter::repeat_n(NodeId::from(u64::MAX), len));
+                self.dropped.extend_from_slice(old);
+            }
+            _ => self.nodes = None,
+        }
+    }
+
+    /// [`measure`](Self::measure) from walked nodes.
+    #[cfg(test)]
+    pub(crate) fn measure_nodes(
+        &mut self,
+        nodes: &[Node<'_>],
+        text: &Text,
+        viewport: (f32, f32),
+    ) -> Vec<Measured> {
+        let ids: Vec<u64> = nodes.iter().map(|n| n.id).collect();
+        let ends: Vec<usize> = nodes.iter().map(|n| n.end).collect();
+        let kinds: Vec<Kind> = nodes.iter().map(|n| Kind::of(n.w)).collect();
+        let mut widgets = |at: &[usize]| at.iter().map(|&i| nodes[i].w).collect();
+        self.measure(
+            &ids,
+            &ends,
+            &kinds,
+            &mut widgets,
+            text,
+            viewport,
+            [0.0; 4],
+            None,
+        )
     }
 }
 
@@ -687,7 +760,7 @@ mod tests {
         .into();
         let mut states = IdMap::default();
         let nodes = flatten(&root, &mut states, &mut Default::default());
-        let m = Layout::default().measure(&nodes, &Text::default(), (100.0, 200.0), [0.0; 4], None);
+        let m = Layout::default().measure_nodes(&nodes, &Text::default(), (100.0, 200.0));
         let p = place_nodes(&nodes, &m, &mut states);
         assert_eq!(p[0].rect, Rect::new(0.0, 0.0, 100.0, 200.0));
         assert_eq!(p[1].rect, Rect::new(10.0, 10.0, 80.0, 20.0));
@@ -707,7 +780,7 @@ mod tests {
         let root: Element = column([page.into()]).into();
         let mut states = IdMap::default();
         let nodes = flatten(&root, &mut states, &mut Default::default());
-        let m = Layout::default().measure(&nodes, &Text::default(), (100.0, 200.0), [0.0; 4], None);
+        let m = Layout::default().measure_nodes(&nodes, &Text::default(), (100.0, 200.0));
         place_nodes(&nodes, &m, &mut states)[3].rect
     }
 
@@ -756,7 +829,7 @@ mod tests {
             let root: Element = column([row(kids).into()]).into();
             let mut states = IdMap::default();
             let nodes = flatten(&root, &mut states, &mut Default::default());
-            kept.measure(&nodes, &t, (300.0, 400.0), [0.0; 4], None);
+            kept.measure_nodes(&nodes, &t, (300.0, 400.0));
         }
     }
 
@@ -776,8 +849,8 @@ mod tests {
             let root = list(items);
             let mut states = IdMap::default();
             let nodes = flatten(&root, &mut states, &mut Default::default());
-            let got = kept.measure(&nodes, &text, (300.0, 400.0), [0.0; 4], None);
-            let want = Layout::default().measure(&nodes, &text, (300.0, 400.0), [0.0; 4], None);
+            let got = kept.measure_nodes(&nodes, &text, (300.0, 400.0));
+            let want = Layout::default().measure_nodes(&nodes, &text, (300.0, 400.0));
             assert_eq!(got, want, "step {n}");
         }
         assert_eq!(

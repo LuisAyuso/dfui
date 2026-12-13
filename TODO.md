@@ -613,8 +613,12 @@ response that rebuilds, on resize and on the live chart.
 - [x] taffy builds without grid, float, calc and content size: every
       rebuilt node clones and compares a `Style`, and grid's fields made
       that most of a sort at 3000 rows (71 → 51 ms).
-- [ ] Layout after a rebuild (the walk, the `Measured` copy, the entry
-      map) still visits every widget.
+- [x] Layout after a rebuild reads widgets only in the rebuilt ranges,
+      plus leaves taffy measures again; the rest comes from flat arrays
+      and taffy nodes kept per index (a 10 Hz live tick at 3000 rows
+      9.9 → 4.3 ms, so it no longer drops a frame).
+- [ ] Layout still copies every node's box after a rebuild, and placement
+      places every node (about 1.5 ms together at 33k).
 - [x] Wheel turns, pointer moves and finger moves are dispatched once
       per event-loop pass (desktop and Android): a wheel glide at 3000
       rows placed the tree per event, fell behind and the compositor

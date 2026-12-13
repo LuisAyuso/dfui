@@ -408,6 +408,7 @@ impl<A: App> Runtime<A> {
                 self.tasks.remove(id);
             }
         }
+        self.layout.splice(i..end, &self.ids[i..end], new.len());
         self.ids.splice(i..end, new);
         self.kinds
             .splice(i..end, nodes.iter().map(|n| Kind::of(n.w)));
@@ -477,21 +478,23 @@ impl<A: App> Runtime<A> {
     }
 
     fn relayout(&mut self) {
-        let nodes = walk(&self.root, &self.ids);
         let stale = self.stale.replace(Vec::new()).map(|roots| {
             let at = |id| self.ids.iter().position(|n| *n == id);
             // A root missing now was inside a subtree rebuilt after it.
             let ranges = roots.into_iter().filter_map(at);
             ranges.map(|i| i..self.ends[i]).collect::<Vec<_>>()
         });
+        let (root, ends) = (&self.root, &self.ends);
         self.measured = self.layout.measure(
-            &nodes,
+            &self.ids,
+            ends,
+            &self.kinds,
+            &mut |at| walk_to(root, ends, at),
             &self.text,
             self.viewport,
             self.insets,
             stale.as_deref(),
         );
-        drop(nodes);
         self.placed = self.placement();
     }
 
