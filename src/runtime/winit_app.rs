@@ -63,6 +63,7 @@ impl<A: App> ApplicationHandler for Runtime<A> {
         #[allow(unused_mut)]
         let mut attrs = Window::default_attributes()
             .with_title(self.app.title())
+            .with_decorations(self.app.decorations())
             .with_fullscreen(
                 self.app
                     .fullscreen()

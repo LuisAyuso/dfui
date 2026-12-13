@@ -5,8 +5,8 @@
 
 pub mod anim;
 pub mod icons;
-pub mod kinetic;
 mod idmap;
+pub mod kinetic;
 mod layout;
 pub mod model;
 mod outline;
@@ -80,6 +80,11 @@ pub trait App: 'static {
     /// Opens the desktop window borderless fullscreen, e.g. for a TV.
     fn fullscreen(&self) -> bool {
         false
+    }
+    /// Gives the desktop window a title bar and border, read when it opens;
+    /// false for a kiosk or a window that draws its own.
+    fn decorations(&self) -> bool {
+        true
     }
     /// Multiplies the window's scale factor, so everything grows or shrinks,
     /// e.g. for a user's size setting. Read every frame.

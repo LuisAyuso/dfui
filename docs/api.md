@@ -45,6 +45,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `App::title(&self) -> String`: Desktop window title, read when the window opens.
 - `App::size(&self) -> Option<(f32, f32)>`: Inner size of the desktop window in logical px, read when it opens; `None` leaves it to the system.
 - `App::fullscreen(&self) -> bool`: Opens the desktop window borderless fullscreen, e.g. for a TV.
+- `App::decorations(&self) -> bool`: Gives the desktop window a title bar and border, read when it opens; false for a kiosk or a window that draws its own.
 - `App::zoom(&self) -> f32`: Multiplies the window's scale factor, so everything grows or shrinks, e.g. for a user's size setting.
 - `App::hdr(&self) -> bool`: Shows bitmaps' values above 1.0 (from [`Bitmap::from_texture`] with `Rgba16Float`) brighter than SDR white, on screens that take HDR10.
 - `fn run<A: App>(app: A)`: Opens a window showing `app` and runs until it's closed.
