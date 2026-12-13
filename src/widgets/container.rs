@@ -1,5 +1,6 @@
 use std::any::Any;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use web_time::Instant;
 
 use taffy::{Display, FlexDirection, Style};
 
