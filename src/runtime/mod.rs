@@ -11,7 +11,8 @@ use winit::keyboard::{Key as WKey, ModifiersState, NamedKey};
 
 use crate::App;
 use crate::layout::{
-    Insets, Layout, Measured, Node, Placed, flatten, flatten_at, order, place, walk, walk_to,
+    Insets, Layout, Measured, Node, Placed, flatten, flatten_at, order, place, subtree_bounds,
+    walk, walk_some, walk_to,
 };
 use crate::render::{Color, Outcome, Rect, Renderer, Scene, Spans, damage};
 use crate::text::Text;
@@ -932,11 +933,28 @@ impl<A: App> Runtime<A> {
     }
 
     fn scene(&mut self, frame: &mut bool) -> (Scene, Spans) {
-        let nodes = walk(&self.root, &self.ids);
         let now = self.now();
-        if std::mem::take(&mut self.place) && nodes.len() == self.measured.len() {
+        if std::mem::take(&mut self.place) && self.ids.len() == self.measured.len() {
+            let nodes = walk(&self.root, &self.ids);
             self.placed = place(&nodes, &self.measured, &mut self.states, now);
         }
+        // Subtrees that can't show aren't walked or painted: rows scrolled far
+        // away cost nothing. Layers escape their ancestors' clips, so a subtree
+        // holding one is kept.
+        let nodes = match self.placed.len() == self.ids.len() {
+            true => {
+                let bounds = subtree_bounds(&self.placed, &self.ends, &self.layers);
+                let (placed, ends, layers) = (&self.placed, &self.ends, &self.layers);
+                let holds_layer = |i: usize| {
+                    let k = layers.partition_point(|&l| l <= i);
+                    layers.get(k).is_some_and(|&l| l < ends[i])
+                };
+                walk_some(&self.root, &self.ids, ends, |i| {
+                    culled(bounds[i], placed[i].clip) && !holds_layer(i)
+                })
+            }
+            false => walk(&self.root, &self.ids).into_iter().map(Some).collect(),
+        };
         self.wake = None;
         let mut scene = Scene::default();
         // Partial redraws load the previous frame, so damage needs its own background.
@@ -955,12 +973,18 @@ impl<A: App> Runtime<A> {
         let app_theme = self.app.theme();
         let mut themes: Vec<&crate::Theme> = Vec::with_capacity(nodes.len());
         for n in &nodes {
+            let Some(n) = n else {
+                themes.push(&app_theme);
+                continue;
+            };
             let inherited = n.parent.map_or(&app_theme, |p| themes[p]);
             let provided = n.w.provide().and_then(|v| v.downcast_ref());
             themes.push(provided.unwrap_or(inherited));
         }
         for &i in &self.order {
-            let (n, p) = (&nodes[i], &self.placed[i]);
+            let (Some(n), p) = (&nodes[i], &self.placed[i]) else {
+                continue;
+            };
             let start = scene.len();
             if culled(p.rect, p.clip) {
                 spans.push((n.id, start..start));
@@ -988,7 +1012,7 @@ impl<A: App> Runtime<A> {
         }
         let to = self.focused.filter(|_| self.focus_visible).and_then(|id| {
             let i = self.ids.iter().position(|&n| n == id)?;
-            let f = nodes[i].w.focus()?;
+            let f = nodes[i].as_ref()?.w.focus()?;
             let p = &self.placed[i];
             Some((
                 focus::Outline {

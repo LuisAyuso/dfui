@@ -605,8 +605,10 @@ response that rebuilds, on resize and on the live chart.
       still covers the whole tree. Layout is incremental: the taffy tree is kept
       and only changed nodes are dirtied (1000-card edit frame 35 → 11 ms),
       and redraws without a rebuild skip taffy (scroll frame 31 → 6 ms).
-- [ ] Skip off-screen scroll content in walk, place and paint: every frame
-      still costs O(nodes).
+- [x] Skip off-screen scroll content when painting: subtrees outside their
+      clip that hold no layer are neither walked nor painted.
+- [ ] Placement, and layout after a rebuild (taffy's rounding, the
+      `Measured` copy), still visit every node.
 
 ## Framework
 

@@ -138,5 +138,7 @@ is all that's left of the cost: `frame/pointer_move` at 1000 cards went
 
 ## Not done
 
-- Every frame still walks, places and paints the whole tree, so a large
-  tree costs O(nodes) per frame even when one label changed.
+- Painting walks only subtrees that can show: `subtree_bounds` joins each
+  node's box with its descendants' (layers aside), and `walk_some` leaves
+  out those outside their clip that hold no layer. Placement and the
+  layout after a rebuild still visit every node.

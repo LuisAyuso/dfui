@@ -128,6 +128,65 @@ pub(crate) fn walk<'a>(root: &'a Element, ids: &[u64]) -> Vec<Node<'a>> {
     out
 }
 
+/// [`walk`] that leaves out the subtrees at the indices `skip` takes, as `None`.
+pub(crate) fn walk_some<'a>(
+    root: &'a Element,
+    ids: &[u64],
+    ends: &[usize],
+    skip: impl Fn(usize) -> bool,
+) -> Vec<Option<Node<'a>>> {
+    struct Cx<'s, F> {
+        ids: &'s [u64],
+        ends: &'s [usize],
+        skip: F,
+    }
+    fn go<'a, F: Fn(usize) -> bool>(
+        e: &'a Element,
+        i: usize,
+        parent: Option<usize>,
+        cx: &Cx<'_, F>,
+        out: &mut [Option<Node<'a>>],
+    ) {
+        if (cx.skip)(i) {
+            return;
+        }
+        out[i] = Some(Node {
+            w: e.widget.as_ref(),
+            id: cx.ids[i],
+            parent,
+            end: cx.ends[i],
+        });
+        let mut j = i + 1;
+        for c in e.widget.children() {
+            go(c, j, Some(i), cx, out);
+            j = cx.ends[j];
+        }
+    }
+    let mut out: Vec<Option<Node<'a>>> = (0..ids.len()).map(|_| None).collect();
+    if !ids.is_empty() {
+        go(root, 0, None, &Cx { ids, ends, skip }, &mut out);
+    }
+    out
+}
+
+/// Each node's box joined with those of its descendants, leaving out layers,
+/// which ancestors don't clip.
+pub(crate) fn subtree_bounds(placed: &[Placed], ends: &[usize], layers: &[usize]) -> Vec<Rect> {
+    let mut layer = vec![false; placed.len()];
+    layers.iter().for_each(|&l| layer[l] = true);
+    let mut b: Vec<Rect> = placed.iter().map(|p| p.rect).collect();
+    for i in (0..b.len()).rev() {
+        let mut j = i + 1;
+        while j < ends[i] {
+            if !layer[j] {
+                b[i] = b[i].union(&b[j]);
+            }
+            j = ends[j];
+        }
+    }
+    b
+}
+
 /// The widgets at pre-order indices `at` (sorted), in that order, visiting
 /// only subtrees that hold one; `ends[i]` is one past `i`'s last descendant.
 pub(crate) fn walk_to<'a>(root: &'a Element, ends: &[usize], at: &[usize]) -> Vec<&'a dyn Widget> {

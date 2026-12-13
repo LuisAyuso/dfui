@@ -11,9 +11,10 @@ use crate::path::{Path, Shape};
 use crate::text::Font;
 use crate::widget::{Handle, PaintCx, Scope, Widget};
 use crate::widgets::{
-    Snapshot, Styled, button, column, dialog, dropdown, future_builder, icon, icon_button,
-    number_input, on_back, on_key, overlays, popup, provide, radio, row, scroll, segmented, slider,
-    snackbar, spacer, stateful, stream_builder, text, text_input, toggle, tooltip, watch,
+    Snapshot, Styled, backdrop, button, column, dialog, dropdown, future_builder, icon,
+    icon_button, number_input, on_back, on_key, overlays, popup, provide, radio, row, scroll,
+    segmented, slider, snackbar, spacer, stateful, stream_builder, text, text_input, toggle,
+    tooltip, watch,
 };
 
 /// State of the root `stateful`.
@@ -2108,4 +2109,36 @@ fn state_changes_rebuild_only_their_subtree_and_match_a_full_rebuild() {
     rt.drive();
     rt.relayout();
     assert_eq!(partial, tree(&rt));
+}
+
+struct LongScroll;
+
+impl App for LongScroll {
+    fn view(&self) -> Element {
+        let rows = (0..200).map(|i| {
+            let row = column([text(format!("row {i}")).into()]).height(20.0);
+            // A window layer inside a row far out of view still shows.
+            match i {
+                150 => row.child(backdrop(text("over all"))).into(),
+                _ => row.into(),
+            }
+        });
+        scroll(column(rows)).height(100.0).into()
+    }
+}
+
+#[test]
+fn rows_out_of_view_are_not_walked_but_layers_in_them_paint() {
+    let mut rt = Runtime::new(LongScroll);
+    rt.viewport = (200.0, 300.0);
+    rt.relayout();
+    let (_, spans) = rt.scene(&mut false);
+    let painted: IdSet = spans.iter().map(|s| s.0).collect();
+    let id = |i: usize| rt.ids[i];
+    // Pre-order: scroll, column, then per row its column and label.
+    assert!(painted.contains(&id(2)), "the first row");
+    assert!(!painted.contains(&id(2 + 2 * 100)), "row 100, far below");
+    assert!(spans.len() < rt.ids.len() / 4);
+    let layer = rt.layers[0];
+    assert!(painted.contains(&id(layer)) && painted.contains(&id(layer + 1)));
 }
