@@ -627,6 +627,10 @@ The audit asserts the rules marked done.
       the segmented indicator 7 → 6 (track 9, padding 3).
 - [ ] The focus ring uses the app theme's `accent`, not the local theme's,
       and nothing checks its contrast where it is drawn.
+- [ ] The demo's Focus tab puts a `segmented` and a `dropdown` in one row
+      of a panel, and on a phone-width screen the dropdown runs past the
+      panel's right edge. A rule the audit could check: a child stays inside
+      its parent's box unless it scrolls or is a layer.
 - [ ] The audit asserts target size and control height; contrast, type,
       motion and radii rules join it as they are fixed.
 
