@@ -36,6 +36,7 @@ their own repos and start from `docs/apps.md`.
 - `docs/state-management.md` — study: state architectures across UI frameworks
 - `docs/data-models.md` — list and tree models, virtualized lists, tables and trees
 - `docs/theming.md` — the `Theme`, color roles and how other frameworks do it
+- `docs/design-rules.md` — study: measurable design rules from Material, Fluent, HIG and WCAG, checked against dfui
 - `TODO.md` — roadmap and current performance baseline
 
 ## Checks

@@ -72,6 +72,8 @@ pub(crate) fn startup_failed(reason: &str) -> ! {
 }
 
 #[cfg(test)]
+mod audit;
+#[cfg(test)]
 mod tests;
 mod winit_app;
 
