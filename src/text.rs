@@ -2,7 +2,7 @@ use crate::idmap::IdMap;
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::hash::{DefaultHasher, Hash, Hasher};
+use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 
 use harfrust::{Buffer, ShapeOptions, ShapePlan, ShapePlanKey, ShaperFont};
@@ -255,9 +255,7 @@ impl Text {
     }
 
     fn shaped(&self, face: FaceId, word: &str) -> Rc<ShapedWord> {
-        let mut h = DefaultHasher::new();
-        (face, word).hash(&mut h);
-        let key = h.finish();
+        let key = crate::idmap::hash((face, word));
         if let Some(w) = self.words.borrow().get(&key)
             && w.text == word
         {
@@ -345,9 +343,7 @@ impl Text {
     /// on its own. No bidi. Cached until a frame passes without it being used.
     pub fn layout(&self, s: &str, font: Font, size: f32, max_width: Option<f32>) -> Rc<TextLayout> {
         let face = self.face_id(font);
-        let mut h = DefaultHasher::new();
-        (s, face, size.to_bits(), max_width.map(f32::to_bits)).hash(&mut h);
-        let key = h.finish();
+        let key = crate::idmap::hash((s, face, size.to_bits(), max_width.map(f32::to_bits)));
         if let Some(c) = self.layouts.borrow().get(&key)
             && c.text == s
         {

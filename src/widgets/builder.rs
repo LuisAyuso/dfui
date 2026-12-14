@@ -1,6 +1,6 @@
 use std::cell::{Cell, OnceCell};
 use std::future::Future;
-use std::hash::{DefaultHasher, Hash, Hasher};
+use std::hash::Hash;
 use std::task::{Context, Poll};
 
 use futures_core::Stream;
@@ -134,10 +134,8 @@ fn builder<S: Default + 'static, E: Into<Element>>(
     build: impl Fn(&S) -> E + 'static,
     start: impl FnOnce(Scope) -> Source<S> + 'static,
 ) -> Builder<S> {
-    let mut h = DefaultHasher::new();
-    deps.hash(&mut h);
     Builder {
-        deps: h.finish(),
+        deps: crate::idmap::hash(deps),
         start: Cell::new(Some(Box::new(start))),
         build: Box::new(move |s| build(s).into()),
         child: OnceCell::new(),

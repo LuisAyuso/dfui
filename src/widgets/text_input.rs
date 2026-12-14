@@ -1,5 +1,4 @@
 use std::borrow::Cow;
-use std::hash::{DefaultHasher, Hash, Hasher};
 use std::ops::Range;
 use std::time::Duration;
 
@@ -217,9 +216,7 @@ impl Widget for TextInput {
         self.style.clone()
     }
     fn measure_key(&self) -> u64 {
-        let mut h = DefaultHasher::new();
-        (self.font, self.size.to_bits()).hash(&mut h);
-        h.finish()
+        crate::idmap::hash((self.font, self.size.to_bits()))
     }
     fn measure(
         &self,

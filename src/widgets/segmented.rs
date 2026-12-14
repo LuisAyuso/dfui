@@ -1,4 +1,4 @@
-use std::hash::{DefaultHasher, Hash, Hasher};
+use std::hash::Hash;
 use std::time::Duration;
 
 use taffy::util::ResolveOrZero;
@@ -200,9 +200,7 @@ impl Widget for Segmented {
         }
     }
     fn measure_key(&self) -> u64 {
-        let mut h = DefaultHasher::new();
-        (&self.labels, self.look).hash(&mut h);
-        h.finish()
+        crate::idmap::hash((&self.labels, self.look))
     }
     fn paint(&self, cx: &mut PaintCx) {
         let (now, r) = (cx.now, cx.rect);

@@ -1,6 +1,5 @@
 use crate::idmap::IdMap;
 use std::any::Any;
-use std::hash::{DefaultHasher, Hash, Hasher};
 use std::ops::Range;
 use web_time::Instant;
 
@@ -72,11 +71,7 @@ pub(crate) fn flatten<'a>(
 
 /// The id of `e`, child `slot` of the node with id `parent`.
 fn node_id(parent: Option<u64>, e: &Element, slot: u64) -> u64 {
-    let mut h = DefaultHasher::new();
-    parent.hash(&mut h);
-    e.key.is_some().hash(&mut h);
-    e.key.unwrap_or(slot).hash(&mut h);
-    h.finish()
+    crate::idmap::hash((parent, e.key.is_some(), e.key.unwrap_or(slot)))
 }
 
 /// [`flatten`] of the subtree at `root`, whose id is `id`, below ancestors

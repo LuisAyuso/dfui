@@ -1,6 +1,6 @@
 //! Filled outlines drawn the same way as glyphs.
 
-use std::hash::{DefaultHasher, Hash, Hasher};
+use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 
 use crate::render::Rect;
@@ -204,7 +204,7 @@ impl Shape {
     /// `path` with `view` as the box that `PaintCx::shape` maps onto its
     /// target rect, like an SVG `viewBox`.
     pub fn new(path: Path, view: Rect) -> Shape {
-        let mut h = DefaultHasher::new();
+        let mut h = crate::idmap::IdHasher::default();
         let bits = [view.x, view.y, view.w, view.h];
         let quads = path.contours.iter().flatten().flatten().flatten();
         for v in bits.iter().chain(quads) {

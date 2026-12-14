@@ -501,9 +501,10 @@ no dives into dfui's source and 30% less code. What's left:
       CPU in SipHash on node-id maps; `IdMap` (`0abb6ed`) took the
       same app's live-phase median from 52 to 47 ms/s over 5 alternating
       runs, with filter and drawer unchanged within the ±8 noise.
-- [ ] Node ids are still derived with `DefaultHasher` (SipHash) per node
-      per frame in `layout::flatten`, and text caches key by SipHash too;
-      a cheaper mix there is the next slice of that 12%.
+- [x] Node ids, text cache keys, measure keys and shape keys hash with
+      `IdHasher` (multiply-xor, 8 bytes a step) instead of SipHash:
+      cached text layout 100 → 61 ns, 1000-card frame and edit −15%,
+      list/table frames −3 to −12%.
 - [ ] A dark theme preset: setting `background`, `surface`, `ink` and
       `accent` left `selected`, `track`, `outline` and `divider` light, and
       the dropdown unreadable. `Theme::dark()`, or derive those four.

@@ -1,6 +1,5 @@
 use std::borrow::Cow;
 use std::cell::Cell;
-use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -134,9 +133,7 @@ impl Widget for Label {
         }
     }
     fn measure_key(&self) -> u64 {
-        let mut h = DefaultHasher::new();
-        (&self.text, self.font, self.size.to_bits(), self.max_lines).hash(&mut h);
-        h.finish()
+        crate::idmap::hash((&self.text, self.font, self.size.to_bits(), self.max_lines))
     }
     fn expand(&self, cx: &mut BuildCx) {
         cx.state.get::<LabelState>().emphasis = cx.scope.get::<Emphasis>().cloned();
