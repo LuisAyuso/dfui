@@ -540,13 +540,21 @@ response that rebuilds, on resize and on the live chart.
 - [ ] The dashboard keeps all its UI state in one root `stateful`, so
       opening the export menu or the compare toggle still rebuilds the page.
       Small `stateful`s for those would rebuild only themselves.
-- [ ] `Layout::measure` spends 9.5 of its 10.6 ms re-checking unchanged
-      nodes: a fresh `Style` clone per node, compared and dropped, and
-      `TaffyTree::children` clones a `Vec` per node to compare.
+- [ ] Low priority: `Layout::measure` now checks only rebuilt ranges, so
+      the re-check of unchanged nodes only costs when an app rebuilds from
+      the root: ~0.1 µs a node (0.9 of 3.1 ms at 1000 cards, `frame/edit`),
+      mostly the id lookup and `Style` compare. Comparing children without
+      the `Vec` clone measured no change. If it matters: reuse the kept
+      node by index when the ids line up, skipping the lookup.
 - [ ] Per-row cost grows with size (13 → 23 → 27 µs at 300 → 1000 → 3000
       rows), and a redraw with nothing rebuilt still walks all nodes
       (7.5 ms at 33k nodes): skip subtrees outside the viewport.
 - [ ] Resize at 1000 rows: 48 ms CPU a frame against 9–17 for the others.
+      `resized()` relays out on every `Resized` event, as the wheel did, so
+      a drag pays it several times a frame: lay out once per loop pass.
+      One resize at 1000 cards (`frame/resize`) is 7.5 ms, 6.9 in taffy
+      relaying out every node; text measure is 0.6 of it, and labels
+      that don't wrap could keep their size instead of reshaping.
 - [ ] Heap grows ~25 KB per row (11 nodes): 14 → 88 MB from 30 to 3000.
 
 ## From the code review

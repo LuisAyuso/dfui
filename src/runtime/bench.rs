@@ -54,6 +54,13 @@ impl<A: App> Bench<A> {
         n
     }
 
+    /// A window resize to `viewport` (logical px): layout and paint, no rebuild.
+    pub fn resize(&mut self, viewport: (f32, f32)) -> usize {
+        self.0.viewport = viewport;
+        self.0.relayout();
+        self.paint()
+    }
+
     pub fn event(&mut self, ev: Event) {
         self.0.dispatch(ev);
     }

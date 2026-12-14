@@ -77,6 +77,18 @@ fn frame(c: &mut Criterion) {
             })
         });
     }
+    // A drag-resize: the width changes, so text rewraps and taffy relays out.
+    for n in [10, 100, 1000] {
+        let mut bench = Bench::new(Cards::new(n), VIEWPORT);
+        let mut wide = false;
+        g.bench_with_input(BenchmarkId::new("resize", n), &n, |b, _| {
+            b.iter(|| {
+                wide = !wide;
+                let w = VIEWPORT.0 + if wide { 1.0 } else { 0.0 };
+                bench.resize((w, VIEWPORT.1))
+            })
+        });
+    }
     // Hover over a gap between cards: dispatch only, nothing changes.
     for n in [10, 100, 1000] {
         let mut bench = Bench::new(Cards::new(n), VIEWPORT);

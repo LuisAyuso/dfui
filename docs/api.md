@@ -131,6 +131,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Bench::frame(&mut self) -> usize`: One full CPU frame as after a state change; returns the instance count.
 - `Bench::update(&mut self, f: impl FnOnce(&mut A)) -> usize`: Changes the app, then one full CPU frame.
 - `Bench::paint(&mut self) -> usize`: Paint and damage diff, as after an event that kept the tree, plus the rebuild a widget asked for while painting (a list scrolled past its rows).
+- `Bench::resize(&mut self, viewport: (f32, f32)) -> usize`: A window resize to `viewport` (logical px): layout and paint, no rebuild.
 - `Bench::event(&mut self, ev: Event)`
 - `Bench::advance(&mut self, d: Duration)`: Moves the clock forward by `d`, through every frame, wake and timer due on the way, as a window would.
 - `Bench::settle(&mut self)`: Advances until no frame, wake or timer is pending.
