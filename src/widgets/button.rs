@@ -1,7 +1,9 @@
 use std::any::Any;
 use std::time::Duration;
 
-use taffy::{AlignItems, FlexDirection, JustifyContent, LengthPercentage, Style};
+use taffy::{
+    AlignItems, FlexDirection, JustifyContent, LengthPercentage, LengthPercentageAuto, Size, Style,
+};
 
 use super::Styled;
 use super::label::Emphasis;
@@ -96,6 +98,10 @@ pub fn button(child: impl Into<Element>) -> Button {
                 right: LengthPercentage::length(16.0),
                 top: LengthPercentage::length(10.0),
                 bottom: LengthPercentage::length(10.0),
+            },
+            min_size: Size {
+                width: LengthPercentageAuto::auto(),
+                height: LengthPercentageAuto::length(super::CONTROL_HEIGHT),
             },
             align_items: AlignItems::CENTER,
             justify_content: JustifyContent::CENTER,

@@ -777,7 +777,8 @@ impl From<Dropdown> for Element {
                     button(text(l).color(Role::Ink).emphasized(i == selected))
                         .color(bg)
                         .flat()
-                        .radius(6.0)
+                        // Concentric with the menu: its radius 8 less its padding 4.
+                        .radius(4.0)
                         .justify(JustifyContent::FLEX_START)
                         .on_click(move |cx| {
                             cx.update(h, |o: &mut bool| *o = false);

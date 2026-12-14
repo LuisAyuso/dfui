@@ -506,7 +506,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Toggle::on_change(self, f: impl Fn(&mut EventCx, bool) + 'static) -> Self`: Called with the flipped value.
 - `Toggle::accent(self, c: impl Into<Ink>) -> Self`: Track color when on; [`Role::Accent`] by default.
 - `struct Checkbox`: Controlled checkbox: shows `on`, reports taps via `on_change`.
-- `fn checkbox(on: bool) -> Checkbox`: A 20 px checkbox, for one of several options; `on_change` gets the new value.
+- `fn checkbox(on: bool) -> Checkbox`: A 20 px checkbox in a 24 px target, for one of several options; `on_change` gets the new value.
 - `Checkbox::on_change(self, f: impl Fn(&mut EventCx, bool) + 'static) -> Self`: Called with the flipped value.
 - `Checkbox::accent(self, c: impl Into<Ink>) -> Self`: Fill color when checked; [`Role::Accent`] by default.
 

@@ -3,7 +3,7 @@ use std::ops::Range;
 use std::time::Duration;
 
 use taffy::util::ResolveOrZero;
-use taffy::{AvailableSpace, LengthPercentage, Size, Style};
+use taffy::{AvailableSpace, LengthPercentage, LengthPercentageAuto, Size, Style};
 use unicode_segmentation::UnicodeSegmentation;
 use web_time::Instant;
 
@@ -64,6 +64,10 @@ pub fn text_input(value: impl Into<String>) -> TextInput {
                 right: LengthPercentage::length(12.0),
                 top: LengthPercentage::length(10.0),
                 bottom: LengthPercentage::length(10.0),
+            },
+            min_size: Size {
+                width: LengthPercentageAuto::auto(),
+                height: LengthPercentageAuto::length(super::CONTROL_HEIGHT),
             },
             ..Style::default()
         },
@@ -245,10 +249,11 @@ impl Widget for TextInput {
         let (caret, anchor) = self.caret(cx.state.get::<Caret>());
         let (stops, shift) = self.stops(cx.text, caret, c.w);
         let h = cx.text.line_height(self.font, self.size);
+        let y = c.y + ((c.h - h) / 2.0).max(0.0);
         cx.with_clip(c, |cx| {
             if cx.focused && caret != anchor {
                 let (a, b) = (stops[caret.min(anchor)], stops[caret.max(anchor)]);
-                let sel = Rect::new(c.x + a - shift, c.y, b - a, h);
+                let sel = Rect::new(c.x + a - shift, y, b - a, h);
                 cx.fill(sel, 0.0, accent.alpha(0.25));
             }
             if self.value.is_empty() {
@@ -259,7 +264,7 @@ impl Widget for TextInput {
                     self.size,
                     muted,
                     None,
-                    (c.x, c.y),
+                    (c.x, y),
                 );
             } else {
                 cx.text(
@@ -268,7 +273,7 @@ impl Widget for TextInput {
                     self.size,
                     color,
                     None,
-                    (c.x - shift, c.y),
+                    (c.x - shift, y),
                 );
             }
             if cx.focused {
@@ -277,7 +282,7 @@ impl Widget for TextInput {
                 let phase = now.saturating_duration_since(start).as_millis() / BLINK.as_millis();
                 if phase.is_multiple_of(2) {
                     let x = c.x + stops[caret] - shift;
-                    cx.fill(Rect::new(x, c.y, 1.5, h), 0.0, accent);
+                    cx.fill(Rect::new(x, y, 1.5, h), 0.0, accent);
                 }
                 cx.request_frame_at(start + BLINK * (phase as u32 + 1));
             }

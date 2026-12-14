@@ -605,26 +605,30 @@ response that rebuilds, on resize and on the live chart.
 ## Design rules
 
 From `docs/design-rules.md`, measured with `cargo test -p dfui audit --
---ignored --nocapture` against Material, Fluent, Apple's HIG and WCAG 2.2.
+--nocapture` against Material, Fluent, Apple's HIG and WCAG 2.2.
+The audit asserts the rules marked done.
 
-- [ ] `outline` is 2.64:1 on white, below WCAG's 3:1 for non-text: it is the
-      only edge of an unchecked checkbox or radio, an off toggle and a text
-      field. `0x8a8f9f` gives 3.23. Test the non-text pairs like the text ones.
-- [ ] The slider thumb is a white disc edged by `track` (1.43:1).
-- [ ] `checkbox` is 20 × 20, below WCAG's 24; no control but `icon_button`
-      reaches 44 (HIG) and none reaches Material's 48. A density setting
-      would give touch platforms larger targets than pointer ones.
-- [ ] Form controls are 37–42 px tall and differ by position (18.625 px
-      text lines are rounded): give controls one fixed height on the 4 px grid.
+- [x] `outline` was 2.64:1 on white, below WCAG's 3:1 for non-text; now
+      `0x8a8f9f` (3.23), and a test holds the non-text pairs to 3:1.
+- [x] The slider thumb is edged by `outline` instead of `track` (1.43:1).
+- [x] `checkbox` keeps its 20 px box in a 24 px target (WCAG 2.5.8);
+      chips are a fixed 24.
+- [ ] No control but `icon_button` reaches 44 (HIG) and none reaches
+      Material's 48. A density setting would give touch platforms larger
+      targets than pointer ones.
+- [x] Buttons, fields, dropdowns, segmented buttons and tabs share one
+      40 px height (`CONTROL_HEIGHT`), with their text centered; they were
+      37–42 px and moved by a pixel with position.
 - [ ] A type ramp (named sizes with line heights) instead of seven literal
       sizes; 11 px chip marks are below Fluent's and Material's 12.
 - [ ] Motion tokens instead of eleven durations, and follow the system's
       reduce-motion setting.
-- [ ] Dropdown menu rows use radius 6 inside a radius-8 menu padded by 4:
-      concentric would be 4.
+- [x] Concentric corners: dropdown menu rows 6 → 4 (menu 8, padding 4),
+      the segmented indicator 7 → 6 (track 9, padding 3).
 - [ ] The focus ring uses the app theme's `accent`, not the local theme's,
       and nothing checks its contrast where it is drawn.
-- [ ] Turn the audit into an asserting test once the rules are agreed.
+- [ ] The audit asserts target size and control height; contrast, type,
+      motion and radii rules join it as they are fixed.
 
 ## Design studies (need discussion before code)
 

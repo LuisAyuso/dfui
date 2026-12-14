@@ -1,16 +1,29 @@
-//! Measures the default widgets against the rules in `docs/design-rules.md`.
-//! Run with `cargo test -p dfui audit -- --ignored --nocapture`.
+//! Measures the default widgets against the rules in `docs/design-rules.md`
+//! and holds them to the ones they meet. Print the measurements with
+//! `cargo test -p dfui audit -- --nocapture`.
 
 use super::*;
 use crate::Theme;
 use crate::icons;
 use crate::layout::{child_indices, walk};
+use crate::widgets::CONTROL_HEIGHT;
 use crate::widgets::{
     button, checkbox, choice_chip, column, dropdown, icon_button, number_input, radio, row,
     segmented, slider, tabs, text, text_input, toggle,
 };
 
 struct Gallery;
+
+/// Controls meant to sit in one row, so they share [`CONTROL_HEIGHT`].
+const FORM: [&str; 7] = [
+    "button",
+    "button \"OK\"",
+    "text_input",
+    "number_input",
+    "segmented",
+    "tabs",
+    "dropdown",
+];
 
 fn controls() -> Vec<(&'static str, Element)> {
     vec![
@@ -59,7 +72,6 @@ impl App for Gallery {
 }
 
 #[test]
-#[ignore]
 fn audit() {
     let mut rt = Runtime::new(Gallery);
     rt.viewport = (400.0, 2000.0);
@@ -79,6 +91,12 @@ fn audit() {
             .collect();
         let min = sizes.iter().map(|r| r.w.min(r.h)).fold(f32::MAX, f32::min);
         println!("| {name} | {} | {min:.0} |", list.join(", "));
+        assert!(min >= 24.0, "{name}: target {min} below WCAG 2.5.8's 24");
+        if FORM.contains(name) {
+            for r in &sizes {
+                assert_eq!(r.h, CONTROL_HEIGHT, "{name}: height");
+            }
+        }
     }
 
     let line = rt.text.line_height(crate::text::Font::DEFAULT, 16.0);

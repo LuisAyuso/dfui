@@ -20,7 +20,7 @@ pub struct Theme {
     pub selected: Color,
     /// Behind sliders, progress bars and segments.
     pub track: Color,
-    /// Input borders, unchecked toggles and radios.
+    /// Input borders, unchecked toggles and radios, slider thumbs.
     pub outline: Color,
     /// The line under table headers and tab bars.
     pub divider: Color,
@@ -41,7 +41,7 @@ impl Default for Theme {
             on_accent: Color::WHITE,
             selected: Color::hex(0xe8eefc),
             track: Color::hex(0xd5d8e0),
-            outline: Color::hex(0x9a9fb0),
+            outline: Color::hex(0x8a8f9f),
             divider: Color::hex(0xdfe1e8),
             inverse: Color::hex(0x323232),
             on_inverse: Color::WHITE,
@@ -139,6 +139,20 @@ mod tests {
             ("on_inverse/inverse", t.on_inverse, t.inverse),
         ] {
             assert!(fg.contrast(bg) >= 4.5, "{name}: {}", fg.contrast(bg));
+        }
+    }
+
+    /// WCAG 1.4.11: edges that show a control and its state need 3:1.
+    #[test]
+    fn default_control_edges_reach_wcag_non_text() {
+        let t = Theme::default();
+        for (name, fg, bg) in [
+            ("outline/background", t.outline, t.background),
+            ("outline/surface", t.outline, t.surface),
+            ("accent/background", t.accent, t.background),
+            ("accent/track", t.accent, t.track),
+        ] {
+            assert!(fg.contrast(bg) >= 3.0, "{name}: {}", fg.contrast(bg));
         }
     }
 }

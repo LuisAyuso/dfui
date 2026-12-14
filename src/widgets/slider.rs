@@ -124,7 +124,7 @@ impl Widget for Slider {
             blur: 3.0,
         };
         cx.shadow(thumb, d / 2.0, sh);
-        cx.fill_bordered(thumb, d / 2.0, cx.theme.surface, 1.0, cx.theme.track);
+        cx.fill_bordered(thumb, d / 2.0, cx.theme.surface, 1.0, cx.theme.outline);
     }
     fn event(&self, ev: &Event, cx: &mut EventCx) {
         let (lo, hi) = (*self.range.start(), *self.range.end());

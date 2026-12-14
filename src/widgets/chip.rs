@@ -6,6 +6,8 @@ use crate::widget::Element;
 
 const RADIUS: f32 = 12.0;
 const OVERHANG: f32 = 6.0;
+/// A full pill, on the 4 px grid and at WCAG's minimum target.
+const HEIGHT: f32 = 2.0 * RADIUS;
 
 /// A small rounded label; restyle with `.bg` and `.content`.
 #[doc = example!("chip")]
@@ -15,6 +17,7 @@ pub fn chip(label: impl Into<String>) -> Container {
         .content(Role::Ink)
         .radius(RADIUS)
         .padding_xy(10.0, 4.0)
+        .min_height(HEIGHT)
 }
 
 /// A chip to tap, filled while `selected`; handle it with `.on_click`.
@@ -28,6 +31,7 @@ pub fn choice_chip(label: impl Into<String>, selected: bool) -> Button {
         .radius(RADIUS)
         .flat()
         .padding_xy(10.0, 4.0)
+        .min_height(HEIGHT)
 }
 
 /// `label` over the top right corner of `child`, such as a count; it takes

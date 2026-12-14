@@ -6,11 +6,13 @@ defaults fall short. dfui's look descends from Material through Flutter; this
 puts Material next to Fluent (Windows) and Apple's Human Interface Guidelines
 to separate what is common ground from what is one house style.
 
-Every dfui value below is measured or read from the source, not estimated.
+Every dfui value below is measured or read from the source, not estimated,
+and describes dfui when the study was written (`7aee112`); what has been
+fixed since is ticked in `TODO.md`.
 Sizes come from laying out each control at its defaults:
 
 ```sh
-cargo test -p dfui audit -- --ignored --nocapture
+cargo test -p dfui audit -- --nocapture
 ```
 
 (`src/runtime/audit.rs`). A control's hit area is its layout box: dfui adds

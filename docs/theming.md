@@ -38,14 +38,16 @@ impl App for MyApp {
 | `on_accent` | Text on `accent` | `0xffffff` |
 | `selected` | The chosen row of a menu | `0xe8eefc` |
 | `track` | Behind sliders, progress bars, segments | `0xd5d8e0` |
-| `outline` | Input borders, unchecked toggles and radios | `0x9a9fb0` |
+| `outline` | Input borders, unchecked toggles and radios, slider thumbs | `0x8a8f9f` |
 | `divider` | Lines in tables and tabs | `0xdfe1e8` |
 | `inverse` | Snackbars and tooltips | `0x323232` |
 | `on_inverse` | Text on `inverse` | `0xffffff` |
 
 The default theme's text roles reach the
 [WCAG AA contrast of 4.5:1](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
-against their backgrounds, and a test holds them to it.
+against their backgrounds, and the edges that show a control (`outline`,
+`accent`) reach the [3:1 for non-text](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html);
+tests hold them to both.
 
 ### Setting colors
 

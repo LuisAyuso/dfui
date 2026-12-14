@@ -114,6 +114,9 @@ impl Widget for Toggle {
 }
 
 const TICK: Duration = Duration::from_millis(120);
+/// The drawn box; the widget is [`TARGET`] square, WCAG's minimum target.
+const BOX: f32 = 20.0;
+const TARGET: f32 = 24.0;
 
 #[derive(Default)]
 struct CheckboxState {
@@ -130,8 +133,8 @@ pub struct Checkbox {
     style: Style,
 }
 
-/// A 20 px checkbox, for one of several options; `on_change` gets the new
-/// value. Put a `text` beside it in a `row` for its label.
+/// A 20 px checkbox in a 24 px target, for one of several options;
+/// `on_change` gets the new value. Put a `text` beside it in a `row` for its label.
 #[doc = example!("checkbox")]
 pub fn checkbox(on: bool) -> Checkbox {
     Checkbox {
@@ -140,8 +143,8 @@ pub fn checkbox(on: bool) -> Checkbox {
         on_change: None,
         style: Style {
             size: Size {
-                width: Dimension::length(20.0),
-                height: Dimension::length(20.0),
+                width: Dimension::length(TARGET),
+                height: Dimension::length(TARGET),
             },
             flex_shrink: 0.0,
             ..Style::default()
@@ -185,7 +188,14 @@ impl Widget for Checkbox {
         self.style.clone()
     }
     fn paint(&self, cx: &mut PaintCx) {
-        let (now, r) = (cx.now, cx.rect);
+        let (now, t) = (cx.now, cx.rect);
+        let side = BOX.min(t.w).min(t.h);
+        let r = Rect::new(
+            t.x + (t.w - side) / 2.0,
+            t.y + (t.h - side) / 2.0,
+            side,
+            side,
+        );
         let s = cx.state.get::<CheckboxState>();
         s.fill
             .to(if self.on { 1.0 } else { 0.0 }, now, TICK, ease::out_cubic);

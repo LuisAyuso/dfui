@@ -20,21 +20,14 @@ const SIZE: f32 = 15.0;
 /// (DejaVu Sans Bold is up to ~8 px wider at this size); spare width is
 /// shared out on top.
 const TAB_PAD: f32 = 5.0;
+/// Space between the segmented track and the selected option's indicator.
+const PAD: f32 = 3.0;
+const TRACK_RADIUS: f32 = 9.0;
 
 #[derive(Clone, Copy, PartialEq, Hash)]
 enum Look {
     Segmented,
     Tabs,
-}
-
-impl Look {
-    /// Space above and below the labels.
-    fn pad_y(self) -> f32 {
-        match self {
-            Look::Segmented => 7.0,
-            Look::Tabs => 12.0,
-        }
-    }
 }
 
 #[derive(Default)]
@@ -72,7 +65,7 @@ pub fn segmented<S: Into<String>>(
         accent: Role::Accent.into(),
         on_change: None,
         style: Style {
-            padding: taffy::Rect::length(3.0),
+            padding: taffy::Rect::length(PAD),
             ..Style::default()
         },
     }
@@ -193,7 +186,10 @@ impl Widget for Segmented {
         self.style.clone()
     }
     fn measure(&self, known: Size<Option<f32>>, _: Size<AvailableSpace>, text: &Text) -> Size<f32> {
-        let h = text.line_height(Font::DEFAULT, SIZE) + 2.0 * self.look.pad_y();
+        let p = self.style.padding;
+        let pad =
+            p.top.resolve_or_zero(None, |_, _| 0.0) + p.bottom.resolve_or_zero(None, |_, _| 0.0);
+        let h = (super::CONTROL_HEIGHT - pad).max(text.line_height(Font::DEFAULT, SIZE));
         Size {
             width: known.width.unwrap_or(self.natural(text).iter().sum()),
             height: known.height.unwrap_or(h),
@@ -228,15 +224,17 @@ impl Widget for Segmented {
         let (x, w) = (ax.lerp(bx, f), aw.lerp(bw, f));
         match self.look {
             Look::Segmented => {
-                cx.fill(r, 9.0, cx.theme.track);
+                cx.fill(r, TRACK_RADIUS, cx.theme.track);
                 let ind = Rect::new(x, c.y, w, c.h);
                 let sh = Shadow {
                     color: Color::BLACK.alpha(0.15),
                     offset: (0.0, 1.0),
                     blur: 3.0,
                 };
-                cx.shadow(ind, 7.0, sh);
-                cx.fill(ind, 7.0, cx.theme.surface);
+                // Concentric with the track: its radius less its padding.
+                let radius = TRACK_RADIUS - PAD;
+                cx.shadow(ind, radius, sh);
+                cx.fill(ind, radius, cx.theme.surface);
             }
             Look::Tabs => {
                 cx.fill(
@@ -251,7 +249,7 @@ impl Widget for Segmented {
                 );
             }
         }
-        let y = c.y + self.look.pad_y();
+        let y = c.y + (c.h - cx.text.line_height(Font::DEFAULT, SIZE)) / 2.0;
         cx.with_clip(r, |cx| {
             for ((l, &slot), t) in self.labels.iter().zip(&slots).zip(weights) {
                 match self.look {
