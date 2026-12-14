@@ -225,7 +225,8 @@ pub trait Widget {
     }
 
     /// Children are clipped to `at.clip` and shifted by the returned offset,
-    /// as of frame time `now`.
+    /// as of frame time `now`. Runs only when [`scrolls`](Widget::scrolls)
+    /// returns true.
     fn scroll(&self, _state: &mut State, _at: Placement, _now: Instant) -> Option<(f32, f32)> {
         None
     }
