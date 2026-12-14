@@ -591,8 +591,15 @@ response that rebuilds, on resize and on the live chart.
       software GPU would let CI run them); pattern tests use fixed coordinates.
 - [x] Benches for `list`, `table` and typing (`cpu`: `list/*`, `table/*`,
       `typing/*`).
-- [ ] Run the `list`, `table` and typing benches on the phone and compare
-      them against the earlier baseline.
+- [x] Ran the CPU benches on the phone (Pixel 10a), `8794249` against
+      `f1da067` (before the partial-rebuild work): 1000 cards frame
+      10.6 → 5.4 ms, edit 11.5 → 6.3 ms, scroll 1.15 → 0.42 ms; a keystroke
+      above 100 cards 556 → 110 µs; cached text layout 121 → 51 ns;
+      `list`/`table` at 1000 rows −9 to −22%. At 100 000 rows `list` is
+      unchanged and alternating runs put `table/frame` at +5% (1.21 →
+      1.28 ms) and `frame_sorted` at −11%. `frame/resize/1000` is 8.3 ms.
+      Run variants alternately: the phone warms up, and a second run
+      read up to +36% slower.
 - [ ] Docs: 178 undocumented public items; `site/pages/concepts.md` is a stub.
 
 ## Design studies (need discussion before code)
