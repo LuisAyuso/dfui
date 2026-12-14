@@ -153,6 +153,10 @@ pub(crate) struct Runtime<A: App> {
     moved: bool,
     /// The window's latest size, physical px, applied once per loop pass.
     resize: Option<(u32, u32)>,
+    /// Debug builds: nodes checked for a `scroll` without `scrolls`, and the
+    /// first one found.
+    #[cfg(debug_assertions)]
+    unscrolled: (crate::idmap::IdSet, Option<u64>),
     /// The fingers' spread when the pending finger moves began.
     touch_moved: Option<Option<f32>>,
     /// Fingers down, by id, at most two.
@@ -265,6 +269,8 @@ impl<A: App> Runtime<A> {
             wheel: None,
             moved: false,
             resize: None,
+            #[cfg(debug_assertions)]
+            unscrolled: Default::default(),
             touch_moved: None,
             fingers: Vec::new(),
             finger_shift: (0.0, 0.0),
@@ -1031,6 +1037,26 @@ impl<A: App> Runtime<A> {
             if culled(p.rect, p.clip) {
                 spans.push((n.id, start..start));
                 continue;
+            }
+            #[cfg(debug_assertions)]
+            if !self.kinds[i].scrolls
+                && self.unscrolled.1.is_none()
+                && self.unscrolled.0.insert(n.id)
+            {
+                let at = crate::widget::Placement {
+                    clip: p.clip,
+                    rest: p.rect,
+                    anchor: p.rect,
+                    content: p.content,
+                };
+                if n.w.scroll(&mut State::default(), at, now).is_some() {
+                    self.unscrolled.1 = Some(n.id);
+                    eprintln!(
+                        "dfui: a widget at {:?} returns an offset from scroll() but not true from \
+                         scrolls(), so its scroll() never runs",
+                        p.rect
+                    );
+                }
             }
             let mut rebuild = false;
             n.w.paint(&mut PaintCx {

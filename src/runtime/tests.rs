@@ -2214,3 +2214,44 @@ fn centered_emphasis_grows_both_ways() {
     assert!(offset(false) > 2.0, "keeps its start: {}", offset(false));
     assert!(offset(true).abs() < 0.5, "centered: {}", offset(true));
 }
+
+/// Debug builds only: release builds skip the check.
+#[cfg(debug_assertions)]
+mod unscrolled {
+    use super::*;
+
+    struct Shifts(bool);
+
+    impl Widget for Shifts {
+        fn scrolls(&self) -> bool {
+            self.0
+        }
+        fn scroll(
+            &self,
+            _: &mut State,
+            _: crate::widget::Placement,
+            _: Instant,
+        ) -> Option<(f32, f32)> {
+            Some((0.0, 10.0))
+        }
+    }
+
+    struct Forgot(bool);
+
+    impl App for Forgot {
+        fn view(&self) -> Element {
+            column([Element::new(Shifts(self.0))]).into()
+        }
+    }
+
+    #[test]
+    fn debug_builds_flag_a_scroll_without_scrolls() {
+        for opted_in in [false, true] {
+            let mut rt = Runtime::new(Forgot(opted_in));
+            rt.viewport = (100.0, 100.0);
+            rt.relayout();
+            rt.scene(&mut false);
+            assert_eq!(rt.unscrolled.1.is_some(), !opted_in);
+        }
+    }
+}
