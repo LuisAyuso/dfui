@@ -1,3 +1,4 @@
+use crate::tokens;
 use std::rc::Rc;
 
 use taffy::{AlignItems, JustifyContent};
@@ -29,7 +30,7 @@ pub fn page(title: impl Into<Element>) -> Page {
 
 /// Bold text sized for a [`page`] title.
 pub fn heading(s: impl Into<String>) -> Label {
-    text(s).font(Font::BOLD).size(22.0)
+    text(s).font(Font::BOLD).size(tokens::text::HEADLINE)
 }
 
 /// A screen built by [`page`].

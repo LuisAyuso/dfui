@@ -1,3 +1,4 @@
+use crate::tokens;
 use std::hash::Hash;
 use std::time::Duration;
 
@@ -12,17 +13,18 @@ use crate::text::{Font, Text};
 use crate::theme::{Ink, Role};
 use crate::widget::{Element, Event, EventCx, Focus, Key, OnChange, PaintCx, Widget};
 
-const SLIDE: Duration = Duration::from_millis(200);
+const SLIDE: Duration = tokens::motion::MEDIUM;
 /// Regular to bold and back, for tab labels.
-const WEIGHT: Duration = Duration::from_millis(220);
-const SIZE: f32 = 15.0;
+const WEIGHT: Duration = tokens::motion::MEDIUM;
+/// Like Material's and Fluent's tabs: six labels fit across a phone.
+const SIZE: f32 = tokens::text::LABEL;
 /// Room on each side of a tab's regular label, enough for it to turn bold
 /// (DejaVu Sans Bold is up to ~8 px wider at this size); spare width is
 /// shared out on top.
 const TAB_PAD: f32 = 5.0;
 /// Space between the segmented track and the selected option's indicator.
-const PAD: f32 = 3.0;
-const TRACK_RADIUS: f32 = 9.0;
+const PAD: f32 = 4.0;
+const TRACK_RADIUS: f32 = tokens::radius::MEDIUM;
 
 #[derive(Clone, Copy, PartialEq, Hash)]
 enum Look {
@@ -174,8 +176,8 @@ impl Styled for Segmented {
 impl Widget for Segmented {
     fn focus(&self) -> Option<Focus> {
         let radius = match self.look {
-            Look::Segmented => 999.0,
-            Look::Tabs => 6.0,
+            Look::Segmented => tokens::radius::PILL,
+            Look::Tabs => tokens::radius::SMALL,
         };
         self.on_change.is_some().then_some(Focus {
             radius,

@@ -1,3 +1,4 @@
+use crate::tokens;
 use std::time::Duration;
 
 use taffy::{Dimension, Size, Style};
@@ -10,7 +11,7 @@ use crate::render::{Color, Rect, Shadow};
 use crate::theme::{Ink, Role};
 use crate::widget::{Element, Event, EventCx, Focus, OnChange, PaintCx, Widget};
 
-const SLIDE: Duration = Duration::from_millis(160);
+const SLIDE: Duration = tokens::motion::MEDIUM;
 
 #[derive(Default)]
 struct ToggleState {
@@ -74,7 +75,7 @@ impl Widget for Toggle {
     fn focus(&self) -> Option<Focus> {
         let keyboard = None;
         self.on_change.is_some().then_some(Focus {
-            radius: 999.0,
+            radius: tokens::radius::PILL,
             keyboard,
         })
     }
@@ -113,7 +114,7 @@ impl Widget for Toggle {
     }
 }
 
-const TICK: Duration = Duration::from_millis(120);
+const TICK: Duration = tokens::motion::SHORT;
 /// The drawn box; the widget is [`TARGET`] square, WCAG's minimum target.
 const BOX: f32 = 20.0;
 const TARGET: f32 = 24.0;
@@ -180,7 +181,7 @@ impl Styled for Checkbox {
 impl Widget for Checkbox {
     fn focus(&self) -> Option<Focus> {
         self.on_change.is_some().then_some(Focus {
-            radius: 4.0,
+            radius: tokens::radius::SMALL,
             keyboard: None,
         })
     }
@@ -205,7 +206,13 @@ impl Widget for Checkbox {
         }
         let accent = cx.color(self.accent);
         let border = cx.theme.outline.lerp(accent, t);
-        cx.fill_bordered(r, 4.0, accent.alpha(accent.a * t), 2.0, border);
+        cx.fill_bordered(
+            r,
+            tokens::radius::SMALL,
+            accent.alpha(accent.a * t),
+            2.0,
+            border,
+        );
         if t > 0.0 {
             let ink = cx.color(Role::OnAccent);
             let inset = Rect::new(r.x + 2.0, r.y + 2.0, r.w - 4.0, r.h - 4.0);

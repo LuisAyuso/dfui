@@ -1588,7 +1588,8 @@ fn icon_button_shrinks_while_pressed_and_overshoots_on_release() {
     task::set_clock(Some(t + Duration::from_millis(200)));
     rt.dispatch(Event::PointerUp { x: 20.0, y: 20.0 });
     width(&mut rt, 210);
-    assert!(width(&mut rt, 420) > rest * 1.04, "springs past its size");
+    let peak = 200 + crate::tokens::motion::LONG.as_millis() as u64 / 2;
+    assert!(width(&mut rt, peak) > rest * 1.04, "springs past its size");
     assert!((width(&mut rt, 2000) - rest).abs() < 0.01, "settles");
 }
 

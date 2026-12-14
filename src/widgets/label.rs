@@ -1,3 +1,4 @@
+use crate::tokens;
 use std::borrow::Cow;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -28,7 +29,7 @@ struct LabelState {
 }
 
 /// How long [`Label::emphasized`] takes to morph.
-const MORPH: Duration = Duration::from_millis(160);
+const MORPH: Duration = tokens::motion::MEDIUM;
 
 /// A run of text built by [`text`]; see there.
 pub struct Label {
@@ -52,7 +53,7 @@ pub fn text(s: impl Into<String>) -> Label {
     Label {
         text: s.into(),
         font: Font::DEFAULT,
-        size: 16.0,
+        size: tokens::text::BODY,
         color: Ink::Content,
         max_lines: None,
         emphasized: false,

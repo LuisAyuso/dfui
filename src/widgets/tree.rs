@@ -1,3 +1,4 @@
+use crate::tokens;
 use std::collections::HashSet;
 use std::rc::Rc;
 
@@ -46,7 +47,7 @@ where
             let toggle: Element = if r.has_children {
                 button(
                     text(if r.expanded { "▾" } else { "▸" })
-                        .size(16.0)
+                        .size(tokens::text::BODY)
                         .color(Role::Ink),
                 )
                 .flat()

@@ -81,6 +81,7 @@ in its own `stateful` doesn't rebuild the page around it.
 | Long lists and tables | `list` (virtualized, items `Keyed`), `table`, `tree_view` |
 | Scrolling | `scroll`; `list` scrolls by itself |
 | Boxes, colors, borders | `container(..).bg(..).radius(..).border(..)`, `chip`, `badge` |
+| Sizes that match dfui's | `tokens::text`, `tokens::radius`, `tokens::motion`, `tokens::CONTROL_HEIGHT` |
 | A pulsing marker | `container(..).pulse(period)` |
 | Screens with a header and Back | `page`, `on_back` |
 | Dialogs, menus, sheets | `dialog`, `drawer` (modal, left), `bottom_sheet`, `snackbar`, `tooltip`, `popup` |

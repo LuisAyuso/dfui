@@ -1,21 +1,21 @@
+use crate::tokens;
 use taffy::{AlignItems, LengthPercentageAuto, Position};
 
 use super::{Button, Container, Styled, button, container, text};
 use crate::theme::Role;
 use crate::widget::Element;
 
-const RADIUS: f32 = 12.0;
 const OVERHANG: f32 = 6.0;
-/// A full pill, on the 4 px grid and at WCAG's minimum target.
-const HEIGHT: f32 = 2.0 * RADIUS;
+/// On the 4 px grid and at WCAG's minimum target.
+const HEIGHT: f32 = 24.0;
 
 /// A small rounded label; restyle with `.bg` and `.content`.
 #[doc = example!("chip")]
 pub fn chip(label: impl Into<String>) -> Container {
-    container(text(label).size(13.0))
+    container(text(label).size(tokens::text::LABEL))
         .bg(Role::Track)
         .content(Role::Ink)
-        .radius(RADIUS)
+        .radius(tokens::radius::PILL)
         .padding_xy(10.0, 4.0)
         .min_height(HEIGHT)
 }
@@ -26,9 +26,9 @@ pub fn choice_chip(label: impl Into<String>, selected: bool) -> Button {
         true => (Role::Accent, Role::OnAccent),
         false => (Role::Track, Role::Ink),
     };
-    button(text(label).size(13.0).color(ink))
+    button(text(label).size(tokens::text::LABEL).color(ink))
         .color(fill)
-        .radius(RADIUS)
+        .radius(tokens::radius::PILL)
         .flat()
         .padding_xy(10.0, 4.0)
         .min_height(HEIGHT)
@@ -38,10 +38,10 @@ pub fn choice_chip(label: impl Into<String>, selected: bool) -> Button {
 /// no layout space. In a column it stretches like any child, so the corner
 /// is the column's.
 pub fn badge(child: impl Into<Element>, label: impl Into<String>) -> Container {
-    let mut mark = container(text(label).size(11.0))
+    let mut mark = container(text(label).size(tokens::text::SMALL))
         .bg(Role::Inverse)
         .content(Role::OnInverse)
-        .radius(8.0)
+        .radius(tokens::radius::PILL)
         .padding_xy(5.0, 1.0)
         .min_width(16.0)
         .align(AlignItems::CENTER);

@@ -1,3 +1,4 @@
+use crate::tokens;
 use std::cmp::Ordering;
 use std::rc::Rc;
 
@@ -117,7 +118,7 @@ where
                 _ => "",
             };
             let label = text(format!("{}{arrow}", c.title))
-                .size(14.0)
+                .size(tokens::text::LABEL)
                 .color(Role::Ink)
                 .emphasized(!arrow.is_empty());
             if c.cmp.is_none() {

@@ -1,3 +1,4 @@
+use crate::tokens;
 use std::time::Duration;
 
 use taffy::{Display, Overflow, Point, Style};
@@ -22,7 +23,7 @@ pub(crate) struct ScrollState {
 }
 
 /// How long `reveal` takes to bring its span into view.
-const GLIDE: Duration = Duration::from_millis(150);
+const GLIDE: Duration = tokens::motion::MEDIUM;
 
 /// Scroll view; drag (touch, flings on release) or wheel. Children are clipped.
 pub struct Scroll {

@@ -1,3 +1,4 @@
+use crate::tokens;
 use std::f32::consts::{PI, TAU};
 use std::time::Duration;
 
@@ -13,7 +14,7 @@ use crate::theme::{Ink, Role};
 use crate::widget::{Element, PaintCx, Widget};
 
 /// How long a determinate bar eases to a new value.
-const STEP: Duration = Duration::from_millis(250);
+const STEP: Duration = tokens::motion::LONG;
 /// One sweep of the wait bar.
 const SWEEP: f32 = 1.6;
 /// One draw-and-retract of the spinner's spiral.
@@ -78,7 +79,7 @@ impl Progress {
         self.track = c.into();
         self
     }
-    /// How long a change of value eases in; 250 ms by default, zero jumps.
+    /// How long a change of value eases in; [`tokens::motion::LONG`] by default, zero jumps.
     pub fn ease(mut self, d: Duration) -> Self {
         self.ease = d;
         self

@@ -13,7 +13,7 @@ const WIDTH: f32 = 2.5;
 /// Space between the widget's edge and the ring.
 const GAP: f32 = 3.0;
 /// Time to glide to the next widget.
-const GLIDE: Duration = Duration::from_millis(180);
+const GLIDE: Duration = crate::tokens::motion::MEDIUM;
 const EASE: fn(f32) -> f32 = ease::out_cubic;
 /// Opacity at rest; the ring fades in from 0 when focus first appears.
 const ALPHA: f32 = 1.0;

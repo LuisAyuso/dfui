@@ -1,4 +1,5 @@
 use crate::idmap::{IdMap, IdSet};
+use crate::tokens;
 use std::cell::{OnceCell, RefCell};
 use std::mem;
 use std::ops::Range;
@@ -18,7 +19,7 @@ use crate::runtime::task;
 use crate::widget::{BuildCx, Element, Event, EventCx, PaintCx, Placement, State, Widget};
 
 /// Rows slide in, out and to new places over this long.
-const MOTION: Duration = Duration::from_millis(450);
+const MOTION: Duration = tokens::motion::LONG;
 /// Row height assumed before any row has been measured.
 const ESTIMATE: f32 = 48.0;
 /// Viewport assumed before the first placement.

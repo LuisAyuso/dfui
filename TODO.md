@@ -619,10 +619,13 @@ The audit asserts the rules marked done.
 - [x] Buttons, fields, dropdowns, segmented buttons and tabs share one
       40 px height (`CONTROL_HEIGHT`), with their text centered; they were
       37–42 px and moved by a pixel with position.
-- [ ] A type ramp (named sizes with line heights) instead of seven literal
-      sizes; 11 px chip marks are below Fluent's and Material's 12.
-- [ ] Motion tokens instead of eleven durations, and follow the system's
-      reduce-motion setting.
+- [x] Widgets take text sizes, radii and durations from `tokens`: five
+      sizes from 12 (badges were 11), four radii, three durations (eleven
+      before). The audit fails on a literal in `src/widgets/`.
+- [ ] Follow the system's reduce-motion setting, scaling `tokens::motion`
+      (Android `ANIMATOR_DURATION_SCALE`, `prefers-reduced-motion` on web).
+- [ ] Line heights per text size in `tokens::text`, and apps' own text on
+      the scale (the demo still uses literal sizes).
 - [x] Concentric corners: dropdown menu rows 6 → 4 (menu 8, padding 4),
       the segmented indicator 7 → 6 (track 9, padding 3).
 - [ ] The focus ring uses the app theme's `accent`, not the local theme's,

@@ -41,9 +41,7 @@ mod text_input;
 mod toggle;
 mod tree;
 
-/// Height of buttons, fields, dropdowns and tab bars, so they line up in a
-/// row: Fluent's 40 px target, on a 4 px grid.
-pub(crate) const CONTROL_HEIGHT: f32 = 40.0;
+pub(crate) use crate::tokens::CONTROL_HEIGHT;
 
 use taffy::{
     AlignItems, Dimension, FlexWrap, JustifyContent, LengthPercentage, LengthPercentageAuto, Size,

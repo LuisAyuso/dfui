@@ -418,7 +418,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `fn wait_bar() -> Progress`: A bar for a wait of unknown length: a segment sweeps across, looping.
 - `Progress::accent(self, c: impl Into<Ink>) -> Self`: Color of a single-value bar or the wait bar's segment.
 - `Progress::track(self, c: impl Into<Ink>) -> Self`: Color of the unfilled bar; [`Role::Track`] by default.
-- `Progress::ease(self, d: Duration) -> Self`: How long a change of value eases in; 250 ms by default, zero jumps.
+- `Progress::ease(self, d: Duration) -> Self`: How long a change of value eases in; [`tokens::motion::LONG`] by default, zero jumps.
 - `struct Spinner`: A spiral for a wait of unknown length, thin outside and thick at the centre: it draws in from the outer end, then retracts the same way.
 - `fn spinner() -> Spinner`: A 24 px spinner.
 - `Spinner::size(self, px: f32) -> Self`: Width and height, logical px; 24 by default.

@@ -121,3 +121,43 @@ fn audit() {
         println!("| {name} | {:.2} |", fg.contrast(bg));
     }
 }
+
+/// Text sizes, corner radii and animation durations in widgets come from
+/// `tokens`, so the scales stay small and change together.
+#[test]
+fn widgets_use_tokens() {
+    // Timers that aren't animation, icon sizes, and square corners.
+    let allowed = [
+        "const FIRST_FRAME",
+        "const BLINK",
+        "const LONG_PRESS",
+        "const LINGER",
+        "size: 24.0",
+        "radius(0.0)",
+        "radius: 0.0",
+    ];
+    let banned = ["from_millis(", ".size(", "size: ", ".radius(", "radius: "];
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/src/widgets");
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        let src = std::fs::read_to_string(&path).unwrap();
+        let code = src.split("#[cfg(test)]").next().unwrap();
+        for (n, line) in code.lines().enumerate() {
+            if line.trim_start().starts_with("//") || allowed.iter().any(|a| line.contains(a)) {
+                continue;
+            }
+            for b in banned {
+                let literal = line
+                    .match_indices(b)
+                    .any(|(i, _)| line[i + b.len()..].starts_with(|c: char| c.is_ascii_digit()));
+                assert!(
+                    !literal,
+                    "{}:{}: use tokens: {}",
+                    path.display(),
+                    n + 1,
+                    line.trim()
+                );
+            }
+        }
+    }
+}

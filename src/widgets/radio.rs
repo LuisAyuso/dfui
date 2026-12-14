@@ -1,3 +1,4 @@
+use crate::tokens;
 use std::any::Any;
 use std::time::Duration;
 
@@ -11,7 +12,7 @@ use crate::render::{Color, Rect};
 use crate::theme::{Ink, Role};
 use crate::widget::{Element, Event, EventCx, Focus, PaintCx, Widget};
 
-const GROW: Duration = Duration::from_millis(140);
+const GROW: Duration = tokens::motion::SHORT;
 const DOT: f32 = 20.0;
 const GAP: f32 = 10.0;
 
@@ -92,7 +93,7 @@ impl Widget for Radio {
     fn focus(&self) -> Option<Focus> {
         let keyboard = None;
         self.on_select.is_some().then_some(Focus {
-            radius: 8.0,
+            radius: tokens::radius::MEDIUM,
             keyboard,
         })
     }

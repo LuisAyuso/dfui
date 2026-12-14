@@ -1,3 +1,4 @@
+use crate::tokens;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -23,7 +24,7 @@ type OnPick = Rc<dyn Fn(&mut EventCx, usize)>;
 type Build = Rc<dyn Fn(Shown) -> Overlay>;
 
 /// Slide and scrim fade, in and out.
-const MOTION: Duration = Duration::from_millis(250);
+const MOTION: Duration = tokens::motion::LONG;
 
 /// Hold on a tooltip's anchor that shows it on touch, and how long it stays
 /// after the finger lifts.
@@ -374,7 +375,7 @@ fn card(child: impl Into<Element>) -> Container {
     container(child)
         .bg(Role::Surface)
         .content(Role::Ink)
-        .radius(16.0)
+        .radius(tokens::radius::LARGE)
         .padding(24.0)
         .shadow(SHADOW)
 }
@@ -452,10 +453,14 @@ pub fn bottom_sheet(child: impl Into<Element>) -> Overlay {
 /// it again.
 #[doc = example!("snackbar")]
 pub fn snackbar(message: impl Into<String>) -> Overlay {
-    let bar = container(text(message).size(14.0).color(Role::OnInverse))
-        .bg(Role::Inverse)
-        .radius(8.0)
-        .padding_xy(16.0, 14.0);
+    let bar = container(
+        text(message)
+            .size(tokens::text::LABEL)
+            .color(Role::OnInverse),
+    )
+    .bg(Role::Inverse)
+    .radius(tokens::radius::MEDIUM)
+    .padding_xy(16.0, 14.0);
     let mut o = overlay(bar)
         .align(AlignItems::CENTER)
         .justify(JustifyContent::FLEX_END)
@@ -570,8 +575,11 @@ impl Handle<Overlays> {
             let on_ok = on_ok.clone();
             dialog(
                 column([
-                    text(title.clone()).size(20.0).into(),
-                    text(body.clone()).size(14.0).color(Role::Muted).into(),
+                    text(title.clone()).size(tokens::text::TITLE).into(),
+                    text(body.clone())
+                        .size(tokens::text::LABEL)
+                        .color(Role::Muted)
+                        .into(),
                     row([
                         button(text("Cancel").color(Role::Ink))
                             .color(Role::Surface)
@@ -711,9 +719,9 @@ impl Widget for OnKey {
 /// Shows `tip` above `child` while the pointer is over it.
 #[doc = example!("tooltip")]
 pub fn tooltip(child: impl Into<Element>, tip: impl Into<String>) -> Container {
-    let tip = container(text(tip).size(13.0).color(Role::OnInverse))
+    let tip = container(text(tip).size(tokens::text::SMALL).color(Role::OnInverse))
         .bg(Role::Inverse)
-        .radius(6.0)
+        .radius(tokens::radius::SMALL)
         .padding_xy(8.0, 4.0);
     let mut p = layer(Layer::Parent, Style::default(), beside(true), tip.into());
     p.show = Show::Hover;
@@ -777,8 +785,8 @@ impl From<Dropdown> for Element {
                     button(text(l).color(Role::Ink).emphasized(i == selected))
                         .color(bg)
                         .flat()
-                        // Concentric with the menu: its radius 8 less its padding 4.
-                        .radius(4.0)
+                        // Concentric with the menu: its radius less its padding.
+                        .radius(tokens::radius::MEDIUM - 4.0)
                         .justify(JustifyContent::FLEX_START)
                         .on_click(move |cx| {
                             cx.update(h, |o: &mut bool| *o = false);
@@ -795,7 +803,7 @@ impl From<Dropdown> for Element {
                 }
                 let list = column([options.into()])
                     .bg(Role::Surface)
-                    .radius(8.0)
+                    .radius(tokens::radius::MEDIUM)
                     .padding(4.0)
                     .shadow(SHADOW);
                 // Kept while closed, so it can slide shut.

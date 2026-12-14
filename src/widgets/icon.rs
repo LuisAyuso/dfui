@@ -1,3 +1,4 @@
+use crate::tokens;
 use std::time::Duration;
 
 use taffy::{AvailableSpace, Size, Style};
@@ -14,9 +15,9 @@ use crate::widget::{BuildCx, Element, Event, EventCx, Focus, PaintCx, Widget};
 
 /// Icon scale while pressed.
 const PRESSED: f32 = 0.8;
-const PRESS: Duration = Duration::from_millis(90);
+const PRESS: Duration = tokens::motion::SHORT;
 /// Long enough for the overshoot to read as a spring.
-const RELEASE: Duration = Duration::from_millis(420);
+const RELEASE: Duration = tokens::motion::LONG;
 
 /// Ease-out that passes the target by 25% of the move halfway through and
 /// settles back: from [`PRESSED`], the icon peaks ~5% above its size.
@@ -101,7 +102,7 @@ impl Widget for Icon {
     fn focus(&self) -> Option<Focus> {
         let tappable = self.enabled && self.on_click.is_some();
         tappable.then_some(Focus {
-            radius: 999.0,
+            radius: tokens::radius::PILL,
             keyboard: None,
         })
     }

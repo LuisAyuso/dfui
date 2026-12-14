@@ -1,3 +1,4 @@
+use crate::tokens;
 use std::any::Any;
 use std::time::Duration;
 
@@ -14,7 +15,7 @@ use crate::widget::{Element, Event, EventCx, Focus, Key, PaintCx, Widget};
 
 pub(crate) type Handler = Box<dyn Fn(&mut EventCx)>;
 
-const FADE: Duration = Duration::from_millis(120);
+const FADE: Duration = tokens::motion::SHORT;
 const FIRST_FRAME: Duration = Duration::from_millis(8);
 
 /// Press and hover tracking shared by tappable widgets.
@@ -108,7 +109,7 @@ pub fn button(child: impl Into<Element>) -> Button {
             ..Style::default()
         },
         color: Role::Accent.into(),
-        radius: 8.0,
+        radius: tokens::radius::MEDIUM,
         flat: false,
         enabled: true,
         emphasis: Emphasis(

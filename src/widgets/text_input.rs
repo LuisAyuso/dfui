@@ -1,3 +1,4 @@
+use crate::tokens;
 use std::borrow::Cow;
 use std::ops::Range;
 use std::time::Duration;
@@ -52,7 +53,7 @@ pub fn text_input(value: impl Into<String>) -> TextInput {
         value: value.into(),
         placeholder: String::new(),
         font: Font::DEFAULT,
-        size: 16.0,
+        size: tokens::text::BODY,
         color: Role::Ink.into(),
         accent: Role::Accent.into(),
         keyboard: Keyboard::Text,
@@ -212,7 +213,7 @@ impl Widget for TextInput {
     fn focus(&self) -> Option<Focus> {
         let keyboard = Some(self.keyboard);
         self.on_change.is_some().then_some(Focus {
-            radius: 8.0,
+            radius: tokens::radius::MEDIUM,
             keyboard,
         })
     }
@@ -243,7 +244,7 @@ impl Widget for TextInput {
         } else {
             (1.0, cx.theme.outline)
         };
-        cx.fill_bordered(r, 8.0, cx.theme.surface, bw, bc);
+        cx.fill_bordered(r, tokens::radius::MEDIUM, cx.theme.surface, bw, bc);
 
         let c = self.content(r);
         let (caret, anchor) = self.caret(cx.state.get::<Caret>());

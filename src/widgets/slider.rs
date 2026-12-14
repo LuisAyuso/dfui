@@ -1,3 +1,4 @@
+use crate::tokens;
 use std::ops::RangeInclusive;
 use std::time::Duration;
 
@@ -13,7 +14,7 @@ use crate::widget::{Element, Event, EventCx, Focus, Key, OnChange, PaintCx, Widg
 const THUMB: f32 = 22.0;
 /// Thumb scale while dragged.
 const GRAB: f32 = 1.2;
-const GROW: Duration = Duration::from_millis(120);
+const GROW: Duration = tokens::motion::SHORT;
 
 #[derive(Default)]
 struct SliderState {
@@ -86,7 +87,7 @@ impl Widget for Slider {
     fn focus(&self) -> Option<Focus> {
         let keyboard = None;
         self.on_change.is_some().then_some(Focus {
-            radius: 999.0,
+            radius: tokens::radius::PILL,
             keyboard,
         })
     }
