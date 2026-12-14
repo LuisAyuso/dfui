@@ -766,13 +766,17 @@ impl From<Dropdown> for Element {
             let set = move |v: bool| h.with(move |ui| *ui = v);
             let field = button(
                 row([
-                    text(&labels[selected]).color(Role::Ink).into(),
+                    // Cut with "…" rather than overflow a narrow row.
+                    text(&labels[selected]).color(Role::Ink).max_lines(1).into(),
                     text("▾").color(Role::Ink).into(),
                 ])
                 .gap(8.0),
             )
             .color(Role::Track)
             .on_click(set(!open));
+            let mut field = field;
+            // No wider than the dropdown, which a narrow row may shrink.
+            field.style_mut().max_size.width = LengthPercentageAuto::percent(1.0);
             let menu = {
                 let last = labels.len().saturating_sub(1);
                 let items = labels.iter().enumerate().map(|(i, l)| {

@@ -7,6 +7,7 @@ use crate::Theme;
 use crate::icons;
 use crate::layout::{child_indices, walk};
 use crate::widgets::CONTROL_HEIGHT;
+use crate::widgets::Styled;
 use crate::widgets::{
     button, checkbox, choice_chip, column, dropdown, icon_button, number_input, radio, row,
     segmented, slider, tabs, text, text_input, toggle,
@@ -120,6 +121,57 @@ fn audit() {
     ] {
         println!("| {name} | {:.2} |", fg.contrast(bg));
     }
+}
+
+/// Nodes drawn outside their parent's box, other than in a layer or a
+/// scroller's content, as "parent > child" node indices with both boxes.
+fn escapes<A: App>(rt: &Runtime<A>) -> Vec<String> {
+    let nodes = walk(&rt.root, &rt.ids);
+    let mut free = vec![false; nodes.len()];
+    let mut out = vec![];
+    for (i, n) in nodes.iter().enumerate() {
+        let Some(p) = n.parent else { continue };
+        free[i] = free[p] || nodes[p].w.scrolls() || n.w.layer().is_some();
+        let (r, pr) = (rt.placed[i].rect, rt.placed[p].rect);
+        let inside = r.x >= pr.x - 0.5
+            && r.y >= pr.y - 0.5
+            && r.x + r.w <= pr.x + pr.w + 0.5
+            && r.y + r.h <= pr.y + pr.h + 0.5;
+        if !free[i] && r.w > 0.0 && r.h > 0.0 && !inside {
+            out.push(format!("{p} {pr:?} > {i} {r:?}"));
+        }
+    }
+    out
+}
+
+#[test]
+fn controls_stay_inside_their_parents() {
+    let mut rt = Runtime::new(Gallery);
+    rt.viewport = (400.0, 2000.0);
+    rt.relayout();
+    assert_eq!(escapes(&rt), Vec::<String>::new());
+}
+
+/// The demo's Focus tab on a narrow phone: segments and a dropdown in a row
+/// too short for both at their natural widths.
+struct Squeezed;
+
+impl App for Squeezed {
+    fn view(&self) -> Element {
+        let pickers = row([
+            segmented(["Day", "Week", "Month"], 0).into(),
+            dropdown(["Apple", "Pear", "Plum"], 0).into(),
+        ]);
+        column([pickers.gap(12.0).width(272.0).into()]).into()
+    }
+}
+
+#[test]
+fn a_short_row_shrinks_segments_and_dropdowns() {
+    let mut rt = Runtime::new(Squeezed);
+    rt.viewport = (400.0, 400.0);
+    rt.relayout();
+    assert_eq!(escapes(&rt), Vec::<String>::new());
 }
 
 /// Text sizes, corner radii and animation durations in widgets come from

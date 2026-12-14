@@ -125,6 +125,19 @@ impl Segmented {
         }
     }
 
+    /// The narrowest content width that keeps every label whole: segments
+    /// as wide as the widest bold label, with a little room each side.
+    fn least(&self, text: &Text) -> f32 {
+        let bold = |l: &String| text.layout(l, Font::BOLD, SIZE, None).width;
+        match self.look {
+            Look::Tabs => self.labels.iter().map(|l| bold(l) + 2.0 * TAB_PAD).sum(),
+            Look::Segmented => {
+                let widest = self.labels.iter().map(bold).fold(0.0, f32::max);
+                (widest + 2.0 * PAD) * self.labels.len() as f32
+            }
+        }
+    }
+
     /// Content box and each option's (x, width). Spare width is shared out
     /// equally; when the options don't fit, they overflow (and are clipped).
     // ponytail: no horizontal scrolling for tab bars wider than the window yet.
@@ -187,13 +200,21 @@ impl Widget for Segmented {
     fn style(&self) -> Style {
         self.style.clone()
     }
-    fn measure(&self, known: Size<Option<f32>>, _: Size<AvailableSpace>, text: &Text) -> Size<f32> {
+    fn measure(
+        &self,
+        known: Size<Option<f32>>,
+        available: Size<AvailableSpace>,
+        text: &Text,
+    ) -> Size<f32> {
         let p = self.style.padding;
         let pad =
             p.top.resolve_or_zero(None, |_, _| 0.0) + p.bottom.resolve_or_zero(None, |_, _| 0.0);
         let h = (super::CONTROL_HEIGHT - pad).max(text.line_height(Font::DEFAULT, SIZE));
         Size {
-            width: known.width.unwrap_or(self.natural(text).iter().sum()),
+            width: known.width.unwrap_or(match available.width {
+                AvailableSpace::MinContent => self.least(text),
+                _ => self.natural(text).iter().sum(),
+            }),
             height: known.height.unwrap_or(h),
         }
     }
