@@ -2174,5 +2174,8 @@ fn resizes_lay_out_once_at_the_last_size() {
     assert_eq!(rt.measured[0].rect.w, 200.0, "not laid out per event");
     rt.flush_input();
     assert_eq!(rt.viewport, (320.0, 480.0));
-    assert_eq!((rt.measured[0].rect.w, rt.measured[0].rect.h), (320.0, 480.0));
+    assert_eq!(
+        (rt.measured[0].rect.w, rt.measured[0].rect.h),
+        (320.0, 480.0)
+    );
 }
