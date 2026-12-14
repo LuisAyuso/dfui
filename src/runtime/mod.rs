@@ -149,6 +149,8 @@ pub(crate) struct Runtime<A: App> {
     /// is sent once per loop pass, not per event, so input can't queue up.
     wheel: Option<(f32, f32)>,
     moved: bool,
+    /// The window's latest size, physical px, applied once per loop pass.
+    resize: Option<(u32, u32)>,
     /// The fingers' spread when the pending finger moves began.
     touch_moved: Option<Option<f32>>,
     /// Fingers down, by id, at most two.
@@ -260,6 +262,7 @@ impl<A: App> Runtime<A> {
             cursor: (0.0, 0.0),
             wheel: None,
             moved: false,
+            resize: None,
             touch_moved: None,
             fingers: Vec::new(),
             finger_shift: (0.0, 0.0),
@@ -537,8 +540,17 @@ impl<A: App> Runtime<A> {
     #[cfg(not(target_os = "android"))]
     fn update_insets(&mut self) {}
 
-    /// The window's new size, physical px.
+    /// The window's new size, physical px; laid out at the next
+    /// [`flush_input`](Self::flush_input), as a drag sends several a frame.
     fn resized(&mut self, w: u32, h: u32) {
+        self.resize = Some((w, h));
+        self.request_redraw();
+    }
+
+    fn apply_resize(&mut self) {
+        let Some((w, h)) = self.resize.take() else {
+            return;
+        };
         let scale = self.scale();
         if let Some(r) = &mut self.renderer {
             r.resize(w, h);
@@ -918,6 +930,7 @@ impl<A: App> Runtime<A> {
             let (w, h) = r.window().size();
             self.resized(w, h);
         }
+        self.apply_resize();
         let start = Instant::now();
         let mut frame = false;
         let (scene, spans) = self.scene(&mut frame);

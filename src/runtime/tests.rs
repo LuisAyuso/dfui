@@ -2163,3 +2163,16 @@ fn rows_out_of_view_are_not_walked_but_layers_in_them_paint() {
     let layer = rt.layers[0];
     assert!(painted.contains(&id(layer)) && painted.contains(&id(layer + 1)));
 }
+
+#[test]
+fn resizes_lay_out_once_at_the_last_size() {
+    let mut rt = Runtime::new(Counter::default());
+    rt.viewport = (200.0, 200.0);
+    rt.relayout();
+    rt.resized(300, 400);
+    rt.resized(320, 480);
+    assert_eq!(rt.measured[0].rect.w, 200.0, "not laid out per event");
+    rt.flush_input();
+    assert_eq!(rt.viewport, (320.0, 480.0));
+    assert_eq!((rt.measured[0].rect.w, rt.measured[0].rect.h), (320.0, 480.0));
+}

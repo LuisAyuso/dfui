@@ -242,8 +242,10 @@ impl<A: App> Runtime<A> {
         took || self.captured.is_some()
     }
 
-    /// Dispatches the moves and wheel turns held back since the last flush.
+    /// Applies the resize and dispatches the moves and wheel turns held back
+    /// since the last flush.
     pub(super) fn flush_input(&mut self) {
+        self.apply_resize();
         if std::mem::take(&mut self.moved) {
             let (x, y) = self.cursor;
             self.dispatch(Event::PointerMove { x, y });

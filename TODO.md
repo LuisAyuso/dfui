@@ -549,12 +549,14 @@ response that rebuilds, on resize and on the live chart.
 - [ ] Per-row cost grows with size (13 → 23 → 27 µs at 300 → 1000 → 3000
       rows), and a redraw with nothing rebuilt still walks all nodes
       (7.5 ms at 33k nodes): skip subtrees outside the viewport.
-- [ ] Resize at 1000 rows: 48 ms CPU a frame against 9–17 for the others.
-      `resized()` relays out on every `Resized` event, as the wheel did, so
-      a drag pays it several times a frame: lay out once per loop pass.
-      One resize at 1000 cards (`frame/resize`) is 7.5 ms, 6.9 in taffy
-      relaying out every node; text measure is 0.6 of it, and labels
-      that don't wrap could keep their size instead of reshaping.
+- [x] Resizes are laid out once per loop pass (desktop, web, Android)
+      at the last size, not per `Resized` event: a drag sent several a
+      frame, each a full relayout.
+- [ ] Resize at 1000 rows: 48 ms CPU a frame against 9–17 for the others;
+      re-measure on gui-bench after the change above. One resize at 1000
+      cards (`frame/resize`) is 7.5 ms, 6.9 in taffy relaying out every
+      node; text measure is 0.6 of it, and labels that don't wrap could
+      keep their size instead of reshaping.
 - [ ] Heap grows ~25 KB per row (11 nodes): 14 → 88 MB from 30 to 3000.
 
 ## From the code review
