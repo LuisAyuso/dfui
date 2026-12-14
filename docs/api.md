@@ -330,6 +330,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Label::size(self, s: f32) -> Self`: Font size, logical px; 16 by default.
 - `Label::color(self, c: impl Into<Ink>) -> Self`: Text color; by default the content color of the enclosing container or button.
 - `Label::emphasized(self, on: bool) -> Self`: Morphs the glyphs to bold while `on`, e.g. for the focused item.
+- `Label::center(self) -> Self`: Keeps a one-line label centered on its box while [`Label::emphasized`] widens it, e.g. in a centered tab; by default it keeps its start.
 - `Label::max_lines(self, n: usize) -> Self`: At most `n` lines; cut text ends in "…".
 
 ### src/widgets/list.rs

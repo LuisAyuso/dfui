@@ -39,6 +39,7 @@ pub struct Label {
     color: Ink,
     max_lines: Option<usize>,
     emphasized: bool,
+    center: bool,
     style: Style,
 }
 
@@ -57,6 +58,7 @@ pub fn text(s: impl Into<String>) -> Label {
         color: Ink::Content,
         max_lines: None,
         emphasized: false,
+        center: false,
         style: Style::default(),
     }
 }
@@ -81,6 +83,12 @@ impl Label {
     /// a one-line label in [`Font::DEFAULT`]; others switch font halfway.
     pub fn emphasized(mut self, on: bool) -> Self {
         self.emphasized = on;
+        self
+    }
+    /// Keeps a one-line label centered on its box while [`Label::emphasized`]
+    /// widens it, e.g. in a centered tab; by default it keeps its start.
+    pub fn center(mut self) -> Self {
+        self.center = true;
         self
     }
     /// At most `n` lines; cut text ends in "…".
@@ -174,7 +182,7 @@ impl Widget for Label {
         let max = Some(r.w + 1.0);
         // A button centers its label; a list item's and an emphasized one keep
         // their start.
-        let center = pressed > 0.0 && centered;
+        let center = self.center || pressed > 0.0 && centered;
         if t > 0.0 && regular && !self.text.contains('\n') {
             let fits = match self.max_lines {
                 None => true,

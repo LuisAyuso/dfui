@@ -2180,3 +2180,37 @@ fn resizes_lay_out_once_at_the_last_size() {
         (320.0, 480.0)
     );
 }
+
+struct Tab(bool);
+
+impl App for Tab {
+    fn view(&self) -> Element {
+        let label = text("Home").size(27.0).emphasized(true);
+        let label = if self.0 { label.center() } else { label };
+        column([label.into()])
+            .align(taffy::AlignItems::CENTER)
+            .width(300.0)
+            .into()
+    }
+}
+
+#[test]
+fn centered_emphasis_grows_both_ways() {
+    let offset = |center: bool| {
+        let mut rt = Runtime::new(Tab(center));
+        rt.viewport = (300.0, 100.0);
+        rt.relayout();
+        let t = Instant::now();
+        task::set_clock(Some(t));
+        rt.scene(&mut false);
+        task::set_clock(Some(t + Duration::from_secs(1)));
+        let (scene, _) = rt.scene(&mut false);
+        let glyphs = scene.instances.iter().filter(|i| i.rect[2] < 300.0);
+        let (lo, hi) = glyphs.fold((f32::MAX, f32::MIN), |(lo, hi), i| {
+            (lo.min(i.rect[0]), hi.max(i.rect[0] + i.rect[2]))
+        });
+        (lo + hi) / 2.0 - 150.0
+    };
+    assert!(offset(false) > 2.0, "keeps its start: {}", offset(false));
+    assert!(offset(true).abs() < 0.5, "centered: {}", offset(true));
+}
