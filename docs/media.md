@@ -2,30 +2,29 @@
 
 A workspace member beside `map`: video decoded in hardware and drawn by dfui
 as a bitmap, with dfui controls over it. VA-API on Linux, MediaCodec on
-Android. It replaces the [media-player study](media-player.md)'s libmpv
-route: the first user is movies-thing, and since its server picks the codec
-and the container, the player only has to play one narrow format well.
+Android, with libavcodec in software where VA-API can't. The first user is
+movies-thing, and since its server picks the codec and the container, the
+player only has to play one narrow format well.
 
 ## The stream contract
 
 The movies-thing server sends fragmented MP4 from ffmpeg
-(`server/src/stream.rs`). The player asks for it with `codecs=h264,aac`, and
+(`server/src/stream.rs`). The player asks for it with `codecs=` (from
+`dfui_media::codecs()`, e.g. `h264,hevc,aac`), and
 the server copies a track only when its codec is on that list, re-encoding
 the rest:
 
 | Part | Format |
 | --- | --- |
 | Container | Fragmented MP4 (`moov` then `moof`/`mdat` pairs), streamed over HTTP |
-| Video | H.264, 8-bit 4:2:0; copied when the source already is, else transcoded. 10-bit H.264 is never copied |
+| Video | H.264 8-bit, or HEVC 8/10-bit when asked for; copied when the source already is, else transcoded. 10-bit H.264 is never copied |
 | Audio | AAC at the source's rate and channels when copied; stereo when the server mixes or re-encodes |
 | Image subtitles | Burned in by the server (`sub=`) |
 | Text subtitles | WebVTT from `/subs/{id}/{key}`, drawn by the app |
 | Seeking | A new stream with `start=`; the `X-Start` header says where a copy really starts (the keyframe before) |
 
-Later codecs, in order: 8-bit HEVC (MIME and `hvcC` on Android, libavcodec
-already decodes it on Linux), then 10-bit HEVC and AV1, which need P010
-frames. HDR stays tone-mapped by the server until the convert pass learns
-BT.2020. The player will ask its decoder what it supports and send that list.
+HDR films arrive as HEVC Main 10 and are shown in HDR or tone-mapped by the
+convert pass; see [hdr.md](hdr.md). Android plays H.264 only.
 
 ## Pipeline
 
@@ -118,7 +117,7 @@ or a phone.
 
 - Surround: the server re-encodes non-AAC audio to stereo, so 5.1 output
   needs the server to send multichannel AAC for players that ask.
-- HDR: only the server's tone-mapping, as above.
+- HEVC and AV1 on Android.
 - Android zero-copy: import the AHardwareBuffer with a YCbCr sampler (raw
   Vulkan, since wgpu has none) if copying shows at 4K.
 - Cache dmabuf imports per VA surface if importing every frame shows.
