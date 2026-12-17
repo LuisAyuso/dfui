@@ -318,10 +318,13 @@ fn segmented_and_tabs() {
 #[test]
 fn text_inputs() {
     let v = || {
-        column([text_input("").into(), text_input("Typed text").into()])
-            .gap(8.0)
-            .padding(8.0)
-            .into()
+        column([
+            text_input("").placeholder("Placeholder").into(),
+            text_input("Typed text").into(),
+        ])
+        .gap(8.0)
+        .padding(8.0)
+        .into()
     };
     check("text_input", &bench(v, (220.0, 110.0)).image(SCALE));
 }

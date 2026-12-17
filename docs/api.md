@@ -492,10 +492,10 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `fn text_input(value: impl Into<String>) -> TextInput`: Single-line editable text showing `value`; edits arrive in `on_change`.
 - `TextInput::on_change(self, f: impl Fn(&mut EventCx, String) + 'static) -> Self`: Called with the edited value; without it the field is read-only.
 - `TextInput::on_submit(self, f: impl Fn(&mut EventCx) + 'static) -> Self`: Called on Enter while the field is focused.
-- `TextInput::placeholder(self, s: impl Into<String>) -> Self`: Faded hint shown while the value is empty.
+- `TextInput::placeholder(self, s: impl Into<String>) -> Self`: Hint shown in [`Role::Muted`] while the value is empty.
 - `TextInput::font(self, f: Font) -> Self`: [`Font::DEFAULT`] unless set.
 - `TextInput::size(self, s: f32) -> Self`: Font size, logical px; 16 by default.
-- `TextInput::color(self, c: impl Into<Ink>) -> Self`: Text color, and faded, the placeholder's; [`Role::Ink`] by default.
+- `TextInput::color(self, c: impl Into<Ink>) -> Self`: Text color; [`Role::Ink`] by default.
 - `TextInput::accent(self, c: impl Into<Ink>) -> Self`: Color of the caret, selection and focused border; [`Role::Accent`] by default.
 - `TextInput::password(self) -> Self`: Shows a dot per char and doesn't copy.
 - `TextInput::keyboard(self, k: Keyboard) -> Self`: The soft keyboard to show; [`Keyboard::Password`] is the same as `password`.

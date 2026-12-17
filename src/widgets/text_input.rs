@@ -86,7 +86,7 @@ impl TextInput {
         self.on_submit = Some(Box::new(f));
         self
     }
-    /// Faded hint shown while the value is empty.
+    /// Hint shown in [`Role::Muted`] while the value is empty.
     pub fn placeholder(mut self, s: impl Into<String>) -> Self {
         self.placeholder = s.into();
         self
@@ -101,7 +101,7 @@ impl TextInput {
         self.size = s;
         self
     }
-    /// Text color, and faded, the placeholder's; [`Role::Ink`] by default.
+    /// Text color; [`Role::Ink`] by default.
     pub fn color(mut self, c: impl Into<Ink>) -> Self {
         self.color = c.into();
         self
@@ -258,7 +258,7 @@ impl Widget for TextInput {
                 cx.fill(sel, 0.0, accent.alpha(0.25));
             }
             if self.value.is_empty() {
-                let muted = color.alpha(0.4);
+                let muted = cx.theme.muted;
                 cx.text(
                     &self.placeholder,
                     self.font,

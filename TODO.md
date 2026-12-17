@@ -710,6 +710,8 @@ The audit asserts the rules marked done.
       between toggles instead of painting every frame.
 - [x] Theming: `Theme` of named colors, from `App::theme` or `provide`
       (`docs/theming.md`). Sizes and fonts are still per-widget.
+- [x] `text_input` placeholders were `ink` at 40% opacity, about 2.4:1 on
+      the default theme's surface; they are `muted` now, 4.9:1.
 - [x] Images: app-decoded `Bitmap`s, a texture and draw each; demo
       gallery downloads from placehold.co.
 - [ ] Image follow-ups: mipmaps, fit modes (contain/cover), a decode
