@@ -4,6 +4,7 @@
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
+use std::time::Instant;
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use symphonia::core::audio::SampleBuffer;
@@ -78,7 +79,9 @@ pub(crate) struct Audio {
     space: Condvar,
     pub channels: usize,
     pub rate: u32,
-    played: AtomicU64,
+    /// Frames handed to the output before the last callback, that callback's
+    /// frame count and when it ran.
+    played: Mutex<(u64, u64, Instant)>,
     /// Pts of the first sample, as f64 bits; NaN until one arrives.
     first: AtomicU64,
     /// Plays once the first video frame is ready and while not paused.
@@ -89,10 +92,14 @@ pub(crate) struct Audio {
 
 impl Audio {
     /// Seconds played, from the first sample's pts; `None` before any sample.
+    /// Runs on between callbacks, so frames picked by it change on time.
     pub fn clock(&self) -> Option<f64> {
         let first = f64::from_bits(self.first.load(Ordering::Acquire));
-        (!first.is_nan())
-            .then(|| first + self.played.load(Ordering::Relaxed) as f64 / self.rate as f64)
+        let (base, n, at) = *self.played.lock().unwrap();
+        let rate = self.rate as f64;
+        (!first.is_nan()).then(|| {
+            first + (base as f64 + (at.elapsed().as_secs_f64() * rate).min(n as f64)) / rate
+        })
     }
 
     pub fn is_empty(&self) -> bool {
@@ -136,8 +143,8 @@ impl Audio {
             self.space.notify_one();
         }
         out[n..].fill(0.0);
-        self.played
-            .fetch_add((n / self.channels) as u64, Ordering::Relaxed);
+        let mut p = self.played.lock().unwrap();
+        *p = (p.0 + p.1, (n / self.channels) as u64, Instant::now());
     }
 }
 
@@ -177,7 +184,7 @@ pub(crate) fn open(
                     space: Condvar::new(),
                     channels: out_channels,
                     rate,
-                    played: AtomicU64::new(0),
+                    played: Mutex::new((0, 0, Instant::now())),
                     first: AtomicU64::new(f64::NAN.to_bits()),
                     go: AtomicBool::new(false),
                     paused,
@@ -263,12 +270,30 @@ mod tests {
             space: Condvar::new(),
             channels: 2,
             rate: 48000,
-            played: AtomicU64::new(0),
+            played: Mutex::new((0, 0, Instant::now())),
             first: AtomicU64::new(f64::NAN.to_bits()),
             go: AtomicBool::new(false),
             paused: Arc::new(AtomicBool::new(false)),
             volume: Arc::new(AtomicU32::new(1f32.to_bits())),
         }
+    }
+
+    #[test]
+    fn clock_runs_between_callbacks() {
+        let audio = silent_output();
+        audio.go.store(true, Ordering::Relaxed);
+        audio.push(10.0, &vec![0.0; 4800 * 2], &AtomicBool::new(false));
+        audio.fill(&mut vec![0.0; 4800 * 2]);
+        let start = audio.clock().unwrap();
+        assert!((start - 10.0).abs() < 1e-3, "{start}");
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        let later = audio.clock().unwrap();
+        assert!(later > 10.02 && later <= 10.1, "{later}");
+        // Paused: nothing handed over, so the clock stops at the chunk's end.
+        audio.paused.store(true, Ordering::Relaxed);
+        audio.fill(&mut vec![0.0; 4800 * 2]);
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        assert!((audio.clock().unwrap() - 10.1).abs() < 1e-9);
     }
 
     #[test]
