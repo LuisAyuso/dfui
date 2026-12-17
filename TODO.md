@@ -54,6 +54,20 @@ screen ~2.6 ms GPU; the GPU likely clocks higher at 120 Hz.
 - [ ] Cache stats between paints when the data is unchanged; only matters
       past ~100k rows.
 
+## Color schemes
+
+- [x] Sketch: `color_wheel` demo example. Curves across a wheel of the
+      saturated colors, cut into steps of equal length and stretched to a
+      minimum contrast, give the stops that fill a `Theme`.
+- [x] Wheel angle by distance along the saturated ring, not Oklab hue,
+      which rushed from azure to blue in a few degrees.
+- [ ] Decide whether `wheel.rs` becomes a crate in `libs/` or part of core.
+      It needs only `Color` and `Theme` so far.
+- [ ] `Theme` has one accent: the second to fourth curves reach widgets only
+      through `.accent(..)` and `.bg(..)` by hand.
+- [ ] The wheel's surface holds only saturated colors, so light fills of
+      green or yellow are neon; curves need a depth towards gray.
+
 ## Findings from a real app
 
 From building the movies-thing music player (dfui on Android and Linux: a
