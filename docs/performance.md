@@ -26,43 +26,59 @@ decided by how much it rebuilds and how much of the screen changes.
 | Against other frameworks | [gui-bench](https://github.com/zortax/gui-bench), below |
 
 Compare builds back to back on the same machine: phone GPU clocks drift
-between sessions, and desktop runs vary by up to ~10%.
+between sessions, and desktop runs vary by up to ~10%. Phone numbers come
+from `scripts/android-bench.sh` and need a connected device.
 
 ## dfui's own benches
 
-Desktop is a Ryzen 5 3600 with an RTX 4060 Ti; the phone a Pixel 10a
-(Mali-G715). Release builds, measured at `8f187ba` unless noted; the December work below
-came after, so these are due for a rerun.
+Desktop: Ryzen 5 3600 with an RTX 4060 Ti, measured on 17 Dec 2026 at
+`13c6473`, release build, CPU governor on performance. Phone: Pixel 10a
+(Mali-G715), last measured at `8f187ba`, before the December work.
 
-CPU per frame, without the GPU's work (400×800 logical px):
+CPU per frame, without the GPU's work (400×800 logical px), desktop:
 
-| Bench | Desktop, 100 cards | Phone, 100 cards | Desktop, 1000 cards | Phone, 1000 cards |
+| Bench | 10 cards | 100 cards | 1000 cards | 1000 cards at `8f187ba` |
 |---|---|---|---|---|
-| Full frame (`frame/cards`) | 503 µs | 582 µs | 8.77 ms | 11.6 ms |
-| One label changes (`frame/edit`) | 562 µs | 643 µs | 9.78 ms | 12.6 ms |
-| Scroll (`frame/scroll`) | 131 µs | 133 µs | 1.29 ms | 1.71 ms |
-| Pointer move (`frame/pointer_move`) | 0.64 µs | 0.87 µs | 4.8 µs | 6.4 µs |
+| Full frame (`frame/cards`) | 39 µs | 243 µs | 2.61 ms | 8.77 ms |
+| One label changes (`frame/edit`) | 60 µs | 285 µs | 3.18 ms | 9.78 ms |
+| Scroll (`frame/scroll`) | 24 µs | 36 µs | 155 µs | 1.29 ms |
+| Resize (`frame/resize`) | 70 µs | 486 µs | 7.4 ms | — |
+| Pointer move (`frame/pointer_move`) | 0.19 µs | 0.69 µs | 4.5 µs | 4.8 µs |
 
-Lists and tables at 100 000 rows (desktop): `list/frame` 0.55 ms,
-`list/scroll` 120 µs, `table/frame` 0.72 ms, 2.7 ms sorted.
+The phone at `8f187ba`, 100 / 1000 cards: full frame 582 µs / 11.6 ms, edit
+643 µs / 12.6 ms, scroll 133 µs / 1.71 ms, pointer move 0.87 / 6.4 µs.
 
-GPU per frame, render pass only (1080×2400, scale 2.625):
+Lists and tables, desktop:
 
-| Bench | RTX 4060 Ti | Mali-G715 |
+| Bench | 1000 rows | 100 000 rows |
 |---|---|---|
-| 10 cards (`gpu/cards_10`) | 133 µs | ~2.3 ms |
-| Screen of text (`gpu/text_wall`) | 113 µs | ~3.7 ms |
-| Same, redrawing the FPS meter area (`gpu/text_wall_partial`) | 10.9 µs | 237 µs |
+| `list/frame` | 68 µs | 485 µs |
+| `list/scroll` | 41 µs | 74 µs |
+| `table/frame` | 110 µs | 627 µs |
+| `table/frame_sorted` | 140 µs | 2.65 ms |
+| `table/scroll` | 57 µs | 104 µs |
 
-The phone figures include the present pass from the half-float canvas
-(~190 µs on the Mali); a partial frame is ~15× cheaper than a full one there.
+A keystroke in a text field (`typing/cards`) costs 8.4 µs alone and 70 µs
+beside 100 cards. Text: laying out a paragraph 2.4 µs, 61 ns cached; a
+changed word 1.8 µs.
 
-The phone holds 120 fps with every frame forced to a full redraw: ~3.2 ms GPU
-and ~1.8 ms CPU on the bench screen, against an 8.3 ms budget.
+GPU per frame (1080×2400, scale 2.625), including the present pass from the
+half-float canvas:
 
-Boot: runtime and first layout without a window (`startup/cards_10`) 644 µs
-desktop, 578 µs phone; the demo's cold start on the phone 112 ms (median of
-10, `adb shell am start -W`, which may end before dfui's first frame).
+| Bench | RTX 4060 Ti | Mali-G715 (`8f187ba`) |
+|---|---|---|
+| 10 cards (`gpu/cards_10`) | 159 µs | ~2.3 ms |
+| Screen of text (`gpu/text_wall`) | 134 µs | ~3.7 ms |
+| Same, redrawing the FPS meter area (`gpu/text_wall_partial`) | 37 µs | 237 µs |
+
+The present pass is ~25 µs of those on the desktop and ~190 µs on the Mali;
+a partial frame is ~15× cheaper than a full one on the phone. The phone holds
+120 fps with every frame forced to a full redraw: ~3.2 ms GPU and ~1.8 ms CPU
+on the bench screen, against an 8.3 ms budget.
+
+Boot: runtime and first layout without a window (`startup/cards_10`) 498 µs
+desktop; the demo's cold start on the phone 112 ms (median of 10,
+`adb shell am start -W`, which may end before dfui's first frame).
 
 ## gui-bench
 
