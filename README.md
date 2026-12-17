@@ -104,8 +104,8 @@ kept for them.
 - [Icons](https://github.com/LuisAyuso/dfui/blob/main/docs/icons.md): converting SVGs with `svg2path`.
 - [Development](https://github.com/LuisAyuso/dfui/blob/main/docs/development.md): the demo, tests, benches,
   releasing.
-- [Performance](https://github.com/LuisAyuso/dfui/blob/main/docs/performance.md): measured numbers, desktop
-  and phone.
+- [Performance](https://github.com/LuisAyuso/dfui/blob/main/docs/performance.md): measured numbers,
+  what has been optimized, and how to keep an app fast.
 - [Android](https://github.com/LuisAyuso/dfui/blob/main/docs/android.md) and
   [Web](https://github.com/LuisAyuso/dfui/blob/main/docs/web.md) builds.
 

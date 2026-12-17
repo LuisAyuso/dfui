@@ -65,7 +65,8 @@ A change rebuilds only the subtree of the `stateful` or `store.view` that
 owns it; `App::view` runs once. So read changing data inside the closure of
 its owner, not from a clone captured elsewhere, and make each `Store` once,
 outside `view`. Small `stateful`s keep rebuilds small: a menu's open flag
-in its own `stateful` doesn't rebuild the page around it.
+in its own `stateful` doesn't rebuild the page around it. More on keeping an
+app fast in [performance.md](performance.md#writing-a-fast-app).
 
 ## Which widget
 

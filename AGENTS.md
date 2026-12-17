@@ -40,7 +40,8 @@ their own repos and start from `docs/apps.md`.
 - `docs/lib.md` — the crates in `libs/` and what each is for; each one's docs are its README
 - `docs/hdr.md` — HDR10 output of a dfui window
 - `docs/icons.md`, `docs/android.md`, `docs/web.md` — icons, and the Android and web builds
-- `docs/development.md`, `docs/performance.md` — running the demo, tests and benches; measured numbers
+- `docs/development.md` — running the demo, tests and benches
+- `docs/performance.md` — measured numbers, optimizations done, and how to write a fast app
 - `TODO.md` — roadmap and current performance baseline
 
 ## Checks
