@@ -99,6 +99,8 @@ kept for them.
   [glyphs](https://github.com/LuisAyuso/dfui/blob/main/docs/glyphs.md),
   [state management](https://github.com/LuisAyuso/dfui/blob/main/docs/state-management.md),
   [theming](https://github.com/LuisAyuso/dfui/blob/main/docs/theming.md), [HDR](https://github.com/LuisAyuso/dfui/blob/main/docs/hdr.md).
+- [Libraries](https://github.com/LuisAyuso/dfui/blob/main/docs/lib.md): maps, plots, video and Bevy,
+  each documented in its own README.
 - [Icons](https://github.com/LuisAyuso/dfui/blob/main/docs/icons.md): converting SVGs with `svg2path`.
 - [Development](https://github.com/LuisAyuso/dfui/blob/main/docs/development.md): the demo, tests, benches,
   releasing.

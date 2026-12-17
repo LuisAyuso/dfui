@@ -1,7 +1,7 @@
 # HDR
 
-How dfui shows HDR video, and how dfui-media tone-maps it when the screen
-can't. See [media.md](media.md) for the decode pipeline.
+How a dfui window goes out as HDR10. Video decoding and tone mapping are
+dfui-media's; see its [README](https://github.com/LuisAyuso/dfui/tree/main/libs/media#hdr).
 
 ## Output
 
@@ -19,34 +19,18 @@ for a format, the whole window, UI and video, goes out as HDR10 on
   costs about 47 µs at 1080×2400 on the desktop.
 - `Bitmap::from_texture` takes `Rgba16Float` textures in the same encoding.
 
-## Video
-
-dfui-media decodes HEVC Main 10 (VA-API, or libavcodec in software) into P010
-frames, imported as `R16Unorm`/`Rg16Unorm` or copied, and reads the transfer,
-primaries, mastering peak and MaxCLL. The convert pass then:
-
-- with HDR output: PQ or HLG to linear nits ÷ 203, BT.2020 → BT.709, into an
-  `Rgba16Float` frame;
-- with SDR output: BT.2390 EETF on the brightest channel, from the film's
-  peak (MaxCLL when known) to SDR white, then BT.709. It matches
-  libplacebo's BT.2390 within 5% on the test clip.
-
-`dfui_media::codecs()` lists `hevc` where 10-bit HEVC plays: through VA-API,
-or in software on a CPU with 8 threads or more.
-
 ## Where it runs
 
 - HDR output needs a compositor that offers `Bt2100Pq` on the surface;
-  elsewhere the window is SDR and video is tone-mapped. Checked on GNOME 51,
+  elsewhere the window is SDR, and HDR content is tone-mapped by whoever
+  draws it. Checked on GNOME 51,
   which also maps HDR10 down to an SDR monitor.
-- Checks: a GPU test for the PQ codes of 203 and 1000 nits, grey ramps at
-  known PQ codes, and the HDR10 clip through dmabuf and copy.
+- A GPU test checks the PQ codes for 203 and 1000 nits.
 
 ## Missing
 
 - HDR metadata: mastering display and MaxCLL aren't sent
   (`vkSetHdrMetadataEXT`, through wgpu-hal), so the screen tone-maps blind.
-- Android: H.264 only until there's a P010 ImageReader and HDR10 swapchains.
-- Dolby Vision profile 5 (no HDR10 base layer) and HDR10+ dynamic metadata.
+- Android: no HDR10 swapchains yet.
 - UI white is fixed at 203 nits; bright subtitles over dark scenes may want it
   lower.

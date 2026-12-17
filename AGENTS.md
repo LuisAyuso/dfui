@@ -37,8 +37,8 @@ their own repos and start from `docs/apps.md`.
 - `docs/data-models.md` — list and tree models, virtualized lists, tables and trees
 - `docs/theming.md` — the `Theme`, color roles and how other frameworks do it
 - `docs/design-rules.md` — study: measurable design rules from Material, Fluent, HIG and WCAG, checked against dfui
-- `docs/media.md` — dfui-media: the stream it plays, decode and convert
-- `docs/hdr.md` — HDR output and HDR video tone mapping
+- `docs/lib.md` — the crates in `libs/` and what each is for; each one's docs are its README
+- `docs/hdr.md` — HDR10 output of a dfui window
 - `docs/icons.md`, `docs/android.md`, `docs/web.md` — icons, and the Android and web builds
 - `docs/development.md`, `docs/performance.md` — running the demo, tests and benches; measured numbers
 - `TODO.md` — roadmap and current performance baseline
