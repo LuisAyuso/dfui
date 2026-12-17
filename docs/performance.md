@@ -71,21 +71,41 @@ desktop, 578 µs phone; the demo's cold start on the phone 112 ms (median of
 compositor at 144 Hz, and times each interaction from input to the frame
 that shows it.
 
-*To be filled in from the 17 Dec run: dfui against the other frameworks at
-30, 300, 1000 and 3000 rows.*
+Typical response (the median of ten interactions: hovers, clicks, keys,
+page switches) in ms, run on 17 Dec 2026 at dfui `008d9bf`; "over" means the
+framework passed the 1-second budget at that size or a smaller one:
 
-The tuning in December (the list below), on dfui's app, against the 13 Dec
-run:
+| Framework | 30 rows | 300 | 1000 | 3000 |
+| --- | --- | --- | --- | --- |
+| dfui | 6.2 | 8.3 | 13.2 | 37.1 |
+| zgui | 6.8 | 9.0 | 13.2 | 28.4 |
+| iced (tuned) | 6.2 | 10.6 | 20.1 | 54.9 |
+| egui | 6.5 | 11.5 | 21.0 | 50.3 |
+| freya | 6.2 | 11.2 | 22.4 | over |
+| tauri | 17.9 | 23.9 | 28.8 | 46.4 |
+| dioxus | 15.4 | 18.2 | 25.8 | 64.2 |
+| gpui-kit (tuned) | 8.5 | 26.8 | 77.6 | 217.1 |
+| floem | 14.6 | 79.8 | over | over |
+| vizia | 27.9 | 204.5 | over | over |
 
-| | Before | After |
+At 3000 rows dfui holds 135 fps on the live dashboard (zgui 144, iced 59–90,
+egui 24) and 124 fps in a fling. Where it trails: rebuild-heavy interactions
+(sort 62 ms, filter 71 ms, search 113 ms, page switch 172 ms at 3000 rows),
+which still rebuild every row, and resize (9 fps at 3000 rows), which lays
+out every node again.
+
+dfui between the 13 and 17 Dec runs (the work below):
+
+| | 13 Dec | 17 Dec |
 | --- | --- | --- |
-| Typical response, 3000 rows | 71.6 ms | 39.6 ms |
-| Typical response, 1000 rows | 25.1 ms | 15.2 ms |
-| Fling scroll | 54 fps | 141 fps |
-| Live dashboard, 3000 rows: frame interval p99 | 20.8 ms | 6.9 ms |
-| Menu open | 17.3 ms | 12.3 ms |
-| Typing | 13.3 ms | 8.9 ms |
-| One live tick, headless | 9.9 ms | 4.3 ms |
+| Typical response, 1000 rows | 25.1 ms | 13.2 ms |
+| Typical response, 3000 rows | 71.6 ms | 37.1 ms |
+| Menu open, 3000 rows | 39.4 ms | 12.3 ms |
+| Typing a key, 3000 rows | 44.5 ms | 8.9 ms |
+| Live dashboard, 3000 rows | 109 fps, 20 janks | 135 fps, 2 janks |
+| Fling, 3000 rows | 54 fps | 124 fps |
+| Resize, 1000 rows | 17 fps | 37 fps |
+| Idle CPU, 3000 rows | 1.7 ms/s | 0.6 ms/s |
 
 ## What has been optimized
 
