@@ -31,14 +31,14 @@ primaries, mastering peak and MaxCLL. The convert pass then:
   peak (MaxCLL when known) to SDR white, then BT.709. It matches
   libplacebo's BT.2390 within 5% on the test clip.
 
-`dfui_media::codecs()` lists `hevc` where VA-API decodes 10-bit HEVC; an app
-whose CPU is fast enough can ask for it anyway.
+`dfui_media::codecs()` lists `hevc` where 10-bit HEVC plays: through VA-API,
+or in software on a CPU with 8 threads or more.
 
 ## Where it runs
 
-- Under gamescope (`ENABLE_GAMESCOPE_WSI=1`, HDR on in Steam) the swapchain
-  is HDR10 and reaches the TV. movies-thing's player runs this way.
-- GNOME 51 takes the HDR10 surface and maps it to an SDR monitor.
+- HDR output needs a compositor that offers `Bt2100Pq` on the surface;
+  elsewhere the window is SDR and video is tone-mapped. Checked on GNOME 51,
+  which also maps HDR10 down to an SDR monitor.
 - Checks: a GPU test for the PQ codes of 203 and 1000 nits, grey ramps at
   known PQ codes, and the HDR10 clip through dmabuf and copy.
 

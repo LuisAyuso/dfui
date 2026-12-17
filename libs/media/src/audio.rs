@@ -60,7 +60,7 @@ pub(crate) fn remix(src: &[f32], from: usize, to: usize, out: &mut impl Extend<f
         match (from, to) {
             (a, b) if a == b => out.extend(f.iter().copied()),
             (1, _) => out.extend((0..to).map(|_| f[0])),
-            // ponytail: plain fold of centre and surrounds, no LFE; the server's mixes do better.
+            // ponytail: plain fold of centre and surrounds, no LFE.
             (_, 2) => {
                 let s = 1.0 / (1.0 + 2.0 * H);
                 out.extend([

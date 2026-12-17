@@ -15,10 +15,8 @@ zero-copy frames when the GPU imports dmabufs, and MediaCodec on Android
 into it (`dfui::App::hdr`) and the screen takes HDR10, and are tone-mapped
 (ITU-R BT.2390) otherwise.
 
-It was built for the streams the
-[movies-thing](https://github.com/LuisAyuso/movies-thing) server sends, and
-plays exactly that shape: one fragmented MP4 over any `Read`, seeking by
-opening a new stream. See the
+It plays one narrow shape well: one fragmented MP4 over any `Read`, seeking
+by opening a new stream. See the
 [design](https://github.com/LuisAyuso/dfui/blob/main/docs/media.md) and the
 [HDR notes](https://github.com/LuisAyuso/dfui/blob/main/docs/hdr.md).
 

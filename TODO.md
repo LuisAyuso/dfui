@@ -70,7 +70,7 @@ screen ~2.6 ms GPU; the GPU likely clocks higher at 120 Hz.
 
 ## Findings from a real app
 
-From building the movies-thing music player (dfui on Android and Linux: a
+From building a music player (dfui on Android and Linux: a
 custom card-stack widget, background downloads, a playback service).
 
 Android lifecycle and platform:

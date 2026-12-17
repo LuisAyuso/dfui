@@ -1,6 +1,5 @@
 //! Hardware-decoded video for dfui: plays fragmented MP4 (H.264 or HEVC, with
-//! AAC sound), as the movies-thing server streams it, drawing frames as dfui
-//! bitmaps. VA-API through libavcodec on Linux, MediaCodec on Android. HDR
+//! AAC sound) from any `Read`, drawing frames as dfui bitmaps. VA-API through libavcodec on Linux, MediaCodec on Android. HDR
 //! films go out as HDR when [`dfui::hdr`] is on and are tone-mapped otherwise.
 
 mod audio;
@@ -15,8 +14,8 @@ mod widget;
 
 pub use convert::Shown;
 
-/// What the server may send this player as is, for a stream request's
-/// `codecs`: H.264 and AAC always, HEVC (10-bit too) where the hardware
+/// The codecs this machine plays, for a server that picks one per client:
+/// H.264 and AAC always, HEVC (10-bit too) where the hardware
 /// decodes it or the CPU is fast enough to. The answer is worked out once.
 pub fn codecs() -> &'static str {
     static CODECS: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();

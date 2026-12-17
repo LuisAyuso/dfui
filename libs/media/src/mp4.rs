@@ -474,7 +474,7 @@ impl<R: Read> Reader<R> {
 mod tests {
     use super::*;
 
-    /// Made by ffmpeg with the server's movflags: 64x48 H.264 with B-frames at 24 fps,
+    /// Made by ffmpeg with `frag_keyframe+empty_moov+default_base_moof`: 64x48 H.264 with B-frames at 24 fps,
     /// stereo AAC at 48 kHz, one second.
     const CLIP: &[u8] = include_bytes!("../tests/clip.mp4");
 

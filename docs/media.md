@@ -1,134 +1,110 @@
 # dfui-media
 
-A workspace member beside `map`: video decoded in hardware and drawn by dfui
-as a bitmap, with dfui controls over it. VA-API on Linux, MediaCodec on
-Android, with libavcodec in software where VA-API can't. The first user is
-movies-thing, and since its server picks the codec and the container, the
-player only has to play one narrow format well.
+Video for dfui apps: decoded in hardware where possible, drawn as a dfui
+`Bitmap`, with dfui controls over it. VA-API through libavcodec on Linux
+(software decoding where VA-API can't), MediaCodec on Android. It plays one
+narrow format well rather than every file: the app or its server is expected
+to hand it that format.
 
-## The stream contract
-
-The movies-thing server sends fragmented MP4 from ffmpeg
-(`server/src/stream.rs`). The player asks for it with `codecs=` (from
-`dfui_media::codecs()`, e.g. `h264,hevc,aac`), and
-the server copies a track only when its codec is on that list, re-encoding
-the rest:
+## What it plays
 
 | Part | Format |
 | --- | --- |
-| Container | Fragmented MP4 (`moov` then `moof`/`mdat` pairs), streamed over HTTP |
-| Video | H.264 8-bit, or HEVC 8/10-bit when asked for; copied when the source already is, else transcoded. 10-bit H.264 is never copied |
-| Audio | AAC at the source's rate and channels when copied; stereo when the server mixes or re-encodes |
-| Image subtitles | Burned in by the server (`sub=`) |
-| Text subtitles | WebVTT from `/subs/{id}/{key}`, drawn by the app |
-| Seeking | A new stream with `start=`; the `X-Start` header says where a copy really starts (the keyframe before) |
+| Container | Fragmented MP4 (`moov` then `moof`/`mdat` pairs) from any `Read + Send`, e.g. ffmpeg's `-movflags frag_keyframe+empty_moov+default_base_moof` |
+| Video | H.264 8-bit; HEVC 8/10-bit on Linux. Android: H.264 only |
+| Audio | AAC, at the stream's rate and channels, folded to stereo when the output has fewer |
+| Subtitles | None; the app draws them over the video |
+| Seeking | A new `Player` on a new stream, from `start` seconds |
 
-HDR films arrive as HEVC Main 10 and are shown in HDR or tone-mapped by the
-convert pass; see [hdr.md](hdr.md). Android plays H.264 only.
+`dfui_media::codecs()` returns what this machine plays (`h264,aac`, plus
+`hevc` where 10-bit HEVC decodes fast enough), for a server that picks the
+codec per client. HDR films (HEVC Main 10, PQ or HLG) are shown in HDR or
+tone-mapped; see [hdr.md](hdr.md).
+
+```rust,ignore
+let player = dfui_media::Player::new(reader, 0.0);
+// In the view:
+dfui_media::video(&player)
+```
 
 ## Pipeline
 
 ```
-Read ──► fMP4 demux ──┬─► H.264 samples ──► decoder ──► NV12 frame ──► convert pass ──► RGBA texture ──► Bitmap
+Read ──► fMP4 demux ──┬─► video samples ──► decoder ──► NV12/P010 frame ──► convert pass ──► texture ──► Bitmap
                       └─► AAC frames ──► symphonia ──► cpal ──► audio clock
                                                                     │
                              the widget's paint picks the frame due ◄┘
 ```
 
-`Player::new(source, start)` takes any `Read + Send`, so HTTP stays the
-app's job. Threads: demux (also decodes AAC), video decode (also runs the
-convert pass), and the audio output, which owns the cpal stream because it
-isn't `Send` everywhere. The video widget's `paint` picks the newest frame
-whose pts the clock has passed and asks for another frame while playing.
-Each converted frame is a new `Bitmap`, so dfui's damage diff sees it.
+Threads: demux (also decodes AAC), video decode (also runs the convert pass),
+and the audio output, which owns the cpal stream because it isn't `Send`
+everywhere. Up to three converted frames wait ahead. The video widget's
+`paint` shows the newest frame whose pts the clock has passed and asks for
+another frame while playing; each frame is a new `Bitmap`, so dfui's damage
+diff sees it.
 
 ### Demux
 
-Our own fMP4 reader (`mp4.rs`): `moov` once (`avcC`, the AAC config from
-`esds`, timescales, edit lists, `trex` defaults), then each `moof` with the
-`mdat` after it, read whole. Samples come out in decode order across tracks.
-Tested against a fixture made with the server's movflags.
+Its own fMP4 reader (`mp4.rs`): `moov` once (`avcC`/`hvcC`, the AAC config
+from `esds`, timescales, edit lists, `trex` defaults), then each `moof` with
+the `mdat` after it. Samples come out in decode order across tracks.
 
 ### Audio and clock
 
-symphonia decodes AAC to f32 and cpal plays it at the stream's rate and
-channels, or folded to stereo. The clock is frames played ÷ rate plus the
-first sample's pts. Sound starts only when the first video frame is ready,
-and stops (with the clock) while paused or starved. Streams without sound
-use a wall clock.
+symphonia decodes AAC to f32 and cpal plays it. The clock is the frames
+handed to the output ÷ rate, plus the first sample's pts, and runs on with
+wall time between output callbacks so frames change when due rather than on
+the audio buffer's beat. Sound starts when the first video frame is ready and
+stops, with the clock, while paused or starved. Streams without sound, or
+whose sound ran out, use a wall clock.
 
 ### Decoders
 
-One per platform, picked by `cfg` (no trait: there's never a second one on
-the same platform):
+One per platform, picked by `cfg`:
 
 | | Linux | Android |
 | --- | --- | --- |
 | Library | libavcodec (`ffmpeg-sys-the-third`) with a VA-API device; software when there's none | `ndk` MediaCodec |
-| Input | `avcC` as extradata, length-prefixed NALs as they are | Annex B, SPS/PPS as `csd-0`/`csd-1` |
-| Output | VA surface mapped to DRM PRIME: NV12 Y and UV planes as dmabufs | `AImageReader` in YUV_420_888, copied out as NV12 |
+| Input | `avcC`/`hvcC` as extradata, length-prefixed NALs | Annex B, SPS/PPS as `csd-0`/`csd-1` |
+| Output | VA surface as DRM PRIME dmabufs, NV12 or P010 | `AImageReader` YUV_420_888, copied out as NV12 |
 | Fallback | Copy with `av_hwframe_transfer_data` when mapping or importing fails | — |
-
-libavcodec replaced cros-codecs: cros-codecs needs git pins of two repos and
-patches to build against libva 2.24, and its placeholder 16×16 context fails
-on NVIDIA's VA-API driver. libavcodec also handles any H.264 the server
-copies, interlaced included.
 
 ### Convert pass
 
-dfui-media owns RGBA textures the size of the video (a small pool) and runs
-one full-screen WGSL pass per frame: NV12 to R'G'B', BT.709 or BT.601,
-limited or full range, from the stream. The decode thread waits for the pass
-before handing the frame's memory back, so no fences cross threads.
+One full-screen WGSL pass per frame into a small pool of textures the video's
+size: YUV to RGB (BT.709 or BT.601, limited or full range, from the stream),
+and for HDR the transfer and gamut steps in [hdr.md](hdr.md). The decode
+thread waits for the pass before handing the frame's memory back, so no
+fences cross threads.
 
-- Linux: the two dmabuf planes become `R8Unorm` and `Rg8Unorm` textures with
-  wgpu-hal's `texture_from_dmabuf_fd`, one import per frame.
-- Memory frames (Android, and Linux's fallback) are written into two plane
-  textures with `write_texture`.
+- Linux: dmabuf planes become `R8Unorm`/`Rg8Unorm` (or `R16Unorm`/`Rg16Unorm`
+  for P010) textures through wgpu-hal's `texture_from_dmabuf_fd`.
+- Memory frames (Android, software decoding, the fallback) are written with
+  `write_texture`.
 
-A GPU test decodes the fixture both ways and checks they match each other
-and ffmpeg's own RGB conversion.
+## What it uses from dfui
 
-## What dfui core got
-
-- `Bitmap::from_texture`: draws an app-owned `Rgba8Unorm` texture like any
-  bitmap.
-- `dfui::gpu()`: the window's device and queue, from any thread; it changes
+- `Bitmap::from_texture`: draws an app-owned texture like any bitmap.
+- `dfui::gpu()`: the window's device and queue from any thread; it changes
   when the GPU is set up again (an Android resume) and the decode thread
   follows it.
+- `dfui::hdr()`: whether the window is HDR10.
 - The device asks for `VULKAN_EXTERNAL_MEMORY_DMA_BUF` when the adapter has
-  it; wgpu-hal then enables the dmabuf and DRM modifier extensions itself.
+  it.
 
-No device or pre-draw hook was needed.
+## Building
 
-## Status
+Linux builds need FFmpeg's headers and libclang (for bindgen). Android needs
+the NDK; see [android.md](android.md).
 
-Done: the server contract, the dfui changes, the crate (demux, audio, VA-API
-with zero-copy, MediaCodec, convert pass, widget), examples (`play` on
-desktop, `play_android` with an embedded clip), and the movies-thing player's
-built-in engine (Settings → Player), with seeking, text subtitles, burned-in
-image subtitles and the server's stereo mixes.
+## Limits
 
-Checked on: NVIDIA RTX 4060 Ti with `nvidia-vaapi-driver` (zero-copy), and
-the Android emulator (goldfish H.264 decoder). Not yet on the AMD TV
-or a phone.
-
-## Next
-
-- Surround: the server re-encodes non-AAC audio to stereo, so 5.1 output
-  needs the server to send multichannel AAC for players that ask.
-- HEVC and AV1 on Android.
-- Android zero-copy: import the AHardwareBuffer with a YCbCr sampler (raw
-  Vulkan, since wgpu has none) if copying shows at 4K.
-- Cache dmabuf imports per VA surface if importing every frame shows.
-- Audio track choice, and output latency in the clock.
-
-## Risks
-
-- **Modifiers.** VA-API on AMD often exports tiled modifiers; the Vulkan
-  driver must accept them. When it doesn't, the decoder falls back to copies.
-- **Build dependencies.** Linux builds need FFmpeg's headers (and libclang
-  for bindgen); immutable distros like the TV's Bazzite need them layered or
-  a toolbox.
-- **wgpu hal API** changes between majors; it's one small module
-  (`convert.rs`, `dmabuf`).
+- One fragmented MP4 per player; no other containers, no adaptive streaming.
+- Audio is AAC only, and the clock ignores the output's latency.
+- No track choice: the first video and audio tracks play.
+- Android: no HEVC or AV1, and frames are copied (zero-copy would need an
+  AHardwareBuffer YCbCr sampler, which wgpu lacks).
+- VA-API exports tiled modifiers on some GPUs; when Vulkan rejects them the
+  decoder falls back to copies.
+- dmabufs are imported every frame; caching per VA surface would cut that if
+  it shows.

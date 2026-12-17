@@ -1,4 +1,4 @@
-//! Plays a fragmented MP4 file (H.264 + AAC), as the movies-thing server streams them.
+//! Plays a fragmented MP4 file (H.264 or HEVC, with AAC).
 //! Space pauses. `cargo run -p dfui-media --example play -- movie.mp4`
 
 use dfui::widgets::{Styled, column, on_key};

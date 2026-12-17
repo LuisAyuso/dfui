@@ -588,7 +588,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 
 ### libs/media/src/lib.rs
 
-- `fn codecs() -> &'static str`: What the server may send this player as is, for a stream request's `codecs`: H.264 and AAC always, HEVC (10-bit too) where the hardware decodes it or the CPU is fast enough to.
+- `fn codecs() -> &'static str`: The codecs this machine plays, for a server that picks one per client: H.264 and AAC always, HEVC (10-bit too) where the hardware decodes it or the CPU is fast enough to.
 
 ### libs/media/src/mp4.rs
 

@@ -255,8 +255,8 @@ impl Decoder {
     /// Whether 10-bit HEVC plays here: the first frame of a tiny HDR10 clip
     /// decodes, through VA-API or on a CPU with threads enough for 4K.
     pub fn hevc10() -> bool {
-        // ponytail: thread count as the speed test; a BC-250 (12 threads) plays 4K
-        // HDR10 on about 2.5 cores. Time a real 4K decode if weaker CPUs stutter.
+        // ponytail: thread count as the speed test; a 12-thread APU plays 4K HDR10
+        // on about 2.5 cores. Time a real 4K decode if weaker CPUs stutter.
         let fast_cpu = std::thread::available_parallelism().is_ok_and(|n| n.get() >= 8);
         let probe = || -> Option<bool> {
             let mut r = Reader::new(&include_bytes!("../tests/hdr10.mp4")[..]).ok()?;
