@@ -132,9 +132,9 @@ impl Widget for Label {
             AvailableSpace::MinContent => Some(0.0),
             AvailableSpace::MaxContent => None,
         });
-        // The same 1px of slack as `paint`, so a line that paint keeps whole
-        // isn't measured as two.
-        let max = max.map(|w| w + 1.0);
+        // Paint wraps at its snapped width plus 1px of slack, and snapping can
+        // round the width down: measure at the narrowest it can paint at.
+        let max = max.map(|w| w.floor() + 1.0);
         let l = text.layout(&self.shown(text, self.font, max), self.font, self.size, max);
         Size {
             width: known.width.unwrap_or(l.width),
@@ -235,6 +235,26 @@ pub(crate) fn weight(
                 .at(t)
                 .offset(x0 + a[i].lerp(b[i], t), base);
             cx.path(&glyph, color);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn measures_no_fewer_lines_than_any_snapped_width_paints() {
+        let t = Text::default();
+        let s = "mögliche Flugbahnen. Hat der";
+        let l = text(s);
+        let line = t.layout(s, Font::DEFAULT, l.size, None).width;
+        for i in 0..=40 {
+            let w = line - 1.5 + i as f32 * 0.05;
+            let known = Size { width: Some(w), height: None };
+            let measured = l.measure(known, Size { width: AvailableSpace::MaxContent, height: AvailableSpace::MaxContent }, &t).height;
+            let painted = t.layout(s, Font::DEFAULT, l.size, Some(w.floor() + 1.0)).height;
+            assert!(measured >= painted, "at {w}: measured {measured}, painted {painted}");
         }
     }
 }
