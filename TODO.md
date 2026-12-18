@@ -445,6 +445,49 @@ networking, and the charts were a few lines each. What it ran into:
       threads while the bench clock is virtual; screenshots of loaded data
       needed `thread::sleep` and `advance` in a loop.
 
+## Findings from a seventh app
+
+From news (a reader for Spanish, Austrian and European feeds over SQLite):
+a newspaper look in a custom serif font, a hero title that flies from the
+list into the article page while morphing to bold, and an Android build.
+What it built by hand:
+
+- [ ] Per-glyph outlines from `PaintCx`: its `Text` is private, so the hero
+      kept its own `Text::default()` in a thread local for `glyph_paths`
+      and `line_height`, and had no way to get a font's ascent.
+- [ ] Word positions of a wrapped layout: `TextLayout::glyphs` is private,
+      so the app re-implemented the greedy wrap to know where each word
+      lands, measuring at 1000 px because `layout` rounds widths up to
+      whole px. A wrap that drifts by a word from dfui's makes the title
+      jump at the end of the flight.
+- [ ] `Label::emphasized` morphs only the bundled DejaVu; with any other
+      regular/bold pair it switches font halfway. The app morphed the pair
+      itself with `Morph`, which worked well for Noto Serif.
+- [ ] A shared-element (hero) transition: the app drew the flying title in
+      a `Layer::Parent` widget over the page while the in-flow slot stayed
+      empty, shared the slot's rect through an `Rc<Cell<_>>`, and asked
+      one frame past landing so the slot paints in place. Words that change
+      line between the two layouts need care (runs move together, a run
+      joining the line above fades while it crosses).
+- [ ] Opacity of a subtree (see the framework comparison): the article
+      page "fades in" under a paper-colored cover whose alpha falls.
+- [ ] A page over a list that keeps the list's scroll: switching what
+      `stateful` returns dropped the list's state, so Back came to the
+      top. `overlay(page)` sized the page to its content height, not the
+      window, so the app wrote a `Layer::Parent` cover that fills its
+      parent and stops the pointer. A stacked-page navigator, or an
+      `overlay` that fills, would do it.
+- [ ] Foreground events: an app left in the background and reopened is
+      never told, so a "refresh after 6 h" check ran on a thread every
+      15 min. An `App::resumed` (or a `Notifier` for it) would do.
+- [ ] `jni_str!`/`jni_sig!` expand to `::jni::…`, so `dfui::android::jni`
+      can't be used on its own: the app added `jni = "0.22"` beside dfui
+      to open a URL with an `ACTION_VIEW` intent. An `android::open_url`
+      helper would save that for the common case.
+- [ ] A writable app directory (see the sixth app): again
+      `AndroidApp::internal_data_path` on Android and the working
+      directory on the desktop, by hand.
+
 ## Findings from a framework comparison
 
 From uibench (~/code/uibench): one agent per framework built the same fleet
