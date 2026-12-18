@@ -453,14 +453,32 @@ pub fn bottom_sheet(child: impl Into<Element>) -> Overlay {
 /// it again.
 #[doc = example!("snackbar")]
 pub fn snackbar(message: impl Into<String>) -> Overlay {
-    let bar = container(
-        text(message)
-            .size(tokens::text::LABEL)
-            .color(Role::OnInverse),
-    )
-    .bg(Role::Inverse)
-    .radius(tokens::radius::MEDIUM)
-    .padding_xy(16.0, 14.0);
+    snack(container(snack_text(message)).padding_xy(16.0, 14.0))
+}
+
+/// [`snackbar`] with a text button at its end, e.g. Undo, that runs
+/// `on_click`. Close the bar from it with [`Shown::close`].
+pub fn snackbar_action(
+    message: impl Into<String>,
+    label: impl Into<String>,
+    on_click: impl Fn(&mut EventCx) + 'static,
+) -> Overlay {
+    let action = button(snack_text(label).font(crate::text::Font::BOLD))
+        .color(Role::Inverse)
+        .flat()
+        .on_click(on_click);
+    let content = row([snack_text(message).grow(1.0).into(), action.into()])
+        .gap(8.0)
+        .align(AlignItems::CENTER);
+    snack(container(content).padding_xy(16.0, 4.0).padding_right(4.0))
+}
+
+fn snack_text(s: impl Into<String>) -> super::Label {
+    text(s).size(tokens::text::LABEL).color(Role::OnInverse)
+}
+
+fn snack(bar: Container) -> Overlay {
+    let bar = bar.bg(Role::Inverse).radius(tokens::radius::MEDIUM);
     let mut o = overlay(bar)
         .align(AlignItems::CENTER)
         .justify(JustifyContent::FLEX_END)

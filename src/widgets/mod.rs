@@ -61,7 +61,8 @@ pub use list::{List, list};
 pub use number_input::{NumberInput, number_input};
 pub use overlay::{
     Dropdown, OnBack, OnKey, Overlay, Overlays, Shown, backdrop, bottom_sheet, dialog, drawer,
-    dropdown, on_back, on_key, overlay, overlays, popup, screen, side_panel, snackbar, tooltip,
+    dropdown, on_back, on_key, overlay, overlays, popup, screen, side_panel, snackbar,
+    snackbar_action, tooltip,
 };
 pub use page::{Page, heading, page};
 pub use progress::{Progress, Spinner, progress, spinner, stacked_progress, wait_bar};

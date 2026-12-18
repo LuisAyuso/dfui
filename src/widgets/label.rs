@@ -251,10 +251,27 @@ mod tests {
         let line = t.layout(s, Font::DEFAULT, l.size, None).width;
         for i in 0..=40 {
             let w = line - 1.5 + i as f32 * 0.05;
-            let known = Size { width: Some(w), height: None };
-            let measured = l.measure(known, Size { width: AvailableSpace::MaxContent, height: AvailableSpace::MaxContent }, &t).height;
-            let painted = t.layout(s, Font::DEFAULT, l.size, Some(w.floor() + 1.0)).height;
-            assert!(measured >= painted, "at {w}: measured {measured}, painted {painted}");
+            let known = Size {
+                width: Some(w),
+                height: None,
+            };
+            let measured = l
+                .measure(
+                    known,
+                    Size {
+                        width: AvailableSpace::MaxContent,
+                        height: AvailableSpace::MaxContent,
+                    },
+                    &t,
+                )
+                .height;
+            let painted = t
+                .layout(s, Font::DEFAULT, l.size, Some(w.floor() + 1.0))
+                .height;
+            assert!(
+                measured >= painted,
+                "at {w}: measured {measured}, painted {painted}"
+            );
         }
     }
 }
