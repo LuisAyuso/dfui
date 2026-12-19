@@ -573,6 +573,73 @@ response that rebuilds, on resize and on the live chart.
       keep their size instead of reshaping.
 - [ ] Heap grows ~25 KB per row (11 nodes): 14 → 88 MB from 30 to 3000.
 
+## Findings from a seventh app
+
+From building comics (a fullscreen PDF/EPUB/CBZ reader for a Surface tablet
+on Linux: a MuPDF render thread, a cover grid, a page view with drag, tap and
+long press, and a floating toolbar; portrait and landscape through GNOME's
+auto-rotate).
+
+Input:
+
+- [ ] Taps fall through to siblings below: dispatch offers a pointer event
+      to every widget under it, topmost first, until one stops it, and
+      `button`/`icon` never stop. A toolbar over a full-screen page turned
+      the page on every button tap (and "Prev" undid itself). The app wraps
+      the toolbar in a widget that stops pointer events in its box. Stop in
+      tappables once they handle an event, and/or a `.block_pointer()`
+      modifier (or blocking under any `bg`); document the rule either way.
+- [ ] Gestures in custom widgets: `Tap` is `pub(crate)` and there's no long
+      press or double tap. `EventCx` has no `now` and no `request_frame_at`,
+      and `PaintCx` can't `update` state, so the long press requests a
+      redraw on down, checks the time in `paint`, and fires through an
+      `Rc<RefCell>` plus a `Notifier`. A public `Tap` with long press and
+      double tap, `EventCx::now`/`request_frame_at`, and updates queued from
+      `PaintCx` would keep such state in `stateful`.
+- [ ] Quit: no API to close the app, so "Close app" and Escape on the root
+      screen call `std::process::exit(0)` and skip teardown. `cx.quit()`.
+
+Layout and widgets:
+
+- [ ] Window scale factor isn't public: the page renderer needs physical
+      pixels and guesses 2 (`COMICS_SCALE` overrides). `PaintCx::scale` or
+      `dfui::scale_factor()`.
+- [ ] No viewport size in `view`: one page or two depends on portrait vs
+      landscape, so the page widget learns it in `paint`, stores it in a
+      cell and notifies, costing a rebuild per rotation. A
+      `layout_builder(|size| ..)` or the window size in `BuildCx`/`Scope`.
+- [ ] `image` has no fit mode: contain, cover, fit width or fit height each
+      needed a custom painting widget. `image(..).fit(..)`.
+- [ ] A wrapping `row` in an auto-width centered parent doesn't wrap; it
+      overflows the window until `max_size.width = 100%` is set on it and
+      its parent. Clamp to the available width, or add `max_width`.
+- [ ] `Styled` lacks `absolute()`, `inset`/`bottom`, `max_width`; the app
+      edits taffy styles by hand and trips on `min_size`/`max_size` taking
+      `LengthPercentageAuto`, not `Dimension`.
+- [ ] Content color on a non-accent button: in `button(..).color(Role::Surface)`
+      labels and icons keep the `OnAccent` color (dark on a dark surface)
+      until each gets `.color(Role::Ink)`. Derive content from the button's
+      role (`Color::readable` could pick it). `.flat()` under the third
+      app was hit again here, and the dark theme preset above: this app
+      spelled out all twelve colors.
+
+State and testing:
+
+- [ ] `watch` takes one notifier: the app reuses its render thread's for UI
+      changes too, so each rendered page rebuilds the reader and each cover
+      the whole grid. `Store<T>` (written meanwhile) covers the UI state;
+      several notifiers per `watch` would cover the rest.
+- [ ] `Bench` again (see the public test driver above): screenshots in both
+      orientations and a regression test for the fall-through bug came from
+      it. Missing: a way to save `Pixels` as PNG (the app borrowed MuPDF's),
+      and widgets can't read the bench's virtual clock, so the long-press
+      test sleeps in real time.
+
+Worked well: `svg2path` converted Lucide's stroked icons on the first try;
+`Notifier` + `watch` fed a render thread cleanly; `Bitmap`s built off the UI
+thread; wrapping rows gave the cover grid its column count in either
+orientation; rotation needed nothing, as it arrives as a resize.
+
 ## From the code review
 - [x] Shape storage: equal shapes share one copy, and shapes not drawn for 600
       painted frames give their space back.
