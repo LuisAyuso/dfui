@@ -8,7 +8,7 @@ use taffy::{AvailableSpace, Size, Style};
 
 use crate::path::{Path, Quad, Shape};
 use crate::render::{Bitmap, Color, Rect, Scene, Shadow};
-use crate::runtime::task::Tasks;
+use crate::runtime::task::Task;
 use crate::text::{Font, Text, TextLayout};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -336,7 +336,10 @@ pub struct BuildCx<'a> {
     pub id: u64,
     pub state: &'a mut State,
     pub scope: Scope<'a>,
-    pub(crate) tasks: &'a mut Tasks,
+    /// This node's task so far, for a builder to claim into `task`.
+    pub(crate) offered: Option<Task>,
+    /// This node's task after `expand`; a task not claimed is dropped.
+    pub(crate) task: Option<Task>,
 }
 
 pub struct PaintCx<'a> {

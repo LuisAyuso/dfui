@@ -163,19 +163,17 @@ impl<S: Default + 'static> Widget for Builder<S> {
         self.style.clone()
     }
     fn expand(&self, cx: &mut BuildCx) {
-        let stale = cx.tasks.get(&cx.id).is_none_or(|t| t.deps != self.deps);
+        cx.task = cx.offered.take();
+        let stale = cx.task.as_ref().is_none_or(|t| t.deps != self.deps);
         if stale && let Some(start) = self.start.take() {
             *cx.state.get::<S>() = S::default();
             let mut source = start(cx.scope);
             let poll = move |c: &mut Context, st: &mut State| source(c, st.get::<S>());
-            cx.tasks.insert(
-                cx.id,
-                Task {
-                    deps: self.deps,
-                    poll: Some(Box::new(poll)),
-                    polled: false,
-                },
-            );
+            cx.task = Some(Task {
+                deps: self.deps,
+                poll: Some(Box::new(poll)),
+                polled: false,
+            });
         }
         self.child
             .get_or_init(|| [(self.build)(cx.state.get::<S>())]);

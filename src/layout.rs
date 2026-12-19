@@ -90,12 +90,19 @@ pub(crate) fn flatten_at<'a>(
         out: Vec<Node<'a>>,
     }
     fn go<'a>(e: &'a Element, parent: Option<usize>, id: u64, cx: &mut Cx<'_, 'a>) {
-        e.widget.expand(&mut BuildCx {
+        // A task survives only if the widget claims it: one left by a builder
+        // this node no longer is would write into the new widget's state.
+        let mut b = BuildCx {
             id,
             state: cx.states.entry(id).or_default(),
             scope: Scope(&cx.provided),
-            tasks: cx.tasks,
-        });
+            offered: cx.tasks.remove(&id),
+            task: None,
+        };
+        e.widget.expand(&mut b);
+        if let Some(t) = b.task {
+            cx.tasks.insert(id, t);
+        }
         let i = cx.out.len();
         cx.out.push(Node {
             w: e.widget.as_ref(),

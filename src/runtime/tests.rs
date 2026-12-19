@@ -2425,3 +2425,54 @@ fn block_pointer_keeps_taps_from_what_is_under_it() {
         assert_eq!(root::<(i32, i32), _>(&mut rt).1, page_taps + 1);
     }
 }
+
+/// A `watch` on one screen, then a `stateful` in the same place on the next:
+/// both get the same node id.
+struct Swapped(crate::Notifier);
+
+impl App for Swapped {
+    fn view(&self) -> Element {
+        let n = self.0.clone();
+        stateful(move |second: &bool, h| -> Element {
+            match second {
+                false => column([
+                    watch(&n, || text("first")).into(),
+                    button(text("Next"))
+                        .on_click(h.with(|s| *s = true))
+                        .height(40.0)
+                        .into(),
+                ])
+                .into(),
+                true => column([stateful(|taps: &i32, h2| {
+                    button(text(format!("{taps}")))
+                        .on_click(h2.with(|t| *t += 1))
+                        .height(40.0)
+                })
+                .into()])
+                .into(),
+            }
+        })
+        .into()
+    }
+}
+
+#[test]
+fn a_replaced_watch_leaves_no_task_behind() {
+    let n = crate::Notifier::new();
+    let mut rt = Runtime::new(Swapped(n.clone()));
+    rt.viewport = (200.0, 200.0);
+    rt.relayout();
+    rt.drive();
+    let tap = |rt: &mut Runtime<Swapped>, y: f32| {
+        rt.dispatch(Event::PointerDown { x: 10.0, y });
+        rt.dispatch(Event::PointerUp { x: 10.0, y });
+    };
+    tap(&mut rt, 30.0); // Next: the stateful takes the watch's place
+    // The watch's task, had it survived, would write its state over the
+    // stateful's here, and the next rebuild would lose the count.
+    n.notify();
+    rt.woken();
+    tap(&mut rt, 10.0);
+    tap(&mut rt, 10.0);
+    assert_eq!(rt.tasks.len(), 0, "the watch's task went with it");
+}
