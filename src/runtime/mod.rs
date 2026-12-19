@@ -39,9 +39,24 @@ mod insets_cell {
     use super::Insets;
     thread_local! {
         pub(super) static INSETS: std::cell::Cell<Insets> = const { std::cell::Cell::new([0.0; 4]) };
+        pub(super) static QUIT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     }
 }
-use insets_cell::INSETS;
+use insets_cell::{INSETS, QUIT};
+
+/// Closes the app once the current event or update is handled, as closing the
+/// window does: the event loop ends and [`run`](crate::run) returns, so values
+/// it owns are dropped, unlike `std::process::exit`. Call it on the UI thread,
+/// from an event handler or an update; elsewhere, notify the UI and call it there.
+/// On the web it stops the UI; on Android it ends the event loop.
+pub fn quit() {
+    QUIT.set(true);
+}
+
+/// Whether [`quit`] was called since the last check; clears it.
+pub(crate) fn quit_requested() -> bool {
+    QUIT.replace(false)
+}
 
 /// The system bars' insets over the window, logical px: top, right, bottom,
 /// left. The root view is already padded by them, so only content under the
@@ -121,6 +136,8 @@ pub(crate) struct Runtime<A: App> {
     next_frame: Option<Instant>,
     /// Earliest `request_frame_at` from the last paint.
     wake: Option<Instant>,
+    /// Frames asked for by events ([`EventCx::request_frame_at`]), kept until due.
+    event_wake: Option<Instant>,
     /// A widget asked for placement to rerun before the next paint.
     place: bool,
     /// The whole tree rebuilds after the next paint.
@@ -248,6 +265,7 @@ impl<A: App> Runtime<A> {
             prev: None,
             next_frame: None,
             wake: None,
+            event_wake: None,
             place: false,
             rebuild_due: false,
             dirty: Vec::new(),
@@ -597,6 +615,7 @@ impl<A: App> Runtime<A> {
         let mut updates = Vec::new();
         let mut copied = None;
         let mut redraw = false;
+        let mut wake = None;
         let now = self.now();
         let mut focus = None;
         let keyboard = matches!(ev, Event::Text(_) | Event::Key(_));
@@ -679,9 +698,13 @@ impl<A: App> Runtime<A> {
                 focus: None,
                 stop: false,
                 redraw: false,
+                wake: None,
             };
             widget(i).event(ev, &mut cx);
             redraw |= cx.redraw;
+            if let Some(t) = cx.wake {
+                wake = Some(wake.map_or(t, |w: Instant| w.min(t)));
+            }
             if let Some(k) = cx.focus {
                 focus = Some((id, k));
             }
@@ -714,6 +737,11 @@ impl<A: App> Runtime<A> {
         if matches!(ev, Event::Leave | Event::Cancel) {
             self.hovered.clear();
             self.pressed.clear();
+        }
+        if let Some(t) = wake {
+            let soonest = |o: Option<Instant>| Some(o.map_or(t, |w| w.min(t)));
+            self.event_wake = soonest(self.event_wake);
+            self.next_frame = soonest(self.next_frame);
         }
         if let Some(t) = copied {
             self.clipboard.set(t);
@@ -982,6 +1010,7 @@ impl<A: App> Runtime<A> {
     }
 
     fn scene(&mut self, frame: &mut bool) -> (Scene, Spans) {
+        let scale = self.scale();
         let now = self.now();
         if std::mem::take(&mut self.place) && self.ids.len() == self.measured.len() {
             self.placed = self.placement();
@@ -1003,7 +1032,9 @@ impl<A: App> Runtime<A> {
             }
             false => walk(&self.root, &self.ids).into_iter().map(Some).collect(),
         };
-        self.wake = None;
+        // Painting resets the wake, so one an event asked for carries over until due.
+        self.wake = self.event_wake.filter(|&t| t > now);
+        self.event_wake = self.wake;
         let mut scene = Scene::default();
         // Partial redraws load the previous frame, so damage needs its own background.
         let (w, h) = self.viewport;
@@ -1072,6 +1103,7 @@ impl<A: App> Runtime<A> {
                 wake: &mut self.wake,
                 place: &mut self.place,
                 rebuild: &mut rebuild,
+                scale,
             });
             if rebuild {
                 self.dirty.push(n.id);
@@ -1115,7 +1147,7 @@ fn culled(rect: Rect, clip: Rect) -> bool {
     v.w <= 0.0 || v.h <= 0.0
 }
 
-fn pointer_at(ev: &Event) -> Option<(f32, f32)> {
+pub(crate) fn pointer_at(ev: &Event) -> Option<(f32, f32)> {
     match *ev {
         Event::PointerDown { x, y }
         | Event::PointerMove { x, y }

@@ -28,6 +28,7 @@ const WIDGETS: &[&str] = &[
     "segmented",
     "tabs",
     "overlays",
+    "block_pointer",
     "provide",
     "future_builder",
     "stream_builder",

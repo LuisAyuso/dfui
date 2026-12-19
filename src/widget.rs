@@ -353,9 +353,18 @@ pub struct PaintCx<'a> {
     pub(crate) wake: &'a mut Option<Instant>,
     pub(crate) place: &'a mut bool,
     pub(crate) rebuild: &'a mut bool,
+    pub(crate) scale: f32,
 }
 
 impl PaintCx<'_> {
+    /// Physical pixels per logical px on the display painted to: the window's
+    /// scale factor times [`App::zoom`](crate::App::zoom); 1 off screen. For
+    /// widgets that render their own bitmaps at full resolution, e.g. a page
+    /// of a PDF: a box `w` logical px wide needs `w * cx.scale()` pixels.
+    pub fn scale(&self) -> f32 {
+        self.scale
+    }
+
     /// `f` with this widget's state and the context together, which
     /// `cx.state.get()` can't give: its borrow blocks every `cx` method.
     /// `cx.state` reads as empty inside `f`.
@@ -556,6 +565,7 @@ pub struct EventCx<'a> {
     pub(crate) focus: Option<Keyboard>,
     pub(crate) stop: bool,
     pub(crate) redraw: bool,
+    pub(crate) wake: Option<Instant>,
 }
 
 impl EventCx<'_> {
@@ -608,5 +618,13 @@ impl EventCx<'_> {
 
     pub fn request_redraw(&mut self) {
         self.redraw = true;
+    }
+
+    /// Paint again at `t`, e.g. to fire a long press: note the time on
+    /// pointer down, ask for a frame at `now + delay`, and in `paint` act if
+    /// the pointer is still down. As [`PaintCx::request_frame_at`], but from
+    /// an event, so nothing has to be painted first.
+    pub fn request_frame_at(&mut self, t: Instant) {
+        self.wake = Some(self.wake.map_or(t, |w| w.min(t)));
     }
 }

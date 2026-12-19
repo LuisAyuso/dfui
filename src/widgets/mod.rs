@@ -17,6 +17,7 @@ macro_rules! example {
     };
 }
 
+mod block;
 mod builder;
 mod button;
 mod chip;
@@ -48,6 +49,7 @@ use taffy::{
     Style,
 };
 
+pub use block::{BlockPointer, block_pointer};
 pub use builder::{Builder, Seen, Snapshot, future_builder, stream_builder, watch};
 pub use button::{Button, button};
 pub use chip::{badge, chip, choice_chip};
@@ -162,6 +164,54 @@ pub trait Styled: Sized {
         self.style_mut().max_size.height = LengthPercentageAuto::length(h);
         self
     }
+    /// Upper bound on the width, logical px, e.g. a wrapping [`row()`] that
+    /// should wrap at a column's width instead of growing to its content.
+    fn max_width(mut self, w: f32) -> Self {
+        self.style_mut().max_size.width = LengthPercentageAuto::length(w);
+        self
+    }
+    /// Never wider than the parent's content box. A wrapping [`row()`] in a
+    /// parent sized by its content (say, centered) otherwise grows to fit
+    /// every child on one line and overflows instead of wrapping; give it and
+    /// such parents `max_fill_width`.
+    fn max_fill_width(mut self) -> Self {
+        self.style_mut().max_size.width = LengthPercentageAuto::percent(1.0);
+        self
+    }
+    /// Out of the parent's flow, placed by the `inset_*` modifiers against
+    /// the parent's box, and drawn over the flow children before it: a
+    /// floating toolbar or a badge. Without insets it stays where the flow
+    /// would have put it.
+    fn absolute(mut self) -> Self {
+        self.style_mut().position = taffy::Position::Absolute;
+        self
+    }
+    /// Distance from the parent's top edge for an [`absolute`](Self::absolute) box, logical px.
+    fn inset_top(mut self, p: f32) -> Self {
+        self.style_mut().inset.top = LengthPercentageAuto::length(p);
+        self
+    }
+    /// Distance from the parent's right edge for an [`absolute`](Self::absolute) box, logical px.
+    fn inset_right(mut self, p: f32) -> Self {
+        self.style_mut().inset.right = LengthPercentageAuto::length(p);
+        self
+    }
+    /// Distance from the parent's bottom edge for an [`absolute`](Self::absolute) box, logical px.
+    fn inset_bottom(mut self, p: f32) -> Self {
+        self.style_mut().inset.bottom = LengthPercentageAuto::length(p);
+        self
+    }
+    /// Distance from the parent's left edge for an [`absolute`](Self::absolute) box, logical px.
+    fn inset_left(mut self, p: f32) -> Self {
+        self.style_mut().inset.left = LengthPercentageAuto::length(p);
+        self
+    }
+    /// The same distance from all four of the parent's edges for an
+    /// [`absolute`](Self::absolute) box, logical px; `inset(0.0)` covers the parent.
+    fn inset(mut self, p: f32) -> Self {
+        self.style_mut().inset = taffy::Rect::length(p);
+        self
+    }
     /// Takes the space left along the parent's main axis, and no more: unlike
     /// `grow(1.0)`, the content's size doesn't push the parent. Use it on
     /// every flex box between the window and a [`scroll()`]. In a row, siblings
@@ -234,5 +284,25 @@ mod tests {
         let s = Probe::default().padding(1.0).padding_bottom(5.0).0;
         let (one, five) = (LengthPercentage::length(1.0), LengthPercentage::length(5.0));
         assert_eq!((s.padding.top, s.padding.bottom), (one, five));
+    }
+
+    #[test]
+    fn position_modifiers_write_style() {
+        let s = Probe::default()
+            .absolute()
+            .inset(0.0)
+            .inset_bottom(16.0)
+            .max_width(300.0)
+            .0;
+        let (zero, bottom) = (
+            LengthPercentageAuto::length(0.0),
+            LengthPercentageAuto::length(16.0),
+        );
+        assert_eq!(s.position, taffy::Position::Absolute);
+        assert_eq!((s.inset.top, s.inset.left), (zero, zero));
+        assert_eq!(s.inset.bottom, bottom);
+        assert_eq!(s.max_size.width, LengthPercentageAuto::length(300.0));
+        let s = Probe::default().max_fill_width().0;
+        assert_eq!(s.max_size.width, LengthPercentageAuto::percent(1.0));
     }
 }

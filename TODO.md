@@ -586,12 +586,14 @@ Input:
       to every widget under it, topmost first, until one stops it, and
       `button`/`icon` never stop. A toolbar over a full-screen page turned
       the page on every button tap (and "Prev" undid itself). The app wraps
-      the toolbar in a widget that stops pointer events in its box. Stop in
-      tappables once they handle an event, and/or a `.block_pointer()`
-      modifier (or blocking under any `bg`); document the rule either way.
+      the toolbar in a widget that stops pointer events in its box.
+      `block_pointer(child)` (0.3.1) is that widget, and `apps.md` states
+      the rule. Left: stop in tappables once they handle an event, a
+      behavior change for a minor release.
 - [ ] Gestures in custom widgets: `Tap` is `pub(crate)` and there's no long
-      press or double tap. `EventCx` has no `now` and no `request_frame_at`,
-      and `PaintCx` can't `update` state, so the long press requests a
+      press or double tap. `EventCx::request_frame_at` (0.3.1) now asks
+      for the frame, but `PaintCx` still can't `update` state, so the long
+      press still requests a
       redraw on down, checks the time in `paint`, and fires through an
       `Rc<RefCell>` plus a `Notifier`. A public `Tap` with long press and
       double tap, `EventCx::now`/`request_frame_at`, and updates queued from
@@ -599,14 +601,14 @@ Input:
 - [x] Window app id on Linux: without one GNOME showed the installed app
       as "Unknown" with no dock icon. `App::app_id` (the executable's name
       by default) sets the Wayland app id and the X11 class.
-- [ ] Quit: no API to close the app, so "Close app" and Escape on the root
-      screen call `std::process::exit(0)` and skip teardown. `cx.quit()`.
+- [x] Quit: no API to close the app, so "Close app" and Escape on the root
+      screen called `std::process::exit(0)` and skipped teardown.
+      `dfui::quit()` ends the event loop.
 
 Layout and widgets:
 
-- [ ] Window scale factor isn't public: the page renderer needs physical
-      pixels and guesses 2 (`COMICS_SCALE` overrides). `PaintCx::scale` or
-      `dfui::scale_factor()`.
+- [x] Window scale factor isn't public: the page renderer needed physical
+      pixels and guessed 2. `PaintCx::scale()`.
 - [ ] No viewport size in `view`: one page or two depends on portrait vs
       landscape, so the page widget learns it in `paint`, stores it in a
       cell and notifies, costing a rebuild per rotation. A
@@ -615,10 +617,12 @@ Layout and widgets:
       needed a custom painting widget. `image(..).fit(..)`.
 - [ ] A wrapping `row` in an auto-width centered parent doesn't wrap; it
       overflows the window until `max_size.width = 100%` is set on it and
-      its parent. Clamp to the available width, or add `max_width`.
-- [ ] `Styled` lacks `absolute()`, `inset`/`bottom`, `max_width`; the app
-      edits taffy styles by hand and trips on `min_size`/`max_size` taking
-      `LengthPercentageAuto`, not `Dimension`.
+      its parent. `max_fill_width()` and `max_width` (0.3.1) do it in one
+      call, and `apps.md` says so; clamping by default would change layouts.
+- [x] `Styled` lacked `absolute()`, insets and `max_width`; the app
+      edited taffy styles by hand and tripped on `min_size`/`max_size`
+      taking `LengthPercentageAuto`, not `Dimension`. `absolute`, `inset`,
+      `inset_top`/`_right`/`_bottom`/`_left`, `max_width`, `max_fill_width`.
 - [ ] Content color on a non-accent button: in `button(..).color(Role::Surface)`
       labels and icons keep the `OnAccent` color (dark on a dark surface)
       until each gets `.color(Role::Ink)`. Derive content from the button's

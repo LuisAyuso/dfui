@@ -36,6 +36,10 @@ fn main() { dfui::run(Counter); }
 `view` builds the tree. A plain `fn view() -> Element` works as an app too:
 `dfui::run(view)`. Layout is flexbox: `row`, `column`, and `Styled` methods
 (`gap`, `padding`, `grow`, `fill`, `width`, `align`, `justify`) on any widget.
+`absolute()` with `inset_bottom(..)` and the other `inset_*` floats a box
+over its parent, e.g. a toolbar; a wrapping `row` inside a centered parent
+needs `max_fill_width()` on both, or it grows past the window instead of
+wrapping. `dfui::quit()` closes the app, e.g. from an Exit button.
 
 ## State: pick one of three
 
@@ -85,6 +89,7 @@ app fast in [performance.md](performance.md#writing-a-fast-app).
 | Sizes that match dfui's | `tokens::text`, `tokens::radius`, `tokens::motion`, `tokens::CONTROL_HEIGHT` |
 | A pulsing marker | `container(..).pulse(period)` |
 | Screens with a header and Back | `page`, `on_back` |
+| A toolbar or panel over something tappable | `block_pointer(child)`: taps go to every widget under the pointer until one stops them, and buttons don't |
 | Dialogs, menus, sheets | `dialog`, `drawer` (modal, left), `bottom_sheet`, `snackbar`, `tooltip`, `popup` |
 | A detail panel beside a list | `side_panel(child, width)`, not modal, over the right edge of its parent |
 | Images and icons | `image`, `icon`, the `icons` module, `svg2path` for your own |
@@ -103,6 +108,9 @@ For a custom widget, keep an `Animated<T>` in its state, call
 `to(target, now, duration, ease)` while painting, and `cx.request_frame()`
 while `running(now)`. Nothing redraws when nothing changes, so an idle app
 uses no CPU.
+`cx.request_frame_at(t)`, from `paint` or from an event, paints again at
+`t`, e.g. for a long press; `PaintCx::scale()` gives physical px per
+logical px for bitmaps rendered to fit a box.
 
 ## Theme
 

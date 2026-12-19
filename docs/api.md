@@ -47,6 +47,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `App::theme(&self) -> Theme`: Colors for the whole app, read every frame.
 - `App::background(&self) -> Color`: Window background, read every frame.
 - `App::title(&self) -> String`: Desktop window title, read when the window opens.
+- `App::app_id(&self) -> String`: The window's application id on Linux (Wayland app id, X11 class), read when the window opens.
 - `App::size(&self) -> Option<(f32, f32)>`: Inner size of the desktop window in logical px, read when it opens; `None` leaves it to the system.
 - `App::fullscreen(&self) -> bool`: Opens the desktop window borderless fullscreen, e.g. for a TV.
 - `App::decorations(&self) -> bool`: Gives the desktop window a title bar and border, read when it opens; false for a kiosk or a window that draws its own.
@@ -153,6 +154,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 
 ### src/runtime/mod.rs
 
+- `fn quit()`: Closes the app once the current event or update is handled, as closing the window does: the event loop ends and [`run`](crate::run) returns, so values it owns are dropped, unlike `std::process::exit`.
 - `fn insets() -> [f32; 4]`: The system bars' insets over the window, logical px: top, right, bottom, left.
 
 ### src/runtime/task.rs
@@ -234,6 +236,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Scope::get<T: 'static>(&self) -> Option<&'a T>`: The nearest ancestor-provided `T`.
 - `struct BuildCx<'a>`
 - `struct PaintCx<'a>`
+- `PaintCx::scale(&self) -> f32`: Physical pixels per logical px on the display painted to: the window's scale factor times [`App::zoom`](crate::App::zoom); 1 off screen.
 - `PaintCx::with_state<T: Default + 'static, R>(&mut self, f: impl FnOnce(&mut T, &mut Self) -> R) -> R`: `f` with this widget's state and the context together, which `cx.state.get()` can't give: its borrow blocks every `cx` method.
 - `PaintCx::color(&self, ink: impl Into<crate::Ink>) -> Color`: `ink` in this widget's theme.
 - `PaintCx::request_rebuild(&mut self)`: Rebuild this widget's subtree after this frame, for widgets that build their children from what is on screen (a virtualized list scrolled past the rows it built).
@@ -261,6 +264,12 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `EventCx::focus(&mut self, keyboard: Keyboard)`: Take keyboard focus; on touch devices this shows the given soft keyboard.
 - `EventCx::stop(&mut self)`: Don't offer this event to ancestors.
 - `EventCx::request_redraw(&mut self)`
+- `EventCx::request_frame_at(&mut self, t: Instant)`: Paint again at `t`, e.g. to fire a long press: note the time on pointer down, ask for a frame at `now + delay`, and in `paint` act if the pointer is still down.
+
+### src/widgets/block.rs
+
+- `struct BlockPointer`: Keeps pointer events in its box from reaching what lies under it.
+- `fn block_pointer(child: impl Into<Element>) -> BlockPointer`: `child`, with pointer events in its box stopped from reaching what's under it; see [`BlockPointer`].
 
 ### src/widgets/builder.rs
 
@@ -357,6 +366,14 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Styled::min_width(self, w: f32) -> Self`: Lower bound on the width, logical px; `min_width(0.0)` lets a flex child shrink below its content.
 - `Styled::min_height(self, h: f32) -> Self`: Lower bound on the height, logical px; `min_height(0.0)` lets a flex child shrink below its content.
 - `Styled::max_height(self, h: f32) -> Self`: Upper bound on the height, logical px, e.g. a [`scroll()`] that grows with its content up to a point.
+- `Styled::max_width(self, w: f32) -> Self`: Upper bound on the width, logical px, e.g. a wrapping [`row()`] that should wrap at a column's width instead of growing to its content.
+- `Styled::max_fill_width(self) -> Self`: Never wider than the parent's content box.
+- `Styled::absolute(self) -> Self`: Out of the parent's flow, placed by the `inset_*` modifiers against the parent's box, and drawn over the flow children before it: a floating toolbar or a badge.
+- `Styled::inset_top(self, p: f32) -> Self`: Distance from the parent's top edge for an [`absolute`](Self::absolute) box, logical px.
+- `Styled::inset_right(self, p: f32) -> Self`: Distance from the parent's right edge for an [`absolute`](Self::absolute) box, logical px.
+- `Styled::inset_bottom(self, p: f32) -> Self`: Distance from the parent's bottom edge for an [`absolute`](Self::absolute) box, logical px.
+- `Styled::inset_left(self, p: f32) -> Self`: Distance from the parent's left edge for an [`absolute`](Self::absolute) box, logical px.
+- `Styled::inset(self, p: f32) -> Self`: The same distance from all four of the parent's edges for an [`absolute`](Self::absolute) box, logical px; `inset(0.0)` covers the parent.
 - `Styled::fill(self) -> Self`: Takes the space left along the parent's main axis, and no more: unlike `grow(1.0)`, the content's size doesn't push the parent.
 - `Styled::fill_width(self) -> Self`: As wide as the parent's content box, whatever the flex direction.
 - `Styled::align(self, a: AlignItems) -> Self`: Places children on the cross axis: across a row, along a column.

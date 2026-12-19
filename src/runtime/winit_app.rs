@@ -128,6 +128,10 @@ impl<A: App> ApplicationHandler for Runtime<A> {
 
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
         self.flush_input();
+        if super::quit_requested() {
+            el.exit();
+            return;
+        }
         // Not in `user_event`: X11 drains those until none are left, so a wake
         // sent while handling one would starve redraws.
         if self.loop_waker.as_ref().is_some_and(|w| w.pending()) {

@@ -2255,3 +2255,173 @@ mod unscrolled {
         }
     }
 }
+
+struct Quitter;
+
+impl App for Quitter {
+    fn view(&self) -> Element {
+        button(text("Quit"))
+            .on_click(|_| crate::quit())
+            .height(40.0)
+            .into()
+    }
+}
+
+#[test]
+fn quit_is_requested_once_after_a_tap() {
+    let mut rt = Runtime::new(Quitter);
+    rt.viewport = (200.0, 200.0);
+    rt.relayout();
+    assert!(!super::quit_requested());
+    rt.dispatch(Event::PointerDown { x: 10.0, y: 10.0 });
+    rt.dispatch(Event::PointerUp { x: 10.0, y: 10.0 });
+    assert!(super::quit_requested());
+    assert!(!super::quit_requested(), "cleared once seen");
+}
+
+#[derive(Clone, Default)]
+struct ScaleProbe(Rc<Cell<f32>>);
+
+impl Widget for ScaleProbe {
+    fn style(&self) -> taffy::Style {
+        taffy::Style {
+            size: taffy::Size::from_lengths(10.0, 10.0),
+            ..taffy::Style::default()
+        }
+    }
+    fn paint(&self, cx: &mut PaintCx) {
+        self.0.set(cx.scale());
+    }
+}
+
+struct Scaled(ScaleProbe);
+
+impl App for Scaled {
+    fn view(&self) -> Element {
+        Element::new(self.0.clone())
+    }
+}
+
+#[test]
+fn paint_sees_the_scale_factor() {
+    let probe = ScaleProbe::default();
+    let mut rt = Runtime::new(Scaled(probe.clone()));
+    rt.viewport = (200.0, 200.0);
+    rt.relayout();
+    rt.scene(&mut false);
+    // No window here, so one physical pixel per logical px.
+    assert_eq!(probe.0.get(), 1.0);
+}
+
+/// Asks for a frame 500 ms after pointer down and records when it paints.
+#[derive(Clone, Default)]
+struct LongPress {
+    down: Rc<Cell<Option<Instant>>>,
+    painted: Rc<RefCell<Vec<Instant>>>,
+}
+
+impl Widget for LongPress {
+    fn style(&self) -> taffy::Style {
+        taffy::Style {
+            size: taffy::Size::from_lengths(100.0, 100.0),
+            ..taffy::Style::default()
+        }
+    }
+    fn paint(&self, cx: &mut PaintCx) {
+        self.painted.borrow_mut().push(cx.now);
+    }
+    fn event(&self, ev: &Event, cx: &mut crate::widget::EventCx) {
+        if let Event::PointerDown { .. } = ev {
+            self.down.set(Some(cx.now));
+            cx.request_frame_at(cx.now + Duration::from_millis(500));
+        }
+    }
+}
+
+struct Pressing(LongPress);
+
+impl App for Pressing {
+    fn view(&self) -> Element {
+        Element::new(self.0.clone())
+    }
+}
+
+#[test]
+fn a_frame_asked_for_in_an_event_paints_when_due() {
+    let w = LongPress::default();
+    let mut b = crate::Bench::new(Pressing(w.clone()), (200.0, 200.0));
+    b.event(Event::PointerDown { x: 10.0, y: 10.0 });
+    let down = w.down.get().expect("pointer down reached the widget");
+    w.painted.borrow_mut().clear();
+    b.advance(Duration::from_millis(400));
+    let due = down + Duration::from_millis(500);
+    assert!(
+        w.painted.borrow().iter().all(|&t| t < due),
+        "not before it's due"
+    );
+    b.advance(Duration::from_millis(200));
+    assert!(
+        w.painted.borrow().iter().any(|&t| t >= due),
+        "painted once due"
+    );
+    // Not again: the request was used up.
+    w.painted.borrow_mut().clear();
+    b.advance(Duration::from_secs(5));
+    assert!(
+        w.painted.borrow().len() <= 1,
+        "{:?}",
+        w.painted.borrow().len()
+    );
+}
+
+/// A button floating over a full-window tappable, as a toolbar over a page.
+struct Floating(bool);
+
+impl App for Floating {
+    fn view(&self) -> Element {
+        let shielded = self.0;
+        stateful(move |_: &(i32, i32), h| {
+            let bar: Element = button(text("Next"))
+                .on_click(h.with(|s| s.0 += 1))
+                .height(40.0)
+                .into();
+            let bar = match shielded {
+                true => crate::widgets::block_pointer(bar).into(),
+                false => bar,
+            };
+            column([
+                button(spacer())
+                    .on_click(h.with(|s| s.1 += 1))
+                    .fill()
+                    .into(),
+                crate::widgets::container(bar)
+                    .absolute()
+                    .inset_top(0.0)
+                    .inset_left(0.0)
+                    .into(),
+            ])
+            .fill()
+        })
+        .into()
+    }
+}
+
+#[test]
+fn block_pointer_keeps_taps_from_what_is_under_it() {
+    for (shielded, page_taps) in [(false, 1), (true, 0)] {
+        let mut rt = Runtime::new(Floating(shielded));
+        rt.viewport = (200.0, 200.0);
+        rt.relayout();
+        rt.dispatch(Event::PointerDown { x: 10.0, y: 10.0 });
+        rt.dispatch(Event::PointerUp { x: 10.0, y: 10.0 });
+        assert_eq!(
+            *root::<(i32, i32), _>(&mut rt),
+            (1, page_taps),
+            "shielded: {shielded}"
+        );
+        // Outside the bar the page still gets taps.
+        rt.dispatch(Event::PointerDown { x: 150.0, y: 150.0 });
+        rt.dispatch(Event::PointerUp { x: 150.0, y: 150.0 });
+        assert_eq!(root::<(i32, i32), _>(&mut rt).1, page_taps + 1);
+    }
+}
