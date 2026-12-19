@@ -73,6 +73,16 @@ pub trait App: 'static {
     fn title(&self) -> String {
         "dfui".into()
     }
+    /// The window's application id on Linux (Wayland app id, X11 class),
+    /// read when the window opens. Desktops match it to the `.desktop` file
+    /// of that name (or its `StartupWMClass`) for the dock icon and name.
+    /// The executable's name by default.
+    fn app_id(&self) -> String {
+        std::env::current_exe()
+            .ok()
+            .and_then(|p| p.file_stem().map(|s| s.to_string_lossy().into_owned()))
+            .unwrap_or_else(|| "dfui".into())
+    }
     /// Inner size of the desktop window in logical px, read when it opens;
     /// `None` leaves it to the system.
     fn size(&self) -> Option<(f32, f32)> {

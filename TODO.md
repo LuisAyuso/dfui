@@ -596,6 +596,9 @@ Input:
       `Rc<RefCell>` plus a `Notifier`. A public `Tap` with long press and
       double tap, `EventCx::now`/`request_frame_at`, and updates queued from
       `PaintCx` would keep such state in `stateful`.
+- [x] Window app id on Linux: without one GNOME showed the installed app
+      as "Unknown" with no dock icon. `App::app_id` (the executable's name
+      by default) sets the Wayland app id and the X11 class.
 - [ ] Quit: no API to close the app, so "Close app" and Escape on the root
       screen call `std::process::exit(0)` and skip teardown. `cx.quit()`.
 

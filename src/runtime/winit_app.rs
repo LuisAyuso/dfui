@@ -69,6 +69,13 @@ impl<A: App> ApplicationHandler for Runtime<A> {
                     .fullscreen()
                     .then_some(winit::window::Fullscreen::Borderless(None)),
             );
+        #[cfg(target_os = "linux")]
+        {
+            // Sets the Wayland app id; X11 reads the same name for WM_CLASS.
+            use winit::platform::wayland::WindowAttributesExtWayland;
+            let id = self.app.app_id();
+            attrs = attrs.with_name(id.clone(), id);
+        }
         #[cfg(not(target_arch = "wasm32"))]
         if let Some((w, h)) = self.app.size() {
             attrs = attrs.with_inner_size(winit::dpi::LogicalSize::new(w, h));
