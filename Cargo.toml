@@ -51,10 +51,10 @@ members = [
 
 # dfui and its sibling crates release together from one `v*` tag; bump both lines.
 [workspace.package]
-version = "0.3.1"
+version = "0.3.2"
 
 [workspace.dependencies]
-dfui = { path = ".", version = "0.3.1" }
+dfui = { path = ".", version = "0.3.2" }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 wgpu = "30"
