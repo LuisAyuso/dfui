@@ -40,9 +40,10 @@ mod insets_cell {
         pub(super) static WINDOW: std::cell::Cell<(f32, f32)> = const { std::cell::Cell::new((0.0, 0.0)) };
         /// Whether a build read `WINDOW` since the last full rebuild.
         pub(super) static WINDOW_READ: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+        pub(super) static FULLSCREEN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     }
 }
-use insets_cell::{INSETS, QUIT, WINDOW, WINDOW_READ};
+use insets_cell::{FULLSCREEN, INSETS, QUIT, WINDOW, WINDOW_READ};
 
 /// Closes the app once the current event or update is handled, as closing the
 /// window does: the event loop ends and [`run`](crate::run) returns, so values
@@ -56,6 +57,13 @@ pub fn quit() {
 /// Whether [`quit`] was called since the last check; clears it.
 pub(crate) fn quit_requested() -> bool {
     QUIT.replace(false)
+}
+
+/// Whether the desktop window is fullscreen now; views rebuild when it
+/// changes, from [`App::fullscreen`] or the window manager. Always false on
+/// the web and Android.
+pub fn fullscreen() -> bool {
+    FULLSCREEN.get()
 }
 
 /// The system bars' insets over the window, logical px: top, right, bottom,
@@ -521,6 +529,7 @@ impl<A: App> Runtime<A> {
             self.viewport = (w as f32 / s, h as f32 / s);
             self.renderer = Some(r);
             self.update_insets();
+            self.update_fullscreen();
             self.redraw();
         }
     }
@@ -617,6 +626,18 @@ impl<A: App> Runtime<A> {
         }
     }
 
+    fn update_fullscreen(&mut self) {
+        let Some(r) = &self.renderer else {
+            return;
+        };
+        let on = r.window().fullscreen();
+        if on != FULLSCREEN.get() {
+            FULLSCREEN.set(on);
+            // Views may show or hide a fullscreen toggle.
+            self.rebuild_due = true;
+        }
+    }
+
     /// The window's new size, physical px; laid out at the next
     /// [`flush_input`](Self::flush_input), as a drag sends several a frame.
     fn resized(&mut self, w: u32, h: u32) {
@@ -634,6 +655,7 @@ impl<A: App> Runtime<A> {
         }
         self.viewport = (w as f32 / scale, h as f32 / scale);
         self.update_insets();
+        self.update_fullscreen();
         self.redraw();
     }
 

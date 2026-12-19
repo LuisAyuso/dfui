@@ -56,6 +56,10 @@ impl Host for Arc<Window> {
     fn refresh_mhz(&self) -> Option<u32> {
         self.current_monitor()?.refresh_rate_millihertz()
     }
+    #[cfg(not(target_arch = "wasm32"))]
+    fn fullscreen(&self) -> bool {
+        Window::fullscreen(self).is_some()
+    }
     fn set_fullscreen(&self, on: bool) {
         Window::set_fullscreen(self, on.then_some(Fullscreen::Borderless(None)));
     }

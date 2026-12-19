@@ -114,6 +114,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Host::request_redraw(&self)`: Asks the backend to call [`Driver::paint`](crate::platform::Driver::paint) soon.
 - `Host::pre_present(&self)`: Called right before a frame is presented.
 - `Host::refresh_mhz(&self) -> Option<u32>`: The display's refresh rate, for pacing animation frames.
+- `Host::fullscreen(&self) -> bool`
 - `Host::set_fullscreen(&self, _on: bool)`
 - `Host::set_ime(&self, _keyboard: Option<crate::widget::Keyboard>)`: Shows the given soft keyboard, or hides it.
 - `Host::set_ime_area(&self, _rect: Rect)`: Where the focused text field's caret is, physical px, so an input method's candidate window opens beside it.
@@ -193,6 +194,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 ### src/runtime/mod.rs
 
 - `fn quit()`: Closes the app once the current event or update is handled, as closing the window does: the event loop ends and [`run`](crate::run) returns, so values it owns are dropped, unlike `std::process::exit`.
+- `fn fullscreen() -> bool`: Whether the desktop window is fullscreen now; views rebuild when it changes, from [`App::fullscreen`] or the window manager.
 - `fn insets() -> [f32; 4]`: The system bars' insets over the window, logical px: top, right, bottom, left.
 - `fn window_size() -> (f32, f32)`: The window's size, logical px, for a view that changes with it, e.g. one page in portrait and two in landscape.
 

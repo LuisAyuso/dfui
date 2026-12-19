@@ -853,6 +853,9 @@ pub trait Host {
     fn refresh_mhz(&self) -> Option<u32> {
         None
     }
+    fn fullscreen(&self) -> bool {
+        false
+    }
     fn set_fullscreen(&self, _on: bool) {}
     /// Shows the given soft keyboard, or hides it.
     fn set_ime(&self, _keyboard: Option<crate::widget::Keyboard>) {}

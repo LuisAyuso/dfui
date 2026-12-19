@@ -31,9 +31,8 @@ pub use render::{Bitmap, Color, Filter, Fit, Pixels, Placer, Radius, Rect, Shado
 pub use runtime::Embedded;
 #[cfg(not(target_arch = "wasm32"))]
 pub use runtime::platform;
-pub use runtime::quit;
 pub use runtime::task::{Notifier, Sleep, sleep};
-pub use runtime::{Bench, insets, window_size};
+pub use runtime::{Bench, fullscreen, insets, quit, window_size};
 pub use source::{Cache, Latest, cached, polled};
 #[cfg(not(target_arch = "wasm32"))]
 pub use source::{Wanted, blocking};
