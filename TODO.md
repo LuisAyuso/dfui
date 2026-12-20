@@ -4,10 +4,7 @@ Open work by topic. Done items live in the git log; the few kept at the end
 record a measurement or a rejected idea, so nobody redoes them. Findings from
 apps are written as "an app": don't name private apps here.
 
-Baseline (Pixel 10a, Mali-G715, release build): bench screen of 64dp text at
-60 fps, ~5.1 ms GPU / ~2.2 ms CPU per frame; normal demo screen ~4.5 ms GPU.
-At 120 Hz (full redraws forced): bench ~3.2 ms GPU / ~1.8 ms CPU, demo
-screen ~2.6 ms GPU; the GPU likely clocks higher at 120 Hz.
+Current performance numbers are in `docs/performance.md`.
 
 ## Release plan
 
@@ -15,8 +12,8 @@ screen ~2.6 ms GPU; the GPU likely clocks higher at 120 Hz.
   Android-specific issues wait (see *Android and platform*).
 - **0.4.1** extends the API: new widgets, modifiers and options. Additive
   only: nothing that compiles on 0.4.0 changes behavior.
-- **0.4.2** is performance, fully compatible, measured on all three
-  benchmark layers before and after.
+- **0.4.2** is performance, fully compatible. Released; open performance
+  work is under *Performance* below.
 
 Every change notes a breaking one in `CHANGELOG.md` as it lands.
 
@@ -96,35 +93,6 @@ Additive API, each hit by an app.
 - [x] `opacity(a, child)` (was: opacity of a subtree, animated or not): an article page "faded in" under
       a paper-colored cover; `pulse` fades only the container's own fill.
 
-## 0.4.2: performance
-
-Compatible only. Each item is measured on the local benches first, then on
-gui-bench and uibench (see *Benchmarks*).
-
-- [x] `table` re-sorts its last order, one pass while it holds: 2.6 → 1.4 ms
-      sorted at 100 000, against 0.63 unsorted (was: sorts the whole model
-      on every rebuild).
-- [ ] List frames still O(n): reading every key to spot a change and the
-      height prefix sum (~0.5 ms at 100 000). Needs a change version on
-      `ListModel` and summed heights.
-- [ ] A redraw with nothing rebuilt walks all nodes (7.5 ms at 33k), and
-      per-row cost grows with size (13 → 23 → 27 µs at 300 → 1000 → 3000
-      rows on gui-bench): skip subtrees outside the viewport.
-- [ ] Layout still copies every node's box after a rebuild, and placement
-      places every node (about 1.5 ms together at 33k); pointer moves still
-      place every node (flat, about 1 ms at 33k).
-- [ ] Resize at 1000 rows: 12 ms CPU a frame on gui-bench. `frame/resize`
-      at 1000 cards went 7.5 → 4.3 ms once `walk_to` reached nodes by parent
-      links instead of scanning siblings; the rest is taffy relaying out
-      every node, and labels that don't wrap could keep their size.
-- [x] Rows that leave and come back (a search, a page switch) were laid out
-      from scratch, about ten measures per label: their taffy nodes are now
-      kept detached, up to the largest tree's count. `frame/filter` at 1000
-      12.4 → 1.4 ms.
-- [ ] Heap grows ~25 KB per row (11 nodes): 14 → 88 MB from 30 to 3000 rows.
-- [x] Word cache limits: words over 64 bytes skip the cache, and a test
-      covers the clear when full.
-
 ## Later API candidates
 
 Open 0.4.1 candidates, each hit by an app; pick by demand and keep each
@@ -184,9 +152,9 @@ Three layers, from cheapest to closest to a real app:
 - [x] gui-bench is forked with `apps/dfui` on dfui 0.3.2 (`main` and a `dfui`
       branch for an upstream PR). Upstream has no license file: ask before
       offering more than the fork.
-- [ ] Move both to dfui 0.4 once it's released.
-- [ ] Rerun both after 0.4.0 and again after 0.4.2; record the numbers in
-      `docs/performance.md`.
+- [x] Move both to dfui 0.4 once it's released.
+- [x] gui-bench rerun for 0.4.2; numbers in `docs/performance.md`.
+- [ ] Rerun uibench on 0.4.2.
 
 # Backlog
 
@@ -361,6 +329,21 @@ From `docs/design-rules.md`, measured with `cargo test -p dfui audit --
       out of Bevy picking.
 
 ## Performance
+
+- [ ] List frames still O(n): reading every key to spot a change and the
+      height prefix sum (~0.5 ms at 100 000). Needs a change version on
+      `ListModel` and summed heights.
+- [ ] A redraw with nothing rebuilt walks all nodes (7.5 ms at 33k), and
+      per-row cost grows with size (13 → 23 → 27 µs at 300 → 1000 → 3000
+      rows on gui-bench): skip subtrees outside the viewport.
+- [ ] Layout still copies every node's box after a rebuild, and placement
+      places every node (about 1.5 ms together at 33k); pointer moves still
+      place every node (flat, about 1 ms at 33k).
+- [ ] Resize: 11 ms CPU a frame at 1000 rows on gui-bench, taffy relaying
+      out every node; labels that don't wrap could keep their size.
+- [ ] Heap grows ~25 KB per row (11 nodes): 14 → 88 MB from 30 to 3000 rows.
+- [ ] Reordering rows (a sort) costs a full rebuild: 15 ms at 1000 rows on
+      gui-bench, `frame/sort`. Move kept rows instead of rebuilding them.
 
 Current numbers are in `docs/performance.md`. Run variants alternately,
 especially on the phone: it warms up, and a second run read up to +36%

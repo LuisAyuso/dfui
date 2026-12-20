@@ -10,7 +10,7 @@
   from Bézier outlines, or an app-provided bitmap. No texture atlases, no
   tessellation.
 - Mobile first: Android via `android-activity`, edge-to-edge with system bar
-  insets, 60 fps on a mid-range Mali GPU (baseline numbers in `TODO.md`).
+  insets, 60 fps on a mid-range Mali GPU (numbers in `performance.md`).
 - Small: few dependencies (wgpu, winit, taffy, read-fonts, harfrust), little code.
 
 ## Frame loop

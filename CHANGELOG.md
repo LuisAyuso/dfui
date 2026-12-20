@@ -3,7 +3,7 @@
 What changed in each release, breaking changes first. Releases before 0.4
 are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 
-## Unreleased (0.4.2)
+## 0.4.2 (2026-12-20)
 
 ### Performance
 
@@ -14,8 +14,16 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 - Rows and pages that leave the tree keep their layout for a while, so a
   search that hides rows and brings them back, or a switch back to a page,
   skips measuring them again: hiding and showing 1000 cards 12.4 → 1.4 ms.
+- Layout no longer allocates per node to compare children, so a rebuild
+  of 1000 cards is about 10% cheaper.
 - Words over 64 bytes, such as URLs, are shaped without caching, so the
   word cache stays bounded in bytes.
+
+### Other
+
+- Kept layout nodes cost memory: up to the largest tree's node count is
+  held beside the live one.
+- `docs/performance.md` holds only current numbers, gui-bench's included.
 
 ## 0.4.1 (2026-12-20)
 
