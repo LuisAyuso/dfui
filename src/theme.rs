@@ -49,6 +49,34 @@ impl Default for Theme {
     }
 }
 
+impl Theme {
+    /// A theme from its four main colors, light or dark, with the rest worked
+    /// out from them so text and control edges stay readable on both grounds.
+    pub fn from_colors(background: Color, surface: Color, ink: Color, accent: Color) -> Theme {
+        // The ink mix nearest the background that still reaches `min` on both grounds.
+        let toward_ink = |min: f32| {
+            (1..=20)
+                .map(|i| background.mix(ink, i as f32 / 20.0))
+                .find(|c| c.contrast(background) >= min && c.contrast(surface) >= min)
+                .unwrap_or(ink)
+        };
+        Theme {
+            background,
+            surface,
+            ink,
+            muted: toward_ink(4.5),
+            accent,
+            on_accent: accent.readable(background, ink),
+            selected: surface.mix(accent, 0.12),
+            track: background.mix(ink, 0.18),
+            outline: toward_ink(3.0),
+            divider: background.mix(ink, 0.14),
+            inverse: ink,
+            on_inverse: background,
+        }
+    }
+}
+
 /// A [`Theme`] color by name, resolved where the widget is painted.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Role {
@@ -155,6 +183,30 @@ mod tests {
             ("accent/track", t.accent, t.track),
         ] {
             assert!(fg.contrast(bg) >= 3.0, "{name}: {}", fg.contrast(bg));
+        }
+    }
+
+    #[test]
+    fn a_theme_from_dark_colors_stays_readable() {
+        let t = Theme::from_colors(
+            Color::hex(0x15171c),
+            Color::hex(0x1f2229),
+            Color::hex(0xe6e8ee),
+            Color::hex(0x5b86ff),
+        );
+        for (name, fg, bg, min) in [
+            ("muted/surface", t.muted, t.surface, 4.5),
+            ("ink/selected", t.ink, t.selected, 4.5),
+            ("on_accent/accent", t.on_accent, t.accent, 4.5),
+            ("on_inverse/inverse", t.on_inverse, t.inverse, 4.5),
+            ("outline/background", t.outline, t.background, 3.0),
+            ("outline/surface", t.outline, t.surface, 3.0),
+        ] {
+            assert!(fg.contrast(bg) >= min, "{name}: {}", fg.contrast(bg));
+        }
+        // Fills stay close to the dark ground, unlike the light defaults.
+        for (name, c) in [("selected", t.selected), ("track", t.track), ("divider", t.divider)] {
+            assert!(c.contrast(t.background) < 2.0, "{name} too bright: {c:?}");
         }
     }
 }

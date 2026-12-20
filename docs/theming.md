@@ -14,17 +14,20 @@ by building a `Theme`.
 impl App for MyApp {
     fn view(&self) -> Element { /* ... */ }
     fn theme(&self) -> Theme {
-        Theme {
-            background: Color::hex(0x14130f),
-            surface: Color::hex(0x24211b),
-            ink: Color::hex(0xf4efe2),
-            accent: Color::hex(0xe0b44c),
-            on_accent: Color::hex(0x14130f),
-            ..Theme::default()
-        }
+        Theme::from_colors(
+            Color::hex(0x14130f), // background
+            Color::hex(0x24211b), // surface
+            Color::hex(0xf4efe2), // ink
+            Color::hex(0xe0b44c), // accent
+        )
     }
 }
 ```
+
+`Theme::from_colors` works out the other eight roles from these four:
+muted text and outlines at the lightest ink mix that still reaches 4.5:1 and
+3:1, fills mixed a little toward ink or accent, and the inverse pair
+swapped. Change a single role with `Theme { muted: c, ..Theme::from_colors(..) }`.
 
 ### Roles
 

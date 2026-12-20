@@ -142,9 +142,12 @@ logical px for bitmaps rendered to fit a box.
 `theme(store.lock().dark)`:
 
 ```rust,ignore
-Theme { background: Color::hex(0x15171c), surface: Color::hex(0x1f2229),
-        ink: Color::hex(0xe6e8ee), accent: Color::hex(0x5b86ff), ..Theme::default() }
+Theme::from_colors(Color::hex(0x15171c), Color::hex(0x1f2229),
+                   Color::hex(0xe6e8ee), Color::hex(0x5b86ff))
 ```
+
+`from_colors` (background, surface, ink, accent) works out the other roles.
+`..Theme::default()` would fill them with the light defaults instead.
 
 Widgets take roles (`Role::Accent`, `Role::Muted`, ...) or plain colors.
 `docs/theming.md` has the details.

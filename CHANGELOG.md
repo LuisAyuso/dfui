@@ -43,6 +43,9 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 
 ### Added
 
+- `Theme::from_colors(background, surface, ink, accent)`: works out the
+  other roles, so a dark theme no longer keeps light menus, tracks and
+  outlines from `..Theme::default()`.
 - `OneOf2`..`OneOf4`: arms of a `match` that hold the same widget type each
   keep their own state.
 - `offstage(hidden, child)`: keeps a hidden child's state, tasks and scroll
