@@ -116,6 +116,7 @@ impl<A: App> Embedded<A> {
         if self.wake.pending() {
             self.rt.woken();
         }
+        self.rt.fire_timers();
         let (scene, spans) = self.rt.scene(&mut false);
         self.rt.rebuild_if_due();
         self.gpu

@@ -18,16 +18,103 @@ pub(crate) type Handler = Box<dyn Fn(&mut EventCx)>;
 const FADE: Duration = tokens::motion::SHORT;
 const FIRST_FRAME: Duration = Duration::from_millis(8);
 
-/// Press and hover tracking shared by tappable widgets.
+use tokens::gesture::{DOUBLE_TAP, LONG_PRESS, SLOP};
+
+/// Press and hover tracking for tappable widgets, public for custom ones:
+/// keep one in the widget's state and pass it each event with
+/// [`gesture`](Tap::gesture).
 #[derive(Default)]
-pub(crate) struct Tap {
-    pub pressed: bool,
-    pub hovered: bool,
+pub struct Tap {
+    pub(crate) pressed: bool,
+    pub(crate) hovered: bool,
+    /// Where and when the current press started.
+    down: Option<(web_time::Instant, f32, f32)>,
+    long_fired: bool,
+    /// The last tap, for spotting a double tap.
+    last: Option<(web_time::Instant, f32, f32)>,
+}
+
+/// What a [`Tap`] recognized.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Gesture {
+    /// Pressed and released inside, without moving away or holding long.
+    Tap,
+    /// A second tap soon after and near the first; the first was reported
+    /// as a `Tap` already.
+    DoubleTap,
+    /// Held still for half a second; its release is no tap.
+    LongPress,
 }
 
 impl Tap {
+    /// Whether the pointer is down on the widget.
+    pub fn pressed(&self) -> bool {
+        self.pressed
+    }
+
+    /// Whether the pointer is over the widget.
+    pub fn hovered(&self) -> bool {
+        self.hovered
+    }
+
+    /// Feeds `ev` and returns the gesture it completes. Asks for the
+    /// [`Event::Timer`] a long press needs, and keeps the press and its
+    /// release from widgets under this one, as buttons do.
+    pub fn gesture(&mut self, ev: &Event, cx: &mut EventCx) -> Option<Gesture> {
+        let now = cx.now;
+        match *ev {
+            Event::PointerDown { x, y } if cx.hit(x, y) => {
+                (self.pressed, self.long_fired) = (true, false);
+                self.down = Some((now, x, y));
+                cx.wake_at(now + LONG_PRESS);
+                cx.claim();
+                None
+            }
+            Event::PointerMove { x, y } => {
+                self.hovered = cx.hit(x, y);
+                if self.down.is_some_and(|d| (x - d.1).hypot(y - d.2) > SLOP) {
+                    (self.pressed, self.down) = (false, None);
+                }
+                None
+            }
+            Event::Timer => {
+                let due = self.down.is_some_and(|d| now >= d.0 + LONG_PRESS);
+                if self.pressed && !self.long_fired && due {
+                    self.long_fired = true;
+                    return Some(Gesture::LongPress);
+                }
+                None
+            }
+            Event::PointerUp { x, y } => {
+                let tapped = std::mem::take(&mut self.pressed) && cx.hit(x, y) && !self.long_fired;
+                self.down = None;
+                if !tapped {
+                    return None;
+                }
+                cx.claim();
+                let double = self.last.take().is_some_and(|l| {
+                    now <= l.0 + DOUBLE_TAP && (x - l.1).hypot(y - l.2) <= SLOP * 2.0
+                });
+                if double {
+                    return Some(Gesture::DoubleTap);
+                }
+                self.last = Some((now, x, y));
+                Some(Gesture::Tap)
+            }
+            Event::Cancel => {
+                *self = Tap::default();
+                None
+            }
+            Event::Leave => {
+                self.hovered = false;
+                None
+            }
+            _ => None,
+        }
+    }
+
     /// Returns whether `ev` completes a tap: pressed and released inside.
-    pub fn event(&mut self, ev: &Event, cx: &EventCx) -> bool {
+    pub(crate) fn event(&mut self, ev: &Event, cx: &EventCx) -> bool {
         let hit = match *ev {
             Event::PointerDown { x, y }
             | Event::PointerMove { x, y }
@@ -46,7 +133,7 @@ impl Tap {
     }
     /// Feeds `ev` to the [`Tap`] that `field` finds in the widget's state `S`.
     /// Returns whether a tap completed and whether its look changed.
-    pub fn feed<S: Default + 'static>(
+    pub(crate) fn feed<S: Default + 'static>(
         ev: &Event,
         cx: &mut EventCx,
         field: fn(&mut S) -> &mut Tap,

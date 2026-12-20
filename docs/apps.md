@@ -134,6 +134,11 @@ as the value changes.
 
 Most widgets animate on their own: `progress` eases, `toggle` and
 `checkbox` slide, overlays slide, `list` animates inserts and moves by key.
+A custom widget that takes taps keeps a `Tap` in its state and passes each
+event to `tap.gesture(ev, cx)`, which returns `Gesture::Tap`, `DoubleTap`
+or `LongPress`; `cx.wake_at(t)` sends it an `Event::Timer` at `t` for
+timeouts of its own.
+
 For a custom widget, keep an `Animated<T>` in its state, call
 `to(target, now, duration, ease)` while painting, and `cx.request_frame()`
 while `running(now)`. Nothing redraws when nothing changes, so an idle app

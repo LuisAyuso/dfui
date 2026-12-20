@@ -44,3 +44,15 @@ pub mod motion {
     /// Larger moves: overlays entering and leaving, list rows, progress.
     pub const LONG: Duration = Duration::from_millis(300);
 }
+
+/// When pointer input counts as a gesture, as [`Tap`](crate::widgets::Tap) reads it.
+pub mod gesture {
+    use std::time::Duration;
+
+    /// Held still this long, a press is a long press.
+    pub const LONG_PRESS: Duration = Duration::from_millis(500);
+    /// A second tap within this long of the first is a double tap.
+    pub const DOUBLE_TAP: Duration = Duration::from_millis(300);
+    /// A press that moves further than this, logical px, is a drag.
+    pub const SLOP: f32 = 10.0;
+}

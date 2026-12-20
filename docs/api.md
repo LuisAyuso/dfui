@@ -271,7 +271,8 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `EventCx::focus(&mut self, keyboard: Keyboard)`: Take keyboard focus; on touch devices this shows the given soft keyboard.
 - `EventCx::stop(&mut self)`: Don't offer this event to ancestors.
 - `EventCx::request_redraw(&mut self)`
-- `EventCx::request_frame_at(&mut self, t: Instant)`: Paint again at `t`, e.g. to fire a long press: note the time on pointer down, ask for a frame at `now + delay`, and in `paint` act if the pointer is still down.
+- `EventCx::request_frame_at(&mut self, t: Instant)`: Paint again at `t`.
+- `EventCx::wake_at(&mut self, t: Instant)`: Sends this widget [`Event::Timer`] at `t`, e.g. a long press's deadline set on pointer down.
 
 ### src/widgets/block.rs
 
@@ -290,8 +291,11 @@ Every public function, method and type, with the first sentence of its docs. Sea
 
 ### src/widgets/button.rs
 
-- `Tap::event(&mut self, ev: &Event, cx: &EventCx) -> bool`: Returns whether `ev` completes a tap: pressed and released inside.
-- `Tap::feed<S: Default + 'static>(ev: &Event, cx: &mut EventCx, field: fn(&mut S) -> &mut Tap) -> (bool, bool)`: Feeds `ev` to the [`Tap`] that `field` finds in the widget's state `S`.
+- `struct Tap`: Press and hover tracking for tappable widgets, public for custom ones: keep one in the widget's state and pass it each event with [`gesture`](Tap::gesture).
+- `enum Gesture`: What a [`Tap`] recognized.
+- `Tap::pressed(&self) -> bool`: Whether the pointer is down on the widget.
+- `Tap::hovered(&self) -> bool`: Whether the pointer is over the widget.
+- `Tap::gesture(&mut self, ev: &Event, cx: &mut EventCx) -> Option<Gesture>`: Feeds `ev` and returns the gesture it completes.
 - `struct Button`: A tappable box built by [`button`]; see there.
 - `fn button(child: impl Into<Element>) -> Button`: Tappable box around `child`; `on_click` runs on a release inside it.
 - `Button::on_click(self, f: impl Fn(&mut EventCx) + 'static) -> Self`: Runs on release inside the button, e.g. to `update` local state.

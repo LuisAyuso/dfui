@@ -120,6 +120,7 @@ impl<A: App> Bench<A> {
         task::set_clock(Some(t));
         task::fire_timers(t);
         self.0.woken();
+        self.0.fire_timers();
         self.0.reposition();
     }
 

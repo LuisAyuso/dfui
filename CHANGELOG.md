@@ -20,6 +20,9 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 - `revealed(on, child)`: the enclosing `scroll` glides a marked child into
   view, e.g. the current row, without computing its offset.
 - `.aspect(ratio)` on any widget: a height that follows the width.
+- `Tap` and `Gesture` for custom widgets: `tap.gesture(ev, cx)` reports
+  taps, double taps and long presses.
+- `EventCx::wake_at(t)` and `Event::Timer`: a widget's own timeouts.
 
 ### Fixed
 

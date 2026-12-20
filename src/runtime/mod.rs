@@ -151,6 +151,10 @@ pub(crate) struct Runtime<A: App> {
     wake: Option<Instant>,
     /// Frames asked for by events ([`EventCx::request_frame_at`]), kept until due.
     event_wake: Option<Instant>,
+    /// Times widgets asked for with `wake_at`, by node id.
+    timers: Vec<(Instant, u64)>,
+    /// The node an `Event::Timer` being dispatched is for.
+    timer_for: Option<u64>,
     /// A widget asked for placement to rerun before the next paint.
     place: bool,
     /// The whole tree rebuilds after the next paint.
@@ -281,6 +285,8 @@ impl<A: App> Runtime<A> {
             next_frame: None,
             wake: None,
             event_wake: None,
+            timers: Vec::new(),
+            timer_for: None,
             place: false,
             rebuild_due: false,
             dirty: Vec::new(),
@@ -635,6 +641,16 @@ impl<A: App> Runtime<A> {
     }
 
     /// Whether a widget stopped the event.
+    /// Sends `Event::Timer` to each node whose `wake_at` time has come.
+    fn fire_timers(&mut self) {
+        let now = self.now();
+        while let Some(k) = self.timers.iter().position(|t| t.0 <= now) {
+            self.timer_for = Some(self.timers.swap_remove(k).1);
+            self.dispatch(Event::Timer);
+        }
+        self.timer_for = None;
+    }
+
     fn dispatch(&mut self, ev: Event) -> bool {
         if self.ids.len() != self.placed.len() {
             return false;
@@ -643,12 +659,14 @@ impl<A: App> Runtime<A> {
         let mut copied = None;
         let mut redraw = false;
         let mut wake = None;
+        let mut timers = Vec::new();
         let now = self.now();
         let mut focus = None;
         let keyboard = matches!(ev, Event::Text(_) | Event::Key(_));
         let captured = self.captured.filter(|_| !matches!(ev, Event::Back));
         let find = |id: u64| self.ids.iter().position(|&n| n == id);
         let targets: Vec<usize> = match (keyboard, captured) {
+            _ if ev == Event::Timer => self.timer_for.and_then(find).into_iter().collect(),
             // Keys go to the focused widget, then to everyone topmost first until one stops them.
             (true, _) if matches!(ev, Event::Key(_)) => {
                 let focused = self.focused.and_then(find);
@@ -732,9 +750,13 @@ impl<A: App> Runtime<A> {
                 claim: false,
                 redraw: false,
                 wake: None,
+                timer: None,
             };
             widget(i).event(ev, &mut cx);
             redraw |= cx.redraw;
+            if let Some(t) = cx.timer {
+                timers.push((t, id));
+            }
             if let Some(t) = cx.wake {
                 wake = Some(wake.map_or(t, |w: Instant| w.min(t)));
             }
@@ -788,6 +810,7 @@ impl<A: App> Runtime<A> {
         if let Some(t) = copied {
             self.clipboard.set(t);
         }
+        self.timers.extend(timers);
         // A tap that no widget claims for focus blurs the focused one.
         if matches!(ev, Event::PointerDown { .. }) {
             self.focus_visible = false;
@@ -1016,6 +1039,7 @@ impl<A: App> Runtime<A> {
             self.resized(w, h);
         }
         self.apply_resize();
+        self.fire_timers();
         let start = Instant::now();
         let mut frame = false;
         let (scene, spans) = self.scene(&mut frame);

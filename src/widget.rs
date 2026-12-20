@@ -53,6 +53,9 @@ pub enum Event {
     /// Escape, or the Android back button: sent topmost first, so the
     /// uppermost overlay can dismiss itself and stop it.
     Back,
+    /// A time this widget asked for with [`EventCx::wake_at`] has come; sent
+    /// to that widget only, e.g. to fire a long press.
+    Timer,
 }
 
 /// How a widget takes keyboard focus; see [`Widget::focus`].
@@ -637,6 +640,7 @@ pub struct EventCx<'a> {
     pub(crate) claim: bool,
     pub(crate) redraw: bool,
     pub(crate) wake: Option<Instant>,
+    pub(crate) timer: Option<Instant>,
 }
 
 impl EventCx<'_> {
@@ -698,11 +702,17 @@ impl EventCx<'_> {
         self.redraw = true;
     }
 
-    /// Paint again at `t`, e.g. to fire a long press: note the time on
-    /// pointer down, ask for a frame at `now + delay`, and in `paint` act if
-    /// the pointer is still down. As [`PaintCx::request_frame_at`], but from
-    /// an event, so nothing has to be painted first.
+    /// Paint again at `t`. As [`PaintCx::request_frame_at`], but from an
+    /// event; to act at `t`, e.g. on a long press, use [`wake_at`](Self::wake_at).
     pub fn request_frame_at(&mut self, t: Instant) {
         self.wake = Some(self.wake.map_or(t, |w| w.min(t)));
+    }
+
+    /// Sends this widget [`Event::Timer`] at `t`, e.g. a long press's
+    /// deadline set on pointer down. Ask again for each timer; the earliest
+    /// of several asked in one event is kept.
+    pub fn wake_at(&mut self, t: Instant) {
+        self.timer = Some(self.timer.map_or(t, |w| w.min(t)));
+        self.request_frame_at(t);
     }
 }

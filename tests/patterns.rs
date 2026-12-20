@@ -7,8 +7,9 @@ use std::time::Duration;
 use dfui::model::Keyed;
 use dfui::taffy::{Dimension, Size, Style};
 use dfui::widgets::{
-    Overlays, Styled, button, column, dialog, dropdown, future_builder, heading, list, on_back,
-    overlays, page, row, scroll, stateful, stateful_with, text, text_input, watch, watch_all,
+    Overlays, Styled, Tap, button, column, dialog, dropdown, future_builder, heading, list,
+    on_back, overlays, page, row, scroll, stateful, stateful_with, text, text_input, watch,
+    watch_all,
 };
 use dfui::widgets::{Snapshot, stream_builder};
 use dfui::{
@@ -464,6 +465,49 @@ impl Widget for Presses {
             _ => {}
         }
     }
+}
+
+/// Logs the gestures a `Tap` in its state recognizes.
+struct Gestures;
+
+impl Widget for Gestures {
+    fn style(&self) -> Style {
+        Style {
+            size: Size {
+                width: Dimension::length(100.0),
+                height: Dimension::length(100.0),
+            },
+            ..Style::default()
+        }
+    }
+
+    fn event(&self, ev: &Event, cx: &mut EventCx) {
+        if let Some(g) = cx.with_state(|t: &mut Tap, cx| t.gesture(ev, cx)) {
+            log(format!("{g:?}"));
+        }
+    }
+}
+
+#[test]
+fn a_custom_widget_tells_taps_double_taps_and_long_presses_apart() {
+    let mut b = run(|| column([Element::new(Gestures)]).into(), (200.0, 200.0));
+    let ms = Duration::from_millis;
+    let press = |b: &mut Bench<View>, hold: u64| {
+        b.event(Event::PointerDown { x: 50.0, y: 50.0 });
+        b.advance(ms(hold));
+        b.event(Event::PointerUp { x: 50.0, y: 50.0 });
+    };
+    press(&mut b, 50);
+    b.advance(ms(100));
+    press(&mut b, 50);
+    b.advance(ms(1000));
+    press(&mut b, 700);
+    b.advance(ms(1000));
+    // Dragged away before the release: no tap.
+    b.event(Event::PointerDown { x: 50.0, y: 50.0 });
+    b.event(Event::PointerMove { x: 80.0, y: 50.0 });
+    b.event(Event::PointerUp { x: 80.0, y: 50.0 });
+    assert_eq!(logged(), ["Tap", "DoubleTap", "LongPress"]);
 }
 
 #[test]

@@ -87,7 +87,7 @@ Candidates, each hit by an app; pick by demand and keep each additive.
       offset against the device) and takes raw pointer events. A
       `tap(x, y)` with device-like insets, a way to save `Pixels` as PNG,
       and a clock widgets can read (a long-press test sleeps in real time).
-- [ ] Gestures in custom widgets: `Tap` is `pub(crate)` and there's no long
+- [x] `Tap::gesture` and `EventCx::wake_at` (was: gestures in custom widgets): `Tap` is `pub(crate)` and there's no long
       press or double tap, and `PaintCx` can't update state, so a long press
       requests a redraw on down, checks the time in `paint`, and fires
       through an `Rc<RefCell>` plus a `Notifier`. A public `Tap` with long
