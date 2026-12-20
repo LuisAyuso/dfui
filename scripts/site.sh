@@ -9,6 +9,7 @@ cd "$(dirname "$0")/.."
 out=site/dist
 rm -rf "$out"
 cargo run -p dfui-site --release -- "$out"
+cp -r site/media "$out/"
 cargo build -p dfui-site --examples --profile web --target wasm32-unknown-unknown
 for wasm in target/wasm32-unknown-unknown/web/examples/*.wasm; do
     name=$(basename "$wasm" .wasm)

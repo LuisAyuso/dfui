@@ -1,5 +1,6 @@
 //! An OpenStreetMap area as a dfui map: `cargo run -p dfui-map --release
-//! --example osm -- [lat lon km] [--bench]`. The download from the Overpass
+//! --example osm -- [lat lon km] [--bench] [--zoom dir]`. `--zoom` writes a
+//! dive from the whole map down to one street name as PPM frames, e.g. for a GIF. The download from the Overpass
 //! API is cached in the temp directory. The wasm and Android builds embed the
 //! JSON at `DFUI_MAP_OSM` instead (see `libs/map/README.md`).
 
@@ -109,6 +110,9 @@ fn add(b: &mut MapBuilder, s: &Style, names: &mut Vec<Name>, e: &Value) {
 /// Central Amsterdam: latitude, longitude and the side of the area in km.
 const AMSTERDAM: (f64, f64, f64) = (52.3731, 4.8926, 2.0);
 
+/// Where `--zoom` dives to: a street name off Dam square.
+const ZOOM_TO: (f64, f64) = (52.37381, 4.89409);
+
 /// The map of [`AMSTERDAM`].
 pub fn app() -> OsmMap {
     let (lat, lon, km) = AMSTERDAM;
@@ -132,6 +136,10 @@ fn main() {
     #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     if std::env::args().any(|a| a == "--bench") {
         return bench(&data);
+    }
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+    if let Some(dir) = std::env::args().skip_while(|a| a != "--zoom").nth(1) {
+        return zoom(&data, MapBuilder::new(lat, lon).point(ZOOM_TO.0, ZOOM_TO.1), &dir);
     }
     dfui::run(OsmMap { data, start: None });
 }
@@ -173,7 +181,7 @@ fn load(_: f64, _: f64, _: f64) -> String {
 }
 
 #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
-use native::{bench, download as load};
+use native::{bench, download as load, zoom};
 
 #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 mod native {
@@ -267,6 +275,31 @@ mod native {
             times.sort();
             let name = scale.map_or("whole map".into(), |s| format!("{s} px/m"));
             println!("| {name} | {paint:.1?} | {:.2?} |", times[30]);
+        }
+    }
+
+    /// Frames of a zoom from the whole map into `to` and back, scale growing
+    /// exponentially so the dive keeps one speed.
+    pub fn zoom(data: &Rc<MapData>, to: Point, dir: &str) {
+        const VIEW: (f32, f32) = (640.0, 400.0);
+        const FRAMES: u32 = 150;
+        let (from, deep) = (0.25_f32, 25.0_f32);
+        std::fs::create_dir_all(dir).unwrap();
+        for i in 0..FRAMES {
+            let f = i as f32 / FRAMES as f32;
+            let tri = if f < 0.5 { f * 2.0 } else { 2.0 - f * 2.0 };
+            let v = ((tri - 0.08) / 0.84).clamp(0.0, 1.0);
+            let t = v * v * (3.0 - 2.0 * v);
+            let app = OsmMap {
+                data: data.clone(),
+                start: Some((to, from * (deep / from).powf(t))),
+            };
+            let mut bench = dfui::Bench::new(app, VIEW);
+            bench.settle();
+            let p = bench.shot(1.0);
+            let mut ppm = format!("P6\n{} {}\n255\n", p.width, p.height).into_bytes();
+            ppm.extend(p.rgba.chunks(4).flat_map(|c| &c[..3]));
+            std::fs::write(format!("{dir}/{i:04}.ppm"), ppm).unwrap();
         }
     }
 }

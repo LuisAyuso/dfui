@@ -31,6 +31,21 @@ DFUI_BLESS=1 cargo test --test golden
   [rendering.md](rendering.md)).
 - `RUST_LOG=dfui=info` logs frame stats (`fps … cpu … gpu …`) every 2 s.
 
+## README GIFs
+
+The GIFs in `site/media/` are rendered offscreen on a virtual clock, then
+encoded with ffmpeg:
+
+```sh
+cargo run -p dfui-demo --release --example font_morph -- --frames /tmp/morph
+cargo run -p dfui-map --release --example osm -- --zoom /tmp/zoom
+ffmpeg -framerate 30 -i /tmp/morph/%04d.png -vf "split[a][b];[a]palettegen=max_colors=64[p];[b][p]paletteuse=dither=none" site/media/font-morph.gif
+ffmpeg -framerate 30 -i /tmp/zoom/%04d.ppm -vf "fps=20,split[a][b];[a]palettegen=max_colors=32[p];[b][p]paletteuse=dither=none" site/media/amsterdam-zoom.gif
+```
+
+`font_morph` takes the second font as an argument (Liberation Serif Italic
+by default). `scripts/site.sh` copies `site/media/` into the site.
+
 ## Releasing
 
 dfui, dfui-map, dfui-media, dfui-bevy and dfui-plot share one version

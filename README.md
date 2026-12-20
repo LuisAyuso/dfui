@@ -8,13 +8,38 @@
 [![rust](https://img.shields.io/badge/rust-1.90%2B-orange.svg)](https://www.rust-lang.org)
 [![license](https://img.shields.io/crates/l/dfui.svg)](https://github.com/LuisAyuso/dfui/blob/main/LICENSE)
 
-A declarative UI framework for Rust, made for Android phones first and running
-the same code on the desktop and in the browser. It draws everything (boxes,
-borders, shadows, text and icons) analytically in a single wgpu shader. Text
-and icons come straight from their Bézier outlines with the
-[Slug algorithm](https://github.com/LuisAyuso/dfui/blob/main/docs/glyphs.md), without a glyph atlas, so
-they stay sharp at any size and zoom, and glyphs can morph: a label turns
-bold glyph by glyph.
+A declarative UI framework for Rust with an analytic renderer. Every pixel
+is computed from exact geometry in one wgpu shader: boxes, borders and
+shadows from signed distances, and text and icons from their Bézier
+outlines with the
+[Slug algorithm](https://github.com/LuisAyuso/dfui/blob/main/docs/glyphs.md).
+There is no glyph atlas, no tessellation and no MSAA, so:
+
+- **Sharp at any size.** A 12px and a 400px letter share the same few KB
+  of curves; zoom, DPI and animated scale never blur or re-rasterize.
+- **Glyphs are geometry.** Outlines can be morphed and masked like any
+  shape: a label turns bold glyph by glyph, an icon turns into another.
+- **Exact antialiasing** from the per-pixel rate of the distance, not from
+  samples.
+- **Cheap to redraw.** The scene is a flat list of instances, diffed per
+  node; a frame shades only the damaged pixels, and an unchanged frame
+  isn't drawn at all.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/LuisAyuso/dfui/main/site/media/font-morph.gif" alt="The word Morph turning from DejaVu Sans into Liberation Serif Italic and back" width="640"><br>
+  <em>A word morphing between two fonts, outline to outline
+  (<a href="https://github.com/LuisAyuso/dfui/blob/main/demo/examples/font_morph.rs">font_morph</a>).</em>
+</p>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/LuisAyuso/dfui/main/site/media/amsterdam-zoom.gif" alt="A vector map of central Amsterdam zooming from the whole city into the letters of the Damrak street name" width="640"><br>
+  <em>Central Amsterdam with <a href="https://github.com/LuisAyuso/dfui/tree/main/libs/map">dfui-map</a>,
+  from the whole city down to 25 px per metre: the street name stays sharp.
+  Map data © OpenStreetMap contributors.</em>
+</p>
+
+The same code runs on the desktop and on Android. A WebGPU build exists so
+the docs site can run the examples live; the web isn't a target for apps.
 
 ```rust,no_run
 use dfui::widgets::{button, stateful, text};
@@ -48,9 +73,9 @@ in the browser.
   trees, pages with back navigation, dialogs, drawers, bottom sheets,
   snackbars, tooltips, images, progress bars and spinners, all themed
   through color roles.
-- **Android first:** a NativeActivity on Vulkan with edge-to-edge drawing
-  under the system bars, the back button, the soft keyboard and HDR output.
-  The desktop runs through winit; the web build uses WebGPU.
+- **Desktop and Android** from one codebase: winit on the desktop; a
+  NativeActivity on Vulkan on Android, with edge-to-edge drawing, the back
+  button and the soft keyboard. HDR10 output where the screen takes it.
 - **Small:** no SVG parser or image codecs in the framework.
   [`svg2path`](https://github.com/LuisAyuso/dfui/tree/main/tools/svg2path) turns SVG icons into shapes at
   build time, and apps decode their own images.
@@ -119,7 +144,8 @@ kept for them.
 - [Performance](https://github.com/LuisAyuso/dfui/blob/main/docs/performance.md): measured numbers,
   what has been optimized, and how to keep an app fast.
 - [Android](https://github.com/LuisAyuso/dfui/blob/main/docs/android.md) and
-  [Web](https://github.com/LuisAyuso/dfui/blob/main/docs/web.md) builds.
+  [Web](https://github.com/LuisAyuso/dfui/blob/main/docs/web.md) builds; the web build serves the
+  docs site's live examples.
 
 ## License
 
