@@ -24,9 +24,9 @@ behavior change and makes `Element::key` generic, so it ships as 0.4.
 - [x] `list` with repeated keys in its model: each repeat gets its own key
       by its order among the repeats (heights, anchor, animations, state),
       and debug builds warn once; the stress test generates them.
-- [ ] `snapshot()` renders one frame, so `future_builder`/`stream_builder`
-      never resolve in it and real screens can't be checked headless. Poll
-      ready tasks before rendering (or take a frame count).
+- [x] `snapshot()` runs two seconds of a virtual clock first, so builders
+      resolve and animations rest; `Bench` gives new tasks their first poll
+      after each rebuild, as a window does.
 - [x] A re-sorted `table` starts from the top: its rows are a new list per
       sort, instead of one that kept the first visible row in place.
 - [ ] Benchmark the identity work (`cargo bench --bench cpu`, `frame/edit`

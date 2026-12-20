@@ -41,9 +41,14 @@ impl App for View {
 }
 
 fn run(view: impl Fn() -> Element + 'static, size: (f32, f32)) -> Bench<View> {
-    let mut b = Bench::new(View(Box::new(view)), size);
+    let mut b = start(view, size);
     b.settle();
     b
+}
+
+/// Like [`run`] without settling, for tests that watch sources step by step.
+fn start(view: impl Fn() -> Element + 'static, size: (f32, f32)) -> Bench<View> {
+    Bench::new(View(Box::new(view)), size)
 }
 
 fn tap(b: &mut Bench<View>, x: f32, y: f32) {
@@ -337,7 +342,7 @@ fn scroll_position_survives_a_rebuild() {
 
 #[test]
 fn polled_source_refreshes_on_its_schedule_then_stops() {
-    let mut b = run(
+    let mut b = start(
         || {
             let mut n = 0;
             let source = polled(
@@ -489,7 +494,7 @@ fn page_back_arrow_and_back_key_run_the_same_handler() {
 
 #[test]
 fn async_data_shows_loading_then_the_result() {
-    let mut b = run(
+    let mut b = start(
         || {
             future_builder(
                 (),
@@ -507,8 +512,9 @@ fn async_data_shows_loading_then_the_result() {
         (200.0, 100.0),
     );
     assert_eq!(logged().first().unwrap(), "None");
+    b.advance(Duration::from_millis(900));
     assert_eq!(logged(), Vec::<String>::new());
-    b.advance(Duration::from_millis(1100));
+    b.advance(Duration::from_millis(200));
     b.settle();
     assert_eq!(logged().last().unwrap(), "Some(7)");
 }

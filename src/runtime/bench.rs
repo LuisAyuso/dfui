@@ -31,6 +31,8 @@ impl<A: App> Bench<A> {
         let rt = &mut self.0;
         rt.set_root(rt.app.view());
         rt.relayout();
+        // New tasks get their first poll, as a window gives them after a rebuild.
+        rt.drive();
         self.paint()
     }
 
@@ -169,11 +171,13 @@ impl GpuBench {
     }
 }
 
-/// Renders one frame of `app` offscreen at `size` physical pixels, e.g. for golden tests.
+/// Renders `app` offscreen at `size` physical pixels, e.g. for golden tests,
+/// after two seconds on a virtual clock: ready builders have resolved and
+/// animations come to rest. Work on real threads (`blocking`) isn't waited for.
 pub fn snapshot<A: App>(app: A, size: (u32, u32), scale: f32) -> Pixels {
-    let mut rt = Runtime::new(app);
-    rt.viewport = (size.0 as f32 / scale, size.1 as f32 / scale);
-    rt.relayout();
-    let (scene, _) = rt.scene(&mut false);
-    render_offscreen(&[(&scene, None)], &mut rt.text, size, scale)
+    let mut b = Bench::new(app, (size.0 as f32 / scale, size.1 as f32 / scale));
+    b.advance(Duration::from_secs(2));
+    let p = b.shot(scale);
+    task::set_clock(None);
+    p
 }

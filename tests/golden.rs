@@ -842,3 +842,27 @@ fn confirm_runs_on_ok_only() {
     }
     check("confirm", &strip(&frames));
 }
+
+#[test]
+fn snapshot_shows_resolved_builders() {
+    struct Late;
+    impl dfui::App for Late {
+        fn view(&self) -> Element {
+            dfui::widgets::future_builder(
+                (),
+                |_| async {
+                    dfui::sleep(Duration::from_millis(500)).await;
+                    Color::hex(0xff0000)
+                },
+                |s| {
+                    let c = s.data.unwrap_or(Color::hex(0x0000ff));
+                    column([]).width(10.0).height(10.0).bg(c)
+                },
+            )
+            .into()
+        }
+    }
+    let p = dfui::snapshot(Late, (10, 10), 1.0);
+    assert_eq!(&p.rgba[(5 * 10 + 5) * 4..][..3], &[255, 0, 0]);
+}
+
