@@ -5,8 +5,9 @@ use crate::widget::{Element, Event, EventCx, Widget};
 
 /// Keeps pointer events in its box from reaching what lies under it. A
 /// pointer event goes to every widget under the pointer, topmost first, until
-/// one calls [`EventCx::stop`], and buttons don't: wrapped in this, a toolbar
-/// floating over a tappable page gets its taps without the page getting them.
+/// one calls [`EventCx::stop`]. A tapped button keeps its tap from what lies
+/// under it, but a tap between a toolbar's buttons still reaches the page:
+/// wrapped in this, the whole toolbar keeps its taps.
 pub struct BlockPointer {
     child: [Element; 1],
     style: Style,

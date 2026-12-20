@@ -2374,17 +2374,16 @@ fn a_frame_asked_for_in_an_event_paints_when_due() {
     );
 }
 
-/// A button floating over a full-window tappable, as a toolbar over a page.
+/// A padded bar with a button, floating over a full-window tappable, as a
+/// toolbar over a page.
 struct Floating(bool);
 
 impl App for Floating {
     fn view(&self) -> Element {
         let shielded = self.0;
         stateful(move |_: &(i32, i32), h| {
-            let bar: Element = button(text("Next"))
-                .on_click(h.with(|s| s.0 += 1))
-                .height(40.0)
-                .into();
+            let next = button(text("Next")).on_click(h.with(|s| s.0 += 1)).height(40.0);
+            let bar: Element = crate::widgets::container(next).padding(20.0).into();
             let bar = match shielded {
                 true => crate::widgets::block_pointer(bar).into(),
                 false => bar,
@@ -2412,17 +2411,16 @@ fn block_pointer_keeps_taps_from_what_is_under_it() {
         let mut rt = Runtime::new(Floating(shielded));
         rt.viewport = (200.0, 200.0);
         rt.relayout();
-        rt.dispatch(Event::PointerDown { x: 10.0, y: 10.0 });
-        rt.dispatch(Event::PointerUp { x: 10.0, y: 10.0 });
-        assert_eq!(
-            *root::<(i32, i32), _>(&mut rt),
-            (1, page_taps),
-            "shielded: {shielded}"
-        );
+        let tap = |rt: &mut Runtime<Floating>, x: f32, y: f32| {
+            rt.dispatch(Event::PointerDown { x, y });
+            rt.dispatch(Event::PointerUp { x, y });
+            *root::<(i32, i32), _>(rt)
+        };
+        assert_eq!(tap(&mut rt, 30.0, 30.0), (1, 0), "the button keeps its tap");
+        // The bar's padding passes taps on unless it is shielded.
+        assert_eq!(tap(&mut rt, 5.0, 5.0), (1, page_taps), "shielded: {shielded}");
         // Outside the bar the page still gets taps.
-        rt.dispatch(Event::PointerDown { x: 150.0, y: 150.0 });
-        rt.dispatch(Event::PointerUp { x: 150.0, y: 150.0 });
-        assert_eq!(root::<(i32, i32), _>(&mut rt).1, page_taps + 1);
+        assert_eq!(tap(&mut rt, 150.0, 150.0).1, page_taps + 1);
     }
 }
 
@@ -2651,4 +2649,69 @@ fn repeated_and_differently_typed_keys_keep_their_own_state() {
     assert_eq!(*shown.borrow(), [1, 2, 3]);
     let unique: IdSet = rt.ids.iter().copied().collect();
     assert_eq!(unique.len(), rt.ids.len());
+}
+
+thread_local!(static TAPPED: RefCell<Vec<&'static str>> = RefCell::default());
+
+/// A full-size tappable page with a small button floating over its corner.
+struct Toolbar;
+
+impl App for Toolbar {
+    fn view(&self) -> Element {
+        let log = |s: &'static str| move |_: &mut EventCx| TAPPED.with(|t| t.borrow_mut().push(s));
+        column([
+            button(text("page")).on_click(log("page")).width(200.0).height(200.0).into(),
+            button(text("tool"))
+                .on_click(log("tool"))
+                .absolute()
+                .inset_top(10.0)
+                .width(40.0)
+                .height(40.0)
+                .into(),
+        ])
+        .into()
+    }
+}
+
+#[test]
+fn a_tapped_button_keeps_the_tap_from_what_lies_under_it() {
+    let mut rt = Runtime::new(Toolbar);
+    rt.viewport = (200.0, 200.0);
+    rt.relayout();
+    for (x, y) in [(20.0, 20.0), (100.0, 150.0)] {
+        rt.dispatch(Event::PointerDown { x, y });
+        rt.dispatch(Event::PointerUp { x, y });
+    }
+    assert_eq!(TAPPED.with(|t| t.take()), ["tool", "page"]);
+}
+
+struct ButtonsInScroll;
+
+impl App for ButtonsInScroll {
+    fn view(&self) -> Element {
+        let rows = (0..10).map(|_| {
+            button(text("row"))
+                .on_click(|_| TAPPED.with(|t| t.borrow_mut().push("row")))
+                .height(50.0)
+                .into()
+        });
+        scroll(column(rows)).height(100.0).into()
+    }
+}
+
+#[test]
+fn a_drag_that_starts_on_a_button_still_scrolls() {
+    let mut rt = Runtime::new(ButtonsInScroll);
+    rt.viewport = (200.0, 100.0);
+    rt.relayout();
+    let first = |rt: &Runtime<ButtonsInScroll>| rt.placed.iter().find(|p| p.rect.h == 50.0).unwrap().rect.y;
+    let y0 = first(&rt);
+    rt.dispatch(Event::PointerDown { x: 10.0, y: 80.0 });
+    for y in [70.0, 40.0, 20.0] {
+        rt.dispatch(Event::PointerMove { x: 10.0, y });
+    }
+    rt.dispatch(Event::PointerUp { x: 10.0, y: 20.0 });
+    rt.reposition();
+    assert!(first(&rt) < y0, "scrolled: {} → {}", y0, first(&rt));
+    assert_eq!(TAPPED.with(|t| t.take()), Vec::<&str>::new(), "a drag isn't a tap");
 }

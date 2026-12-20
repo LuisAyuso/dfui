@@ -620,6 +620,7 @@ pub struct EventCx<'a> {
     pub(crate) capture: bool,
     pub(crate) focus: Option<Keyboard>,
     pub(crate) stop: bool,
+    pub(crate) claim: bool,
     pub(crate) redraw: bool,
     pub(crate) wake: Option<Instant>,
 }
@@ -670,6 +671,13 @@ impl EventCx<'_> {
     /// Don't offer this event to ancestors.
     pub fn stop(&mut self) {
         self.stop = true;
+    }
+
+    /// Keep this pointer event from widgets under the pointer that aren't
+    /// this one's ancestors: a tapped button over a tappable page takes the
+    /// tap alone, while a `scroll` around it still sees the press.
+    pub(crate) fn claim(&mut self) {
+        self.claim = true;
     }
 
     pub fn request_redraw(&mut self) {

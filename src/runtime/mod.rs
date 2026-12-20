@@ -712,6 +712,7 @@ impl<A: App> Runtime<A> {
                 capture: false,
                 focus: None,
                 stop: false,
+                claim: false,
                 redraw: false,
                 wake: None,
             };
@@ -727,11 +728,20 @@ impl<A: App> Runtime<A> {
             if cx.capture {
                 focus = None;
             }
-            (cx.capture, cx.stop)
+            (cx.capture, cx.stop, cx.claim)
         };
         let mut stopped = false;
+        let mut claimed: Option<usize> = None;
+        let ends = &self.ends;
         for &i in &targets {
-            let (capture, stop) = send(i, &ev, &mut self.states);
+            // After a claim only the claimer's ancestors still get the event.
+            if claimed.is_some_and(|c| !(i < c && c < ends[i])) {
+                continue;
+            }
+            let (capture, stop, claim) = send(i, &ev, &mut self.states);
+            if claim && claimed.is_none() {
+                claimed = Some(i);
+            }
             stopped = stop;
             if capture && self.captured.is_none() {
                 self.captured = Some(self.ids[i]);

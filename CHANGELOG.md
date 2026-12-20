@@ -27,6 +27,10 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
   rendering, so builders resolve and animations rest; it used to render
   the first frame. `Bench` polls new tasks after each rebuild, so
   `Bench::settle` now runs sources and their timers to the end.
+- **A tapped button, icon button, toggle, checkbox or radio keeps the tap**
+  from widgets under it that aren't its ancestors: a toolbar button over a
+  tappable page no longer taps the page too. A `scroll` around a button
+  still sees the press, so drags that start on buttons still scroll.
 - A re-sorted `table` starts from the top instead of keeping the first
   visible row in place.
 

@@ -42,10 +42,9 @@ behavior change and makes `Element::key` generic, so it ships as 0.4.
       3.20 → 3.45 ms, new 3.38); every other bench within ±3%.
 - [x] Release notes: under "Unreleased" in `CHANGELOG.md`.
 
-- [ ] Taps fall through to siblings below: `button`/`icon` never stop an
-      event, so a toolbar over a full-screen page also turned the page.
-      `block_pointer` and `apps.md` cover it; make tappables stop the events
-      they handle. A behavior change, so it belongs in 0.4.0.
+- [x] A tapped button, icon, toggle, checkbox or radio claims the press and
+      its release: they no longer reach widgets under it, only its ancestors
+      (a `scroll` still drags). `block_pointer` covers taps between buttons.
 - [ ] Multi-touch: a two-finger touch held still and released still taps
       what's under it unless a widget captures; no rotation.
 - [ ] `list` animates inserts by default (450 ms), so rows slide in with

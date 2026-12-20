@@ -113,7 +113,7 @@ match screen {
 | A pulsing marker | `container(..).pulse(period)` |
 | Screens with a header and Back | `page`, `on_back` |
 | Tabs or pages that keep their state while hidden | `column([offstage(tab != 0, a).fill().into(), offstage(tab != 1, b).fill().into()])` |
-| A toolbar or panel over something tappable | `block_pointer(child)`: taps go to every widget under the pointer until one stops them, and buttons don't |
+| A toolbar or panel over something tappable | `block_pointer(child)`: a tapped button keeps its tap, but a tap between buttons reaches what lies under them |
 | Dialogs, menus, sheets | `dialog`, `drawer` (modal, left), `bottom_sheet`, `snackbar`, `tooltip`, `popup` |
 | A detail panel beside a list | `side_panel(child, width)`, not modal, over the right edge of its parent |
 | Images and icons | `image`, `icon`, the `icons` module, `svg2path` for your own |

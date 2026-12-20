@@ -58,7 +58,12 @@ impl Tap {
         }
         let mut tap = std::mem::take(field(cx.state.get::<S>()));
         let before = (tap.pressed, tap.hovered);
+        let pressed = tap.pressed;
         let fire = tap.event(ev, cx);
+        // The press and its release are this widget's, not what lies under it.
+        if tap.pressed && !pressed || fire {
+            cx.claim();
+        }
         let changed = (tap.pressed, tap.hovered) != before;
         *field(cx.state.get::<S>()) = tap;
         (fire, changed)
