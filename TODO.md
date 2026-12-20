@@ -25,8 +25,10 @@ behavior change and makes `Element::key` generic, so it ships as 0.4.
       after each rebuild, as a window does.
 - [x] A re-sorted `table` starts from the top: its rows are a new list per
       sort, instead of one that kept the first visible row in place.
-- [ ] Benchmark the identity work (`cargo bench --bench cpu`, `frame/edit`
-      and flatten at 1000 cards) against the commit before it.
+- [x] Benchmarked the identity work and the fixes above (`e0b0702`) against
+      `b36a3d6`, desktop, old/new/old: no change outside the noise. The old
+      code alone moved up to +7.8% between runs (`frame/edit/1000`
+      3.20 → 3.45 ms, new 3.38); every other bench within ±3%.
 - [ ] Release notes: `Element::key` takes any `Hash` type (an untyped
       literal is now `i32`); a different widget type at a place starts with
       fresh state; repeated keys get their own state; `OneOf2`..`OneOf4`.
