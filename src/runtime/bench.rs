@@ -81,6 +81,8 @@ impl<A: App> Bench<A> {
     /// the app started has finished, waiting for that work in real time.
     pub fn settle(&mut self) {
         let (mut frames, give_up) = (0, std::time::Instant::now() + Duration::from_secs(30));
+        // Tasks woken since the last step, e.g. by a `Notifier`, run first.
+        self.0.woken();
         loop {
             match self.next_event() {
                 Some(t) => {

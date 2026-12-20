@@ -49,6 +49,12 @@ impl<T: 'static> Store<T> {
         watch(&self.notifier, move || build(&store.lock()))
     }
 
+    /// Notified on each `update`: pass it to [`watch_all`](super::watch_all)
+    /// with others to rebuild on this store's changes and theirs.
+    pub fn notifier(&self) -> &Notifier {
+        &self.notifier
+    }
+
     /// A handler that applies `f`, e.g. `on_click(store.with(|m| m.n += 1))`.
     pub fn with(&self, f: impl Fn(&mut T) + 'static) -> impl Fn(&mut EventCx) + Clone + 'static {
         let (store, f) = (self.clone(), std::rc::Rc::new(f));

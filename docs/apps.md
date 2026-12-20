@@ -61,6 +61,10 @@ std::thread::spawn(move || loop {
 dfui::run(MyApp(store)); // view: self.0.view(|m| ..)
 ```
 
+A view that follows two sources, say a store and a render thread's
+`Notifier`, is `watch_all(&[store.notifier(), &rendered], || ..)`: it
+rebuilds when either changes.
+
 Each `update` rebuilds the store's views; a burst of updates costs one
 rebuild per frame. `stateful` state can only change from its handlers, so
 don't use it for state a thread or timer writes.

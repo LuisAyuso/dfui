@@ -51,7 +51,7 @@ use taffy::{
 };
 
 pub use block::{BlockPointer, block_pointer};
-pub use builder::{Builder, Seen, Snapshot, future_builder, stream_builder, watch};
+pub use builder::{Builder, Seen, Snapshot, future_builder, stream_builder, watch, watch_all};
 pub use button::{Button, button};
 pub use chip::{badge, chip, choice_chip};
 pub use container::{Container, column, container, row, spacer};

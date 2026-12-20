@@ -283,6 +283,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `fn stream_builder<St, S, E>(deps: impl Hash, stream: impl FnOnce(Scope) -> St + 'static, build: impl Fn(&Snapshot<S>) -> E + 'static) -> Builder<Snapshot<S>>`: Rebuilds from a stream's items, collected into `S` (a `Vec`, `String`, ...).
 - `fn future_builder<F, E>(deps: impl Hash, future: impl FnOnce(Scope) -> F + 'static, build: impl Fn(&Snapshot<Option<F::Output>>) -> E + 'static) -> Builder<Snapshot<Option<F::Output>>>`: Rebuilds once `future` resolves.
 - `fn watch<E: Into<Element>>(notifier: &Notifier, build: impl Fn() -> E + 'static) -> Builder<Seen>`: Rebuilds `build`'s subtree each time `notifier` is notified, from any thread.
+- `fn watch_all<E: Into<Element>>(notifiers: &[&Notifier], build: impl Fn() -> E + 'static) -> Builder<Seen>`: [`watch`] for several notifiers: rebuilds when any of them is notified, e.g. a store's and a background worker's.
 - `struct Seen(u64)`: The notifier version a [`watch`] last built from.
 
 ### src/widgets/button.rs
@@ -502,6 +503,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Store::lock(&self) -> MutexGuard<'_, T>`: Reads the state; don't hold the guard across an `update`.
 - `Store::update(&self, f: impl FnOnce(&mut T))`: Changes the state and rebuilds its views, from any thread.
 - `Store::view<E: Into<Element>>(&self, build: impl Fn(&T) -> E + 'static) -> Builder<Seen>`: A subtree built from the state, rebuilt after each `update`.
+- `Store::notifier(&self) -> &Notifier`: Notified on each `update`: pass it to [`watch_all`](super::watch_all) with others to rebuild on this store's changes and theirs.
 - `Store::with(&self, f: impl Fn(&mut T) + 'static) -> impl Fn(&mut EventCx) + Clone + 'static`: A handler that applies `f`, e.g. `on_click(store.with(|m| m.n += 1))`.
 - `Store::set<V: 'static>(&self, f: impl Fn(&mut T, V) + 'static) -> impl Fn(&mut EventCx, V) + Clone + 'static`: A handler that writes a reported value, e.g. `on_change(store.set(|m, v| m.query = v))`.
 

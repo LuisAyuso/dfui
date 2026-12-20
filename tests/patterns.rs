@@ -8,7 +8,7 @@ use dfui::model::Keyed;
 use dfui::taffy::{Dimension, Size, Style};
 use dfui::widgets::{
     Overlays, Styled, button, column, dialog, dropdown, future_builder, heading, list, on_back,
-    overlays, page, row, scroll, stateful, stateful_with, text, text_input, watch,
+    overlays, page, row, scroll, stateful, stateful_with, text, text_input, watch, watch_all,
 };
 use dfui::widgets::{Snapshot, stream_builder};
 use dfui::{
@@ -565,6 +565,31 @@ fn an_outside_store_updates_through_a_notifier() {
     b.advance(Duration::from_millis(50));
     b.settle();
     assert_eq!(logged().last().unwrap(), "store 2");
+}
+
+#[test]
+fn watch_all_rebuilds_on_any_of_its_notifiers() {
+    let (a, z) = (Notifier::new(), Notifier::new());
+    let (wa, wz) = (a.clone(), z.clone());
+    let builds = Rc::new(Cell::new(0));
+    let n = builds.clone();
+    let mut b = run(
+        move || {
+            let n = n.clone();
+            watch_all(&[&wa, &wz], move || {
+                n.set(n.get() + 1);
+                text("x")
+            })
+            .into()
+        },
+        (200.0, 100.0),
+    );
+    let start = builds.get();
+    for (i, notifier) in [&a, &z, &z].into_iter().enumerate() {
+        notifier.notify();
+        b.settle();
+        assert_eq!(builds.get(), start + i + 1, "after notify {i}");
+    }
 }
 
 #[test]

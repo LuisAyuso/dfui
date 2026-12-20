@@ -110,13 +110,26 @@ pub fn watch<E: Into<Element>>(
     notifier: &Notifier,
     build: impl Fn() -> E + 'static,
 ) -> Builder<Seen> {
-    let n = notifier.clone();
+    watch_all(&[notifier], build)
+}
+
+/// [`watch`] for several notifiers: rebuilds when any of them is notified,
+/// e.g. a store's and a background worker's.
+pub fn watch_all<E: Into<Element>>(
+    notifiers: &[&Notifier],
+    build: impl Fn() -> E + 'static,
+) -> Builder<Seen> {
+    let ns: Vec<Notifier> = notifiers.iter().map(|&n| n.clone()).collect();
+    let ids: Vec<_> = ns.iter().map(|n| n.id()).collect();
     builder(
-        notifier.id(),
+        ids,
         move |_: &Seen| build(),
         move |_| {
             Box::new(move |cx: &mut Context, seen: &mut Seen| {
-                let v = n.poll_version(cx);
+                // Versions only grow, so their sum changes whenever one does.
+                let v = ns
+                    .iter()
+                    .fold(0u64, |a, n| a.wrapping_add(n.poll_version(cx)));
                 let changed = v != seen.0;
                 seen.0 = v;
                 (changed, false)

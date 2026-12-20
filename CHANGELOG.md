@@ -8,6 +8,12 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 ### Added
 
 - `Theme::dark()`: a dark theme beside the light default.
+- `watch_all(&[&a, &b], build)`: a `watch` that rebuilds when any of
+  several notifiers fires; `Store::notifier` lets a store be one of them.
+
+### Fixed
+
+- `Bench::settle` runs tasks a `Notifier` woke before it returns.
 
 ## 0.4.0 (2026-12-20)
 
