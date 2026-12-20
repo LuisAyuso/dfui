@@ -656,6 +656,19 @@ fn icon_button_springs_back() {
     check("icon_button", &strip(&frames));
 }
 
+#[test]
+fn icon_rotations() {
+    let v = || {
+        let arrow = |deg: f32| icon(&dfui::icons::back()).rotate(deg).size(32.0).into();
+        row([0.0, 45.0, 90.0, 180.0, 270.0].map(arrow))
+            .gap(8.0)
+            .padding(8.0)
+            .into()
+    };
+    let mut b = bench(v, (216.0, 48.0));
+    check("icon_rotations", &b.image(SCALE));
+}
+
 fn rows() -> Element {
     let row = |i: usize| -> Element {
         let bg = if i.is_multiple_of(2) {

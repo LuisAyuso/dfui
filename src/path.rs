@@ -214,6 +214,29 @@ impl Shape {
         Shape(Rc::new(ShapeData { key, path, view }))
     }
 
+    /// This shape turned `degrees` clockwise about its view's center, e.g. a
+    /// wind arrow. What turns out past the view box isn't drawn, so content
+    /// inside the view's inscribed circle is always kept.
+    pub fn rotated(&self, degrees: f32) -> Shape {
+        let v = self.0.view;
+        let (c, (sin, cos)) = (
+            [v.x + v.w / 2.0, v.y + v.h / 2.0],
+            degrees.to_radians().sin_cos(),
+        );
+        let turn = |[x, y]: Point| {
+            let (dx, dy) = (x - c[0], y - c[1]);
+            [c[0] + dx * cos - dy * sin, c[1] + dx * sin + dy * cos]
+        };
+        let contours = self.0.path.contours.iter();
+        let contours = contours.map(|q| q.iter().map(|q| q.map(turn)).collect());
+        Shape::new(
+            Path {
+                contours: contours.collect(),
+            },
+            v,
+        )
+    }
+
     /// The box mapped onto the target rect when drawn.
     pub fn view(&self) -> Rect {
         self.0.view
@@ -275,5 +298,19 @@ mod tests {
                 .len(),
             1
         );
+    }
+
+    #[test]
+    fn a_quarter_turn_moves_a_point_from_the_top_to_the_right() {
+        let up = Shape::new(
+            Path::polygon(&[[5.0, 0.0], [6.0, 2.0], [4.0, 2.0]]),
+            Rect::new(0.0, 0.0, 10.0, 10.0),
+        );
+        let tip = up.rotated(90.0).path().contours[0][0][0];
+        assert!(
+            (tip[0] - 10.0).abs() < 1e-4 && (tip[1] - 5.0).abs() < 1e-4,
+            "{tip:?}"
+        );
+        assert_ne!(up.rotated(90.0).0.key, up.0.key, "stored apart");
     }
 }

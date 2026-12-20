@@ -63,6 +63,13 @@ pub fn icon_button(shape: &Shape) -> Icon {
 }
 
 impl Icon {
+    /// Turns the icon `degrees` clockwise, e.g. an arrow to a wind direction;
+    /// see [`Shape::rotated`].
+    pub fn rotate(mut self, degrees: f32) -> Self {
+        self.shape = self.shape.rotated(degrees);
+        self
+    }
+
     /// Width and height of the drawn shape, logical px; 24 by default.
     /// Padding, as on [`icon_button`], comes on top.
     pub fn size(mut self, px: f32) -> Self {

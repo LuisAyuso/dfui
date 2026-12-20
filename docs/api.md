@@ -92,6 +92,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `struct Shape(pub(crate) Rc<ShapeData>)`: A [`Path`] stored on the GPU once, like a glyph, and drawn into any rect with `PaintCx::shape`: scaling it costs nothing.
 - `Shape::from_bytes(bytes: &[u8]) -> Option<Shape>`: A shape written by the `svg2path` tool, usually `include_bytes!`d; `None` if `bytes` aren't one or are truncated.
 - `Shape::new(path: Path, view: Rect) -> Shape`: `path` with `view` as the box that `PaintCx::shape` maps onto its target rect, like an SVG `viewBox`.
+- `Shape::rotated(&self, degrees: f32) -> Shape`: This shape turned `degrees` clockwise about its view's center, e.g. a wind arrow.
 - `Shape::view(&self) -> Rect`: The box mapped onto the target rect when drawn.
 - `Shape::path(&self) -> &Path`: The outline, in the coordinates of `view`.
 
@@ -326,6 +327,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `struct Icon`: A [`Shape`] drawn `size` px square in one color; a button with `on_click`.
 - `fn icon(shape: &Shape) -> Icon`: `shape` as a 24 px icon.
 - `fn icon_button(shape: &Shape) -> Icon`: A borderless button showing `shape`: the icon shrinks while pressed and springs back past its size on release.
+- `Icon::rotate(self, degrees: f32) -> Self`: Turns the icon `degrees` clockwise, e.g. an arrow to a wind direction; see [`Shape::rotated`].
 - `Icon::size(self, px: f32) -> Self`: Width and height of the drawn shape, logical px; 24 by default.
 - `Icon::color(self, c: impl Into<Ink>) -> Self`: Fill color; by default the content color of the enclosing container or button.
 - `Icon::on_click(self, f: impl Fn(&mut EventCx) + 'static) -> Self`: Runs on a release inside the icon, which then animates like [`icon_button`].
