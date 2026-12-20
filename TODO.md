@@ -27,9 +27,8 @@ behavior change and makes `Element::key` generic, so it ships as 0.4.
 - [ ] `snapshot()` renders one frame, so `future_builder`/`stream_builder`
       never resolve in it and real screens can't be checked headless. Poll
       ready tasks before rendering (or take a frame count).
-- [ ] Sorting a `table` keeps the first visible row in place, as the list
-      does across rebuilds, so the rows above it scroll out of view
-      (`table_sort` golden); a re-sort should start from the top.
+- [x] A re-sorted `table` starts from the top: its rows are a new list per
+      sort, instead of one that kept the first visible row in place.
 - [ ] Benchmark the identity work (`cargo bench --bench cpu`, `frame/edit`
       and flatten at 1000 cards) against the commit before it.
 - [ ] Release notes: `Element::key` takes any `Hash` type (an untyped

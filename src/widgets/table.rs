@@ -147,7 +147,8 @@ where
         };
         column([
             row(header).bg(Role::Track).into(),
-            List::new(rows).fill().into(),
+            // A new sort is a new list, so it starts from the top.
+            Element::from(List::new(rows).fill()).key(sort.0),
         ])
         .fill()
     })
