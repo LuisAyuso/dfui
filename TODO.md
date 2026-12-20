@@ -9,7 +9,18 @@ Baseline (Pixel 10a, Mali-G715, release build): bench screen of 64dp text at
 At 120 Hz (full redraws forced): bench ~3.2 ms GPU / ~1.8 ms CPU, demo
 screen ~2.6 ms GPU; the GPU likely clocks higher at 120 Hz.
 
-## Next release (0.4)
+## Release plan
+
+- **0.4.0** fixes bugs, and is the release where behavior may change.
+  Android-specific issues wait (see *Android and platform*).
+- **0.4.1** extends the API: new widgets, modifiers and options. Additive
+  only: nothing that compiles on 0.4.0 changes behavior.
+- **0.4.2** is performance, fully compatible, measured on all three
+  benchmark layers before and after.
+
+Every change notes a breaking one in `CHANGELOG.md` as it lands.
+
+## 0.4.0: bug fixes
 
 The node identity work (type in ids, typed and repeated keys, `OneOf`) is a
 behavior change and makes `Element::key` generic, so it ships as 0.4.
@@ -31,26 +42,157 @@ behavior change and makes `Element::key` generic, so it ships as 0.4.
       3.20 → 3.45 ms, new 3.38); every other bench within ±3%.
 - [x] Release notes: under "Unreleased" in `CHANGELOG.md`.
 
-## State and identity
-
+- [ ] Taps fall through to siblings below: `button`/`icon` never stop an
+      event, so a toolbar over a full-screen page also turned the page.
+      `block_pointer` and `apps.md` cover it; make tappables stop the events
+      they handle. A behavior change, so it belongs in 0.4.0.
+- [ ] Multi-touch: a two-finger touch held still and released still taps
+      what's under it unless a widget captures; no rotation.
+- [ ] `list` animates inserts by default (450 ms), so rows slide in with
+      every loaded batch and filter step. Consider not animating a batch
+      that arrives in one rebuild.
+- [ ] The focus ring uses the app theme's `accent`, not the local theme's,
+      and nothing checks its contrast where it is drawn.
+- [ ] A dark theme preset: setting `background`, `surface`, `ink` and
+      `accent` leaves `selected`, `track`, `outline` and `divider` light and
+      the dropdown unreadable, so an app spelled out all twelve colors.
+      Derive those four from the ones set (a `Theme::dark()` preset is 0.4.1).
+- [ ] A fixed `.width()` on a `container` doesn't hold when the content is
+      wider (min-content wins), so badges of "3" and "STB" differ in width.
+      Flex behavior, but document it next to `width`.
+- [ ] `Bench::settle` doesn't wait for `blocking` work, which runs on real
+      threads while the bench clock is virtual.
 - [ ] Stress test: an identity oracle for content inside overlays (only the
       bookkeeping is checked there).
-- [x] Hidden (`offstage`) and sliding-out subtrees get no input at all:
-      keys, text and Back skip them as pointer events did, and focus leaves
-      a node once it is hidden. The stress test hides and shows subtrees.
+- [ ] Report to taffy: a container that held a layer and loses all its
+      children panics when rounding (0.15 keeps the layer in the leaf's
+      hoisted list); dfui gives such a container a fresh taffy node.
+- [ ] Release: bump to 0.4.0, date the changelog, tag, then move the apps
+      to 0.4 and run the ones the changes touch.
+
+## 0.4.1: API extensions
+
+Candidates, each hit by an app; pick by demand and keep each additive.
+
+- [ ] `Theme::dark()`: a dark preset beside the default light theme.
 - [ ] `watch` takes one notifier: an app reused its render thread's for UI
       changes too, so each rendered page rebuilt the reader and each cover
       the whole grid. Several notifiers per `watch` would cover it.
-- [ ] Async results into a model: an app drains an mpsc channel inside its
-      `watch` build. A documented pattern (or a channel source that applies
-      results to a `stateful`) for "spawn work, merge result into app state".
-- [ ] Async follow-ups: task modifier on `stateful` (results into its own
-      state), async event handlers (`cx.spawn`), sync provider reads in
-      `stateful` builds, Suspense-style boundaries.
 - [ ] No viewport size in `view`: one page or two depends on portrait vs
       landscape, so an app learned it in `paint`, stored it in a cell and
       notified, costing a rebuild per rotation. A `layout_builder(|size| ..)`
       or the window size in `BuildCx`/`Scope`.
+- [ ] Async results into a model: an app drains an mpsc channel inside its
+      `watch` build. A documented pattern (or a channel source that applies
+      results to a `stateful`) for "spawn work, merge result into app state".
+- [ ] Public headless test driver: `Bench` (`event`, `advance`, `shot`)
+      reproduced real crashes by tapping through screens, but it is
+      `#[doc(hidden)]`, has no system-bar insets (taps needed a −24 px
+      offset against the device) and takes raw pointer events. A
+      `tap(x, y)` with device-like insets, a way to save `Pixels` as PNG,
+      and a clock widgets can read (a long-press test sleeps in real time).
+- [ ] Gestures in custom widgets: `Tap` is `pub(crate)` and there's no long
+      press or double tap, and `PaintCx` can't update state, so a long press
+      requests a redraw on down, checks the time in `paint`, and fires
+      through an `Rc<RefCell>` plus a `Notifier`. A public `Tap` with long
+      press and double tap, `EventCx::now`, and updates queued from `PaintCx`.
+- [ ] Images: fit modes (`image(..).fit(..)`: contain, cover, fit width or
+      height each needed a custom widget), a placeholder, mipmaps (apps
+      downscale covers themselves), a decode thread pool.
+- [ ] Numeric input: `Keyboard::Number` shows digits but doesn't filter or
+      cap length. `number_input` follow-ups: clamp on blur too (only Enter
+      now), step with Up/Down or drag like egui's `DragValue`, decimals.
+- [ ] `Dropdown` takes no width and sizes to its label.
+- [ ] `icon(..).rotate(deg)`: wind direction was eight arrow icons, so only
+      eight directions.
+- [ ] `icon_button`'s 10 px padding makes grids of icons sparse, and an inert
+      slot drawn with `icon` is a different size from the buttons beside it.
+      Document the padding, or offer an inert `icon_button`.
+- [ ] `tabs`/`segmented`: label font and size are fixed; tab bars can't
+      scroll when their labels don't fit (`segmented.rs`).
+- [ ] List row: title, subtitle, trailing actions.
+- [ ] Striped grid of plain rows: `table` needs a `Keyed` model; a
+      `grid(rows)` with column widths and a highlighted row would do for
+      computed rows like a payment schedule. Rows that line up only by a
+      fixed `width` on every cell wrap a cell that's too narrow (unless
+      `max_lines(1)`), and a shorter last cell shifts the row.
+- [ ] Height-for-width leaves: a card whose height follows its width needed
+      a custom `Widget::measure`; an aspect modifier would cover it.
+- [ ] Scroll to a child: `start_at(fraction)` only approximates "show the
+      current row"; `reveal` needs its span in content px.
+- [ ] `drawer` is modal, 280 px and left edge only.
+- [ ] Opacity of a subtree, animated or not: an article page "faded in" under
+      a paper-colored cover; `pulse` fades only the container's own fill.
+- [ ] An animated offset/translate for a widget: a side panel slides by
+      returning its offset from `Widget::scroll` and calling
+      `request_placement`.
+- [ ] Per-glyph outlines from `PaintCx`: its `Text` is private, so an app
+      kept its own `Text::default()` in a thread local for `glyph_paths` and
+      `line_height`, and couldn't get a font's ascent.
+- [ ] Word positions of a wrapped layout: `TextLayout::glyphs` is private, so
+      an app re-implemented the greedy wrap, measuring at 1000 px because
+      `layout` rounds widths up to whole px.
+
+## 0.4.2: performance
+
+Compatible only. Each item is measured on the local benches first, then on
+gui-bench and uibench (see *Benchmarks*).
+
+- [ ] `table` sorts the whole model on every rebuild (2.7 ms sorted vs
+      0.72 ms unsorted at 100 000): keep the order until the sort or keys
+      change.
+- [ ] List frames still O(n): reading every key to spot a change and the
+      height prefix sum (~0.5 ms at 100 000). Needs a change version on
+      `ListModel` and summed heights.
+- [ ] A redraw with nothing rebuilt walks all nodes (7.5 ms at 33k), and
+      per-row cost grows with size (13 → 23 → 27 µs at 300 → 1000 → 3000
+      rows on gui-bench): skip subtrees outside the viewport.
+- [ ] Layout still copies every node's box after a rebuild, and placement
+      places every node (about 1.5 ms together at 33k); pointer moves still
+      place every node (flat, about 1 ms at 33k).
+- [ ] Resize at 1000 rows: 48 ms CPU a frame on gui-bench against 9–17 for
+      iced and zgui. `frame/resize` at 1000 cards is 7.5 ms, 6.9 in taffy
+      relaying out every node; labels that don't wrap could keep their size.
+- [ ] Heap grows ~25 KB per row (11 nodes): 14 → 88 MB from 30 to 3000 rows.
+- [ ] Word cache limits: it caps entries (4096) but not bytes, so skip very
+      long words; add a test for the clear when full.
+
+## Benchmarks
+
+Three layers, from cheapest to closest to a real app:
+
+1. **Local** (`cargo bench --bench cpu` / `gpu`, `scripts/android-bench.sh`):
+   dfui alone, per commit.
+2. **uibench** (local repo `~/code/uibench`): one app written by an agent per
+   framework (dfui, egui, iced, Slint), compared on code, tokens and CPU.
+3. **gui-bench** ([zortax/gui-bench](https://github.com/zortax/gui-bench)): a
+   dozen Rust GUI frameworks driven by a headless compositor; dfui's app is
+   local and uncommitted.
+
+- [ ] Document the three layers in `docs/performance.md` (*Measuring*): what
+      each answers, how to run it, where results go.
+- [ ] Publish uibench as its own public repo: a README from `REPORT.md`,
+      `SPEC.md` and `PROMPT.md`, a license, the dfui apps on crates.io 0.4
+      (say what `dfui2`/`dfui3` are or drop them), results kept small.
+- [ ] Fork gui-bench with dfui support: commit `apps/dfui` and the runner
+      changes on the fork, dfui from crates.io instead of `../dfui`, no
+      local `fakeland` patch. Upstream has no license file: ask before
+      publishing more than a GitHub fork, and offer the app upstream.
+- [ ] Rerun both after 0.4.0 and again after 0.4.2; record the numbers in
+      `docs/performance.md`.
+
+# Backlog
+
+Not planned for a release yet, by topic.
+
+## State and identity
+
+- [x] Hidden (`offstage`) and sliding-out subtrees get no input at all:
+      keys, text and Back skip them as pointer events did, and focus leaves
+      a node once it is hidden. The stress test hides and shows subtrees.
+- [ ] Async follow-ups: task modifier on `stateful` (results into its own
+      state), async event handlers (`cx.spawn`), sync provider reads in
+      `stateful` builds, Suspense-style boundaries.
 - [ ] Foreground events: an app left in the background and reopened is
       never told, so a "refresh after 6 h" check ran on a thread every
       15 min. An `App::resumed` (or a `Notifier` for it).
@@ -62,76 +204,25 @@ behavior change and makes `Element::key` generic, so it ships as 0.4.
 
 - [ ] Data model follow-ups: selection by key, filter adapters, lazy tree
       children, paged remote data, horizontal virtualization for wide tables.
-- [ ] List row: title, subtitle, trailing actions.
-- [ ] Striped grid of plain rows: `table` needs a `Keyed` model; a
-      `grid(rows)` with column widths and a highlighted row would do for
-      computed rows like a payment schedule. Rows that line up only by a
-      fixed `width` on every cell wrap a cell that's too narrow (unless
-      `max_lines(1)`), and a shorter last cell shifts the row.
-- [ ] `list` animates inserts by default (450 ms), so rows slide in with
-      every loaded batch and filter step. Consider not animating a batch
-      that arrives in one rebuild.
-- [ ] `tabs`/`segmented`: label font and size are fixed; tab bars can't
-      scroll when their labels don't fit (`segmented.rs`).
-- [ ] `icon_button`'s 10 px padding makes grids of icons sparse, and an inert
-      slot drawn with `icon` is a different size from the buttons beside it.
-      Document the padding, or offer an inert `icon_button`.
-- [ ] `icon(..).rotate(deg)`: wind direction was eight arrow icons, so only
-      eight directions.
-- [ ] `Dropdown` takes no width and sizes to its label.
-- [ ] Numeric input: `Keyboard::Number` shows digits but doesn't filter or
-      cap length. `number_input` follow-ups: clamp on blur too (only Enter
-      now), step with Up/Down or drag like egui's `DragValue`, decimals.
 - [ ] A card stack (fold/unfold, kinetic scroll, shadows on the card above)
       is copied in two apps: a dfui widget with a card-painting callback.
-- [ ] Images: fit modes (`image(..).fit(..)`: contain, cover, fit width or
-      height each needed a custom widget), a placeholder, mipmaps (apps
-      downscale covers themselves), a decode thread pool.
 
 ## Layout
 
-- [ ] Height-for-width leaves: a card whose height follows its width needed
-      a custom `Widget::measure`; an aspect modifier would cover it.
-- [ ] A fixed `.width()` on a `container` doesn't hold when the content is
-      wider (min-content wins), so badges of "3" and "STB" differ in width.
-      Flex behavior, but document it next to `width`.
-- [ ] Scroll to a child: `start_at(fraction)` only approximates "show the
-      current row"; `reveal` needs its span in content px.
 - [ ] Horizontal scroll; overscroll bounce/glow.
 
 ## Overlays and navigation
 
-- [ ] `drawer` is modal, 280 px and left edge only.
 - [ ] A shared-element (hero) transition: an app drew the flying title in a
       `Layer::Parent` widget over the page while the in-flow slot stayed
       empty, shared the slot's rect through an `Rc<Cell<_>>`, and asked one
       frame past landing so the slot paints in place. Words that change
       line between the two layouts need care.
 
-## Input and gestures
-
-- [ ] Taps fall through to siblings below: `button`/`icon` never stop an
-      event, so a toolbar over a full-screen page also turned the page.
-      `block_pointer` and `apps.md` cover it; stopping in tappables once they
-      handle an event is a behavior change for a minor release.
-- [ ] Gestures in custom widgets: `Tap` is `pub(crate)` and there's no long
-      press or double tap, and `PaintCx` can't update state, so a long press
-      requests a redraw on down, checks the time in `paint`, and fires
-      through an `Rc<RefCell>` plus a `Notifier`. A public `Tap` with long
-      press and double tap, `EventCx::now`, and updates queued from `PaintCx`.
-- [ ] Multi-touch: a two-finger touch held still and released still taps
-      what's under it unless a widget captures; no rotation.
-
 ## Text
 
 - [ ] Text input: desktop IME composition, multi-line, keyboard-aware insets
       on Android, Android system clipboard and touch selection handles.
-- [ ] Per-glyph outlines from `PaintCx`: its `Text` is private, so an app
-      kept its own `Text::default()` in a thread local for `glyph_paths` and
-      `line_height`, and couldn't get a font's ascent.
-- [ ] Word positions of a wrapped layout: `TextLayout::glyphs` is private, so
-      an app re-implemented the greedy wrap, measuring at 1000 px because
-      `layout` rounds widths up to whole px.
 - [ ] `Label::emphasized` morphs only the bundled DejaVu; other regular/bold
       pairs switch font halfway (an app morphed Noto Serif itself with `Morph`).
 - [ ] Bidi (unicode-bidi): mixed-direction lines come out in logical order.
@@ -141,16 +232,9 @@ behavior change and makes `Element::key` generic, so it ships as 0.4.
 - [ ] Test with variable fonts / overlapping contours.
 - [ ] True signed distance (cubic solve) if text outlines/glow/blurred
       shadows are needed; the shader computes coverage only.
-- [ ] Word cache limits: it caps entries (4096) but not bytes, so skip very
-      long words; add a test for the clear when full.
 
 ## Animation and paint
 
-- [ ] Opacity of a subtree, animated or not: an article page "faded in" under
-      a paper-colored cover; `pulse` fades only the container's own fill.
-- [ ] An animated offset/translate for a widget: a side panel slides by
-      returning its offset from `Widget::scroll` and calling
-      `request_placement`.
 - [ ] Layout animations (size/position): need a rebuild or relayout per
       frame while running. List rows animate without one (FLIP offsets).
 - [ ] Morph any glyph into any other: corner counts differ, so pairs fall
@@ -170,10 +254,6 @@ behavior change and makes `Element::key` generic, so it ships as 0.4.
 From `docs/design-rules.md`, measured with `cargo test -p dfui audit --
 --nocapture` against Material, Fluent, Apple's HIG and WCAG 2.2.
 
-- [ ] A dark theme preset: setting `background`, `surface`, `ink` and
-      `accent` leaves `selected`, `track`, `outline` and `divider` light and
-      the dropdown unreadable, so an app spelled out all twelve colors.
-      `Theme::dark()`, or derive those four.
 - [ ] No control but `icon_button` reaches 44 (HIG) and none reaches
       Material's 48. A density setting would give touch platforms larger
       targets than pointer ones.
@@ -181,8 +261,6 @@ From `docs/design-rules.md`, measured with `cargo test -p dfui audit --
       (Android `ANIMATOR_DURATION_SCALE`, `prefers-reduced-motion` on web).
 - [ ] Line heights per text size in `tokens::text`, and apps' own text on the
       scale (the demo still uses literal sizes).
-- [ ] The focus ring uses the app theme's `accent`, not the local theme's,
-      and nothing checks its contrast where it is drawn.
 - [ ] The audit asserts target size, control height, tokens and
       containment; contrast and type rules join it as they are fixed.
 
@@ -279,22 +357,6 @@ out a 300-char paragraph: ~34 µs uncached (shaped), ~0.1 µs cached. Run
 variants alternately, especially on the phone: it warms up, and a second run
 read up to +36% slower.
 
-- [ ] List frames still O(n): reading every key to spot a change and the
-      height prefix sum (~0.5 ms at 100 000). Needs a change version on
-      `ListModel` and summed heights.
-- [ ] `table` sorts the whole model on every rebuild (2.7 ms sorted vs
-      0.72 ms unsorted at 100 000): keep the order until the sort or keys
-      change.
-- [ ] Layout still copies every node's box after a rebuild, and placement
-      places every node (about 1.5 ms together at 33k); pointer moves still
-      place every node (flat, about 1 ms at 33k).
-- [ ] A redraw with nothing rebuilt walks all nodes (7.5 ms at 33k), and
-      per-row cost grows with size (13 → 23 → 27 µs at 300 → 1000 → 3000
-      rows on gui-bench): skip subtrees outside the viewport.
-- [ ] Resize at 1000 rows: 48 ms CPU a frame on gui-bench against 9–17 for
-      iced and zgui. `frame/resize` at 1000 cards is 7.5 ms, 6.9 in taffy
-      relaying out every node; labels that don't wrap could keep their size.
-- [ ] Heap grows ~25 KB per row (11 nodes): 14 → 88 MB from 30 to 3000 rows.
 - [ ] Low priority: `Layout::measure` re-checks unchanged nodes when an app
       rebuilds from the root, ~0.1 µs a node (0.9 of 3.1 ms at 1000 cards),
       mostly the id lookup and `Style` compare. Reuse the kept node by index
@@ -316,14 +378,6 @@ GPU opportunities, from reading `shader.wgsl` (unmeasured; time each with
 
 ## Testing and tooling
 
-- [ ] Public headless test driver: `Bench` (`event`, `advance`, `shot`)
-      reproduced real crashes by tapping through screens, but it is
-      `#[doc(hidden)]`, has no system-bar insets (taps needed a −24 px
-      offset against the device) and takes raw pointer events. A
-      `tap(x, y)` with device-like insets, a way to save `Pixels` as PNG,
-      and a clock widgets can read (a long-press test sleeps in real time).
-- [ ] `Bench::settle` doesn't wait for `blocking` work, which runs on real
-      threads while the bench clock is virtual.
 - [ ] Test hooks in production code: `ime_requests` on `Runtime` and the
       settable clock.
 - [ ] Goldens only run on the reference machine (a tolerance or a pinned
@@ -345,9 +399,6 @@ GPU opportunities, from reading `shader.wgsl` (unmeasured; time each with
 - [ ] List ghosts are recognized by `position == Absolute` (`Slot::inert`);
       use an explicit flag.
 - [ ] Duplicated cubic-to-quadratic splitting in `outline.rs` and `svg2path`.
-- [ ] Report to taffy: a container that held a layer and loses all its
-      children panics when rounding (0.15 keeps the layer in the leaf's
-      hoisted list); dfui gives such a container a fresh taffy node.
 
 ## Decisions and measurements
 
