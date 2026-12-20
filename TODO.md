@@ -814,6 +814,21 @@ The audit asserts the rules marked done.
 
 ## Framework
 
+- [x] Node ids hash the widget's type: a different widget at the same slot
+      is a new node, so a builder's task, a stateful's state and focus
+      don't pass to it (`docs/tree.md`, Identity).
+- [x] `src/runtime/stress.rs`: random trees and edits, checked after every
+      step for state and tasks of the right node, focus, unique ids and
+      partial rebuilds equal to a full flatten.
+- [ ] Debug builds: warn on siblings with the same key and type. They get
+      one id and share state; the stress test found it, React warns and
+      Flutter throws.
+- [ ] Decide whether `if` branches of the same widget type should be
+      distinct nodes, as in SwiftUI and Compose; today they share state
+      unless keyed.
+- [ ] Stress test: add lists, overlays, scrolls and keyboard input to the
+      generated trees and steps.
+
 - [x] Paint animations: `Animated<T>` eased by `PaintCx::now`, looping via
       `request_frame` while running; button hover/press fade.
 - [x] Path morphing (`anim::Morph`): glyph or polygon outlines, drawn by the

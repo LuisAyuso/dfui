@@ -108,17 +108,21 @@ pub enum Key {
 
 /// A retained node description. `view` builds the tree and a state change
 /// rebuilds its owner's subtree; framework-owned per-widget state survives
-/// rebuilds, keyed by tree position or `key`.
+/// rebuilds, keyed by widget type and tree position or `key`.
 pub struct Element {
     pub(crate) widget: Box<dyn Widget>,
     pub(crate) key: Option<u64>,
+    /// The widget's type, part of its node id: a different widget at the same
+    /// place is a new node, with fresh state and tasks.
+    pub(crate) ty: std::any::TypeId,
 }
 
 impl Element {
-    pub fn new(w: impl Widget + 'static) -> Self {
+    pub fn new<W: Widget + 'static>(w: W) -> Self {
         Element {
             widget: Box::new(w),
             key: None,
+            ty: std::any::TypeId::of::<W>(),
         }
     }
 

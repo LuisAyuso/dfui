@@ -72,6 +72,11 @@ outside `view`. Small `stateful`s keep rebuilds small: a menu's open flag
 in its own `stateful` doesn't rebuild the page around it. More on keeping an
 app fast in [performance.md](performance.md#writing-a-fast-app).
 
+State is kept by widget type and place in the tree (or `key`). A different
+widget at the same place starts fresh, but the same widget type there keeps
+the old state: if two screens each have a `stateful<i32>` in the same spot,
+`.key(..)` each one so they don't share it.
+
 ## Which widget
 
 | For | Use |

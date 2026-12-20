@@ -205,7 +205,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `enum Keyboard`: The soft keyboard a text field asks for.
 - `enum Key`
 - `struct Element`: A retained node description.
-- `Element::new(w: impl Widget + 'static) -> Self`
+- `Element::new<W: Widget + 'static>(w: W) -> Self`
 - `Element::key(self, key: u64) -> Self`: Stable identity for state across rebuilds, e.g. items in a reorderable list.
 - `struct Placement`: Boxes [`Widget::scroll`] works from, logical px.
 - `enum Layer`: What a layer widget is laid out over.
@@ -402,6 +402,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `fn side_panel(child: impl Into<Element>, width: f32) -> Overlay`: Panel `width` logical px wide over the right edge of its parent, full height, sliding in from the right.
 - `fn bottom_sheet(child: impl Into<Element>) -> Overlay`: Modal panel along the bottom edge, full width.
 - `fn snackbar(message: impl Into<String>) -> Overlay`: Short message at the bottom of the window for four seconds after it enters the tree.
+- `fn snackbar_action(message: impl Into<String>, label: impl Into<String>, on_click: impl Fn(&mut EventCx) + 'static) -> Overlay`: [`snackbar`] with a text button at its end, e.g. Undo, that runs `on_click`.
 - `struct Overlays`: Overlays opened from handlers with `Handle<Overlays>::show`, each kept until its exit animation ends.
 - `struct Shown`: One overlay shown through [`Overlays`], passed to its builder.
 - `Shown::close(self, cx: &mut EventCx)`: Animates it out, then removes it.
@@ -480,7 +481,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 
 ### src/widgets/stateful.rs
 
-- `struct Stateful<S>`: Widget with local state `S`, kept across rebuilds by tree position or key.
+- `struct Stateful<S>`: Widget with local state `S`, kept across rebuilds by type and tree position or key.
 - `fn stateful<S, E>(build: impl Fn(&S, Handle<S>) -> E + 'static) -> Stateful<S>`: Builds a subtree from local state `S`, kept across rebuilds.
 - `fn stateful_with<S, E>(init: impl FnOnce() -> S + 'static, build: impl Fn(&S, Handle<S>) -> E + 'static) -> Stateful<S>`: [`stateful`] starting from `init`, e.g. a form over existing data.
 

@@ -71,7 +71,7 @@ pub(crate) fn flatten<'a>(
 
 /// The id of `e`, child `slot` of the node with id `parent`.
 fn node_id(parent: Option<u64>, e: &Element, slot: u64) -> u64 {
-    crate::idmap::hash((parent, e.key.is_some(), e.key.unwrap_or(slot)))
+    crate::idmap::hash((parent, e.ty, e.key.is_some(), e.key.unwrap_or(slot)))
 }
 
 /// [`flatten`] of the subtree at `root`, whose id is `id`, below ancestors

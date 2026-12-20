@@ -7,7 +7,7 @@ use crate::widget::{BuildCx, Element, Handle, Widget};
 
 type Build<S> = Box<dyn Fn(&S, Handle<S>) -> Element>;
 
-/// Widget with local state `S`, kept across rebuilds by tree position or key.
+/// Widget with local state `S`, kept across rebuilds by type and tree position or key.
 /// Handlers from `h.with(..)` or `h.set(..)` change it, which rebuilds the subtree.
 pub struct Stateful<S> {
     init: Cell<Option<Box<dyn FnOnce() -> S>>>,

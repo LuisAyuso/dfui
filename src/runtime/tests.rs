@@ -2476,3 +2476,84 @@ fn a_replaced_watch_leaves_no_task_behind() {
     tap(&mut rt, 10.0);
     assert_eq!(rt.tasks.len(), 0, "the watch's task went with it");
 }
+
+/// A watch's child that becomes a different widget at the same slot.
+struct Morph {
+    n: crate::Notifier,
+    second: Rc<Cell<bool>>,
+    got: Rc<Cell<Option<i32>>>,
+}
+
+impl App for Morph {
+    fn view(&self) -> Element {
+        let (second, got) = (self.second.clone(), self.got.clone());
+        watch(&self.n, move || -> Element {
+            let got = got.clone();
+            match second.get() {
+                false => stream_builder(
+                    (),
+                    |_| futures_util::stream::pending::<i32>(),
+                    |_: &Snapshot<Vec<i32>>| text("stream"),
+                )
+                .into(),
+                true => future_builder(
+                    (),
+                    |_| std::future::ready(7),
+                    move |s: &Snapshot<Option<i32>>| {
+                        got.set(s.data);
+                        text("future")
+                    },
+                )
+                .into(),
+            }
+        })
+        .into()
+    }
+}
+
+#[test]
+fn a_builder_does_not_take_another_kinds_task() {
+    let app = Morph {
+        n: crate::Notifier::new(),
+        second: Rc::default(),
+        got: Rc::default(),
+    };
+    let (n, second, got) = (app.n.clone(), app.second.clone(), app.got.clone());
+    let mut rt = Runtime::new(app);
+    rt.drive();
+    second.set(true);
+    n.notify();
+    rt.woken();
+    assert_eq!(got.get(), Some(7), "the future ran, with deps equal to the stream's");
+}
+
+struct Unfocused(crate::Notifier, Rc<Cell<bool>>);
+
+impl App for Unfocused {
+    fn view(&self) -> Element {
+        let gone = self.1.clone();
+        watch(&self.0, move || -> Element {
+            match gone.get() {
+                false => text_input("x").height(40.0).into(),
+                true => text("plain").height(40.0).into(),
+            }
+        })
+        .into()
+    }
+}
+
+#[test]
+fn focus_goes_with_a_replaced_widget() {
+    let (n, gone) = (crate::Notifier::new(), Rc::new(Cell::new(false)));
+    let mut rt = Runtime::new(Unfocused(n.clone(), gone.clone()));
+    rt.viewport = (200.0, 200.0);
+    rt.relayout();
+    rt.drive();
+    rt.dispatch(Event::PointerDown { x: 10.0, y: 10.0 });
+    rt.dispatch(Event::PointerUp { x: 10.0, y: 10.0 });
+    assert!(rt.focused.is_some());
+    gone.set(true);
+    n.notify();
+    rt.woken();
+    assert_eq!(rt.focused, None, "a label at the input's place isn't focused");
+}

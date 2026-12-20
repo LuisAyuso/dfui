@@ -25,13 +25,50 @@ the next sibling starts at `end`.
 
 `flatten` builds this from scratch. For every node it:
 
-1. hashes (parent id, key or child slot) into the node's `id`,
+1. hashes (parent id, widget type, key or child slot) into the node's `id`
+   (see [Identity](#identity)),
 2. looks up or creates the node's `State` slot (a second hash),
 3. calls `Widget::expand`, which builds a `stateful` subtree from its state,
 4. pushes a `Node` that borrows the widget from the tree.
 
 The hashing is the expensive part. At 1000 cards (about 11k nodes) one
 `flatten` takes about 450 µs on desktop.
+
+## Identity
+
+A node's id is all the runtime knows about which node is which across
+rebuilds: its state, task, focus, press and hover are kept by id. So the id
+must change exactly when the node becomes a different one.
+
+An id hashes the parent's id, the widget's Rust type, and the key or child
+slot. Without the type, a `watch` replaced by a `stateful` at the same slot
+kept the same id, and with it the watch's task (which wrote its own state
+over the stateful's) and focus on a label that replaced an input.
+
+How other frameworks decide the same:
+
+| Framework | Same node when | Otherwise |
+|---|---|---|
+| React | same element type and key at that position | unmount: state, effects, refs dropped |
+| Flutter | `Widget.canUpdate`: same `runtimeType` and `key` | element and `State` disposed, new ones made |
+| Iced | same widget `tag` (`TypeId` of its state) in `Tree::diff` | fresh state |
+| SwiftUI | same position in the view's static type, so each `if` branch is its own identity; `.id()` overrides | state reset |
+| Compose | same call site in the slot table (compiler-made group keys), so branches differ; `key()` overrides | `remember`ed values forgotten |
+| dfui | same widget type and key or slot under the same parent | fresh state, task dropped, focus moved |
+
+dfui sits with React and Flutter. Two widgets of the same type in the
+two branches of an `if` (two `stateful<i32>`s on two screens) are the same
+node and share state, where SwiftUI and Compose would reset it. Give each
+branch its own `key` to tell them apart.
+
+`src/runtime/stress.rs` checks this on random trees: it builds trees of
+containers, keys, statefuls, inputs, watches and builders, applies random
+edits, taps, wakes and full rebuilds, and after each step checks that every
+stateful gets state made for its identity, every builder shows only its own
+source's data, no state or task outlives its node, focus is on a live
+focusable node, ids are unique, and partial rebuilds leave the same ids and
+ends as a full flatten. `DFUI_STRESS_SEEDS=n` runs more seeds,
+`DFUI_STRESS_SEED=s` replays a failure.
 
 ## The id cache
 
