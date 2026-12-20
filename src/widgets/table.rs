@@ -1,4 +1,5 @@
 use crate::tokens;
+use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::rc::Rc;
 
@@ -54,9 +55,9 @@ impl<T> Column<T> {
     }
 }
 
-/// Column and direction a table is sorted by.
+/// Column and direction a table is sorted by, and the last sorted order.
 #[derive(Default)]
-pub struct TableSort(Option<(usize, bool)>);
+pub struct TableSort(Option<(usize, bool)>, RefCell<Vec<usize>>);
 
 struct Sorted<M: ListModel> {
     model: Rc<M>,
@@ -102,15 +103,27 @@ where
 {
     let (model, columns) = (Rc::new(model), Rc::new(columns));
     stateful(move |sort: &TableSort, h| {
-        let mut order: Vec<usize> = (0..model.len()).collect();
-        if let Some((c, desc)) = sort.0
-            && let Some(cmp) = &columns[c].cmp
+        let n = model.len();
+        let order = match sort
+            .0
+            .and_then(|(c, desc)| Some((columns[c].cmp.as_ref()?, desc)))
         {
-            order.sort_by(|&a, &b| {
-                let o = model.with(a, |a| model.with(b, |b| cmp(a, b)));
-                if desc { o.reverse() } else { o }
-            });
-        }
+            Some((cmp, desc)) => {
+                let mut order = sort.1.take();
+                if order.len() != n {
+                    order = (0..n).collect();
+                }
+                // Re-sorting the last order costs one pass while it still holds;
+                // ties by index give what a stable sort of 0..n would.
+                order.sort_by(|&a, &b| {
+                    let o = model.with(a, |a| model.with(b, |b| cmp(a, b)));
+                    if desc { o.reverse() } else { o }.then(a.cmp(&b))
+                });
+                sort.1.replace(order.clone());
+                order
+            }
+            None => (0..n).collect(),
+        };
         let header = columns.iter().enumerate().map(|(i, c)| {
             let arrow = match sort.0 {
                 Some((s, false)) if s == i => " ▲",

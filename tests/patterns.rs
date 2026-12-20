@@ -6,12 +6,12 @@ use std::time::Duration;
 
 use dfui::model::Keyed;
 use dfui::taffy::{Dimension, Size, Style};
+use dfui::widgets::{Column, Snapshot, stream_builder};
 use dfui::widgets::{
     Overlays, Styled, Tap, button, column, dialog, dropdown, future_builder, heading, list,
-    on_back, overlays, page, row, scroll, stateful, stateful_with, text, text_input, watch,
+    on_back, overlays, page, row, scroll, stateful, stateful_with, table, text, text_input, watch,
     watch_all,
 };
-use dfui::widgets::{Snapshot, stream_builder};
 use dfui::{
     App, Bench, Cache, Element, Event, EventCx, Handle, Latest, Notifier, Widget, blocking, cached,
     polled, sleep,
@@ -465,6 +465,47 @@ impl Widget for Presses {
             _ => {}
         }
     }
+}
+
+#[derive(Clone)]
+struct Score(&'static str, i32);
+
+impl Keyed for Score {
+    fn key(&self) -> u64 {
+        self.0.as_bytes()[0] as u64
+    }
+}
+
+#[test]
+fn a_sorted_table_follows_values_that_change_under_the_same_keys() {
+    let data = Rc::new(RefCell::new(vec![
+        Score("a", 3),
+        Score("b", 1),
+        Score("c", 2),
+    ]));
+    let d = data.clone();
+    let mut b = run(
+        move || {
+            let name = Column::new("Name", |s: &Score| {
+                log(s.0);
+                text(s.0)
+            })
+            .sort_by(|a, b| a.1.cmp(&b.1));
+            table(d.borrow().clone(), vec![name]).fill().into()
+        },
+        (200.0, 300.0),
+    );
+    tap(&mut b, 40.0, 14.0);
+    logged();
+    b.frame();
+    assert_eq!(logged(), ["b", "c", "a"]);
+    data.borrow_mut()[2].1 = 0;
+    b.frame();
+    assert_eq!(logged(), ["c", "b", "a"]);
+    data.borrow_mut()[0].1 = 0;
+    b.frame();
+    // Ties keep the model's order.
+    assert_eq!(logged(), ["a", "c", "b"]);
 }
 
 /// Logs the gestures a `Tap` in its state recognizes.

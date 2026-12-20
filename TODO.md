@@ -101,9 +101,9 @@ Additive API, each hit by an app.
 Compatible only. Each item is measured on the local benches first, then on
 gui-bench and uibench (see *Benchmarks*).
 
-- [ ] `table` sorts the whole model on every rebuild (2.7 ms sorted vs
-      0.72 ms unsorted at 100 000): keep the order until the sort or keys
-      change.
+- [x] `table` re-sorts its last order, one pass while it holds: 2.6 → 1.4 ms
+      sorted at 100 000, against 0.63 unsorted (was: sorts the whole model
+      on every rebuild).
 - [ ] List frames still O(n): reading every key to spot a change and the
       height prefix sum (~0.5 ms at 100 000). Needs a change version on
       `ListModel` and summed heights.

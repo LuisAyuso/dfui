@@ -531,7 +531,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Column::new<E: Into<Element>>(title: impl Into<String>, cell: impl Fn(&T) -> E + 'static) -> Self`: Shares the width left by fixed-width columns with the other flexible ones.
 - `Column::width(self, w: f32) -> Self`: Fixed width, logical px, instead of a share of what's left.
 - `Column::sort_by(self, cmp: impl Fn(&T, &T) -> Ordering + 'static) -> Self`: Tapping the header sorts by `cmp`, then reversed, then unsorted.
-- `struct TableSort(Option<(usize, bool)>)`: Column and direction a table is sorted by.
+- `struct TableSort(Option<(usize, bool)>, RefCell<Vec<usize>>)`: Column and direction a table is sorted by, and the last sorted order.
 - `fn table<M>(model: M, columns: Vec<Column<M::Item>>) -> Stateful<TableSort>`: `model`'s items as rows of `columns`, under a header that sorts by the sortable ones, the sorted one's title bold.
 
 ### src/widgets/text_input.rs
