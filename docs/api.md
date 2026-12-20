@@ -140,7 +140,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Bench::shot(&mut self, scale: f32) -> Pixels`: Renders the current frame offscreen at `scale` physical px per logical px.
 - `GpuBench::new<A: App>(app: A, size: (u32, u32), scale: f32) -> Self`
 - `GpuBench::draw(&mut self, damage: Option<Rect>) -> Duration`: Redraws everything, or only `damage` (logical px) as a partial frame.
-- `fn snapshot<A: App>(app: A, size: (u32, u32), scale: f32) -> Pixels`: Renders one frame of `app` offscreen at `size` physical pixels, e.g. for golden tests.
+- `fn snapshot<A: App>(app: A, size: (u32, u32), scale: f32) -> Pixels`: Renders `app` offscreen at `size` physical pixels, e.g. for golden tests, after two seconds on a virtual clock: ready builders have resolved and animations come to rest.
 
 ### src/runtime/embed.rs
 
@@ -389,6 +389,11 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `fn number_input(value: f64) -> NumberInput`: Text field for a number.
 - `NumberInput::range(self, r: RangeInclusive<f64>) -> Self`: Values `on_change` may report; any finite number by default.
 - `NumberInput::on_change(self, f: impl Fn(&mut EventCx, f64) + 'static) -> Self`: Called with each valid value typed, and the clamped one on Enter.
+
+### src/widgets/offstage.rs
+
+- `struct Offstage`: A child kept in the tree while hidden; see [`offstage`].
+- `fn offstage(hidden: bool, child: impl Into<Element>) -> Offstage`: `child`, or while `hidden` nothing: it takes no space, isn't painted and gets no input, but keeps its state, tasks and scroll offsets.
 
 ### src/widgets/overlay.rs
 

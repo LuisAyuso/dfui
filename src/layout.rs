@@ -710,7 +710,12 @@ pub(crate) fn place(
         }
         if kind.scrolls {
             let w = scrollers.next().expect("a widget for each scroller");
-            offsets[i] = w.scroll(states.entry(ids[i]).or_default(), at, now);
+            // Nothing under an empty clip shows, and a hidden subtree's zero
+            // size would clamp its scroll offsets away.
+            let c = placed[i].clip;
+            if c.w > 0.0 && c.h > 0.0 {
+                offsets[i] = w.scroll(states.entry(ids[i]).or_default(), at, now);
+            }
         }
     }
     placed

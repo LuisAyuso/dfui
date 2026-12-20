@@ -14,13 +14,9 @@ screen ~2.6 ms GPU; the GPU likely clocks higher at 120 Hz.
 The node identity work (type in ids, typed and repeated keys, `OneOf`) is a
 behavior change and makes `Element::key` generic, so it ships as 0.4.
 
-- [ ] Keep-alive / offstage pages: state is kept by place in the tree, so
-      switching tabs drops the hidden page's state (its scroll offset), and
-      a page shown over a list by switching what a `stateful` returns brings
-      Back to the top of the list. An app wrote a `Layer::Parent` cover that
-      fills its parent and stops the pointer, because `overlay(page)` sizes
-      to its content. A widget that keeps hidden children in the tree but
-      not laid out, painted or hit would cover both.
+- [x] Keep-alive pages: `offstage(hidden, child)` keeps a hidden child's
+      state, tasks and scroll offsets without laying it out, painting it or
+      giving it input, for tabs and a page over a list that keeps its scroll.
 - [x] `list` with repeated keys in its model: each repeat gets its own key
       by its order among the repeats (heights, anchor, animations, state),
       and debug builds warn once; the stress test generates them.
@@ -38,7 +34,9 @@ behavior change and makes `Element::key` generic, so it ships as 0.4.
 ## State and identity
 
 - [ ] Stress test: an identity oracle for content inside overlays (only the
-      bookkeeping is checked there).
+      bookkeeping is checked there), and `offstage` in the generated trees.
+- [ ] A focused input inside a child that `offstage` hides keeps focus and
+      keys; move focus out when its node can't show.
 - [ ] `watch` takes one notifier: an app reused its render thread's for UI
       changes too, so each rendered page rebuilt the reader and each cover
       the whole grid. Several notifiers per `watch` would cover it.

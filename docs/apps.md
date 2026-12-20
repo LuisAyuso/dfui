@@ -77,6 +77,10 @@ widget at the same place starts fresh, but the same widget type there keeps
 the old state. When the arms of a `match` hold the same widget type, such as
 a `stateful` per screen, return them as `OneOf2::A(..)`, `OneOf2::B(..)`
 (up to `OneOf4`): each arm is then its own node with its own state.
+Switching drops the screen left behind; to keep it (tabs, or a detail page
+over a list that should keep its scroll), show every screen through
+`offstage(hidden, child)`, which keeps a hidden child's state, tasks and
+scroll offsets without laying it out, painting it or giving it input.
 
 `.key(..)` takes any hashable value, and keys of different types never
 match: a header keyed `Header` and rows keyed by a `RowId(u64)` can share a
@@ -108,6 +112,7 @@ match screen {
 | Sizes that match dfui's | `tokens::text`, `tokens::radius`, `tokens::motion`, `tokens::CONTROL_HEIGHT` |
 | A pulsing marker | `container(..).pulse(period)` |
 | Screens with a header and Back | `page`, `on_back` |
+| Tabs or pages that keep their state while hidden | `column([offstage(tab != 0, a).fill().into(), offstage(tab != 1, b).fill().into()])` |
 | A toolbar or panel over something tappable | `block_pointer(child)`: taps go to every widget under the pointer until one stops them, and buttons don't |
 | Dialogs, menus, sheets | `dialog`, `drawer` (modal, left), `bottom_sheet`, `snackbar`, `tooltip`, `popup` |
 | A detail panel beside a list | `side_panel(child, width)`, not modal, over the right edge of its parent |
