@@ -49,12 +49,16 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
   outlines from `..Theme::default()`.
 - `OneOf2`..`OneOf4`: arms of a `match` that hold the same widget type each
   keep their own state.
+- `snackbar_action(message, label, on_click)`: a snackbar with an
+  Undo-style text button.
 - `offstage(hidden, child)`: keeps a hidden child's state, tasks and scroll
   offsets without laying it out, painting it or giving it input, for tabs
   that keep their pages and a page over a list.
 
 ### Other
 
+- A label that fit at its measured width no longer wraps when painted a
+  fraction of a pixel narrower and runs past its box.
 - Dev builds keep line tables only (`debug = "line-tables-only"`, none for
   dependencies), which cut the target directory by more than 10×.
 
