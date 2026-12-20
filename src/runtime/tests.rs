@@ -1842,8 +1842,8 @@ fn two_fingers_pinch_and_keep_the_pointer_steady() {
                 scale: 2.0
             },
             Event::PointerMove { x: 110.0, y: 50.0 },
-            Event::PointerUp { x: 110.0, y: 50.0 },
-            Event::Leave,
+            // Nothing captured the two-finger gesture, so it isn't a tap.
+            Event::Cancel,
         ]
     );
 }
@@ -2714,4 +2714,19 @@ fn a_drag_that_starts_on_a_button_still_scrolls() {
     rt.reposition();
     assert!(first(&rt) < y0, "scrolled: {} → {}", y0, first(&rt));
     assert_eq!(TAPPED.with(|t| t.take()), Vec::<&str>::new(), "a drag isn't a tap");
+}
+
+#[test]
+fn two_still_fingers_dont_tap() {
+    let mut rt = Runtime::new(Toolbar);
+    rt.viewport = (200.0, 200.0);
+    rt.relayout();
+    rt.touch(1, TouchPhase::Started, 100.0, 150.0);
+    rt.touch(2, TouchPhase::Started, 120.0, 150.0);
+    rt.touch(2, TouchPhase::Ended, 120.0, 150.0);
+    rt.touch(1, TouchPhase::Ended, 100.0, 150.0);
+    assert_eq!(TAPPED.with(|t| t.take()), Vec::<&str>::new());
+    rt.touch(1, TouchPhase::Started, 100.0, 150.0);
+    rt.touch(1, TouchPhase::Ended, 100.0, 150.0);
+    assert_eq!(TAPPED.with(|t| t.take()), ["page"], "one finger still taps");
 }

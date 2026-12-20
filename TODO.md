@@ -45,8 +45,9 @@ behavior change and makes `Element::key` generic, so it ships as 0.4.
 - [x] A tapped button, icon, toggle, checkbox or radio claims the press and
       its release: they no longer reach widgets under it, only its ancestors
       (a `scroll` still drags). `block_pointer` covers taps between buttons.
-- [ ] Multi-touch: a two-finger touch held still and released still taps
-      what's under it unless a widget captures; no rotation.
+- [x] A touch that had two fingers ends with `Cancel` unless a widget
+      captured it, so two still fingers don't tap; maps keep panning.
+- [ ] Multi-touch rotation (backlog, not 0.4.0).
 - [ ] `list` animates inserts by default (450 ms), so rows slide in with
       every loaded batch and filter step. Consider not animating a batch
       that arrives in one rebuild.

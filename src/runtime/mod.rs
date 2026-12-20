@@ -183,6 +183,8 @@ pub(crate) struct Runtime<A: App> {
     /// Added to the fingers' midpoint so the pointer doesn't jump when one
     /// lands or lifts.
     finger_shift: (f32, f32),
+    /// The touch under way has had two fingers, so it can't end in a tap.
+    two_fingers: bool,
     clipboard: Clipboard,
     stats: Stats,
     insets: Insets,
@@ -294,6 +296,7 @@ impl<A: App> Runtime<A> {
             touch_moved: None,
             fingers: Vec::new(),
             finger_shift: (0.0, 0.0),
+            two_fingers: false,
             clipboard: Clipboard::default(),
             stats: Stats::default(),
             insets: [0.0; 4],
@@ -898,12 +901,14 @@ impl<A: App> Runtime<A> {
             (TouchPhase::Started, None) if self.fingers.is_empty() => {
                 self.fingers.push((id, (x, y)));
                 self.finger_shift = (0.0, 0.0);
+                self.two_fingers = false;
                 self.dispatch(Event::PointerDown { x, y });
             }
             (TouchPhase::Started, None) if self.fingers.len() == 1 => {
                 let p = self.finger_pointer();
                 self.fingers.push((id, (x, y)));
                 self.keep_pointer(p);
+                self.two_fingers = true;
             }
             (TouchPhase::Moved, Some(i)) => {
                 if self.touch_moved.is_none() {
@@ -919,7 +924,12 @@ impl<A: App> Runtime<A> {
             (TouchPhase::Ended, Some(_)) => {
                 let (x, y) = self.finger_pointer();
                 self.fingers.clear();
-                self.dispatch(Event::PointerUp { x, y });
+                // Two fingers aren't a tap: unless a widget captured the
+                // gesture (a pinch, a drag), it ends without a release.
+                match self.two_fingers && self.captured.is_none() {
+                    true => self.dispatch(Event::Cancel),
+                    false => self.dispatch(Event::PointerUp { x, y }),
+                };
                 self.dispatch(Event::Leave);
             }
             (TouchPhase::Cancelled, Some(_)) => {

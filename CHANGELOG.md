@@ -31,6 +31,9 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
   from widgets under it that aren't its ancestors: a toolbar button over a
   tappable page no longer taps the page too. A `scroll` around a button
   still sees the press, so drags that start on buttons still scroll.
+- **A touch that had two fingers doesn't tap.** Unless a widget captured
+  it (a pinch, a pan), it ends with `Event::Cancel` instead of
+  `PointerUp`.
 - A re-sorted `table` starts from the top instead of keeping the first
   visible row in place.
 
