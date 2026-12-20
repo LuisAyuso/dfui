@@ -485,6 +485,8 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Scroll::start_at(self, fraction: f32) -> Self`: Jumps to this fraction of the range, 0 top to 1 bottom, whenever the value changes; the user scrolls freely after that.
 - `Scroll::horizontal(self) -> Self`: Scrolls sideways instead: a row wider than its box, like a shelf of posters.
 - `Scroll::reveal(self, span: (f32, f32)) -> Self`: Glides the least distance that shows `span` (start and end along the scroll axis, in content px) whenever it changes, e.g. the item with keyboard focus; the user scrolls freely after that.
+- `struct Revealed`: A child its enclosing scroll can bring into view; see [`revealed`].
+- `fn revealed(on: bool, child: impl Into<Element>) -> Revealed`: `child`, which the nearest enclosing [`scroll()`] glides into view while `on`, e.g. the current row of a list: it moves when the child's place changes or `on` moves to another child, and the user scrolls freely in between.
 
 ### src/widgets/segmented.rs
 

@@ -2783,3 +2783,49 @@ fn the_focus_ring_takes_the_local_accent() {
     let c = scene.instances[ring.start].border_color;
     assert!(c[0] > c[2], "red, not the app's blue: {c:?}");
 }
+
+thread_local!(static CURRENT: std::cell::Cell<usize> = const { std::cell::Cell::new(20) });
+
+/// Thirty 20 px rows in a 100 px scroll, the current one revealed.
+struct Rows;
+
+impl App for Rows {
+    fn view(&self) -> Element {
+        let current = CURRENT.get();
+        let rows = (0..30).map(|i| {
+            crate::widgets::revealed(i == current, text(format!("row {i}")).height(20.0)).into()
+        });
+        scroll(column(rows)).height(100.0).into()
+    }
+}
+
+#[test]
+fn a_revealed_row_is_scrolled_into_view_when_it_moves() {
+    let mut rt = Runtime::new(Rows);
+    rt.viewport = (200.0, 100.0);
+    let t = Instant::now();
+    let at = |rt: &mut Runtime<Rows>, ms: u64| {
+        task::set_clock(Some(t + Duration::from_millis(ms)));
+        rt.reposition();
+    };
+    // Scroll, column, then each row's wrapper and its label.
+    let row_y = |rt: &Runtime<Rows>, i: usize| rt.placed[2 + 2 * i].rect.y;
+    at(&mut rt, 0);
+    rt.relayout();
+    at(&mut rt, 1000);
+    assert_eq!(row_y(&rt, 20), 80.0, "row 20 ends at the bottom edge");
+    rt.dispatch(Event::Wheel {
+        x: 10.0,
+        y: 10.0,
+        dx: 0.0,
+        dy: -100.0,
+    });
+    at(&mut rt, 2000);
+    assert_eq!(row_y(&rt, 20), 180.0, "the user scrolls away freely");
+    CURRENT.set(5);
+    rt.rebuild();
+    rt.relayout();
+    at(&mut rt, 3000);
+    assert_eq!(row_y(&rt, 5), 0.0, "row 5 at the top");
+    task::set_clock(None);
+}

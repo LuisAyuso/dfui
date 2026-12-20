@@ -46,6 +46,7 @@ pub(crate) struct Kind {
     pub clips: bool,
     pub inert: bool,
     pub scrolls: bool,
+    pub reveals: bool,
 }
 
 impl Kind {
@@ -55,6 +56,7 @@ impl Kind {
             clips: w.clips(),
             inert: w.inert(),
             scrolls: w.scrolls(),
+            reveals: w.reveals(),
         }
     }
 }
@@ -638,6 +640,7 @@ pub(crate) fn place(
     // stay in the window.
     let mut shifts = vec![(0.0, 0.0); n];
     let mut rests = vec![None; n];
+    let any_reveal = kinds.iter().any(|k| k.reveals);
     for i in 0..n {
         while parents.last().is_some_and(|&p| ends[p] <= i) {
             parents.pop();
@@ -717,11 +720,38 @@ pub(crate) fn place(
             // size would clamp its scroll offsets away.
             let c = placed[i].clip;
             if c.w > 0.0 && c.h > 0.0 {
-                offsets[i] = w.scroll(states.entry(ids[i]).or_default(), at, now);
+                let state = states.entry(ids[i]).or_default();
+                if any_reveal {
+                    let s = state.get::<crate::widgets::scroll::ScrollState>();
+                    s.marked = marked(i, ends, kinds, measured);
+                }
+                offsets[i] = w.scroll(state, at, now);
             }
         }
     }
     placed
+}
+
+/// The box of the first `revealed` node whose nearest scroller is `i`,
+/// relative to `i`'s box; nested scrollers and layers reveal their own.
+fn marked(i: usize, ends: &[usize], kinds: &[Kind], measured: &[Measured]) -> Option<Rect> {
+    let mut j = i + 1;
+    while j < ends[i] {
+        if kinds[j].scrolls || kinds[j].layer.is_some() {
+            j = ends[j];
+            continue;
+        }
+        if kinds[j].reveals {
+            let chain = (i + 1..=j).filter(|&k| ends[k] > j);
+            let (x, y) = chain.fold((0.0, 0.0), |(x, y), k| {
+                (x + measured[k].rect.x, y + measured[k].rect.y)
+            });
+            let r = measured[j].rect;
+            return Some(Rect::new(x, y, r.w, r.h));
+        }
+        j += 1;
+    }
+    None
 }
 
 /// `r`, relative to a parent at `base`, on whole pixels: edges are rounded

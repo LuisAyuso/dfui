@@ -111,7 +111,7 @@ match screen {
 | A value in a range | `slider` |
 | Progress | `progress` (eases to new values; `.ease(d)` sets how fast), `spinner`, `wait_bar` |
 | Long lists and tables | `list` (virtualized, items `Keyed`), `table`, `tree_view` |
-| Scrolling | `scroll`; `list` scrolls by itself |
+| Scrolling | `scroll`; `list` scrolls by itself; `revealed(i == current, row)` on each row keeps the current one in view |
 | Boxes, colors, borders | `container(..).bg(..).radius(..).border(..)`, `chip`, `badge` |
 | Sizes that match dfui's | `tokens::text`, `tokens::radius`, `tokens::motion`, `tokens::CONTROL_HEIGHT` |
 | A pulsing marker | `container(..).pulse(period)` |

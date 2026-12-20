@@ -7,6 +7,7 @@ use web_time::Instant;
 use super::Styled;
 use crate::anim::{Animated, ease};
 use crate::kinetic::Drag;
+use crate::render::Rect;
 use crate::widget::{Element, Event, EventCx, PaintCx, Placement, State, Widget};
 
 #[derive(Default)]
@@ -20,6 +21,8 @@ pub(crate) struct ScrollState {
     /// The `reveal` span already applied, and the glide toward it.
     revealed: Option<(f32, f32)>,
     glide: Option<Animated<f32>>,
+    /// A `revealed` descendant's box, relative to the scroller, from placement.
+    pub(crate) marked: Option<Rect>,
 }
 
 /// How long `reveal` takes to bring its span into view.
@@ -99,6 +102,56 @@ impl Scroll {
     }
 }
 
+/// A child its enclosing scroll can bring into view; see [`revealed`].
+pub struct Revealed {
+    child: [Element; 1],
+    style: Style,
+    on: bool,
+}
+
+/// `child`, which the nearest enclosing [`scroll()`] glides into view while
+/// `on`, e.g. the current row of a list: it moves when the child's place
+/// changes or `on` moves to another child, and the user scrolls freely in
+/// between. Keep the wrapper on every row and switch `on`, so rows keep
+/// their state as the mark moves.
+pub fn revealed(on: bool, child: impl Into<Element>) -> Revealed {
+    Revealed {
+        child: [child.into()],
+        style: Style {
+            flex_direction: taffy::FlexDirection::Column,
+            ..Style::default()
+        },
+        on,
+    }
+}
+
+impl From<Revealed> for Element {
+    fn from(w: Revealed) -> Self {
+        Element::new(w)
+    }
+}
+
+impl Styled for Revealed {
+    fn style_mut(&mut self) -> &mut Style {
+        &mut self.style
+    }
+}
+
+impl Widget for Revealed {
+    fn style(&self) -> Style {
+        self.style.clone()
+    }
+    fn children(&self) -> &[Element] {
+        &self.child
+    }
+    fn children_mut(&mut self) -> &mut [Element] {
+        &mut self.child
+    }
+    fn reveals(&self) -> bool {
+        self.on
+    }
+}
+
 /// The offset nearest `from` that shows `span` in a `view` long box, its start
 /// if it doesn't fit, within `0..=max`.
 fn reveal_offset(from: f32, span: (f32, f32), view: f32, max: f32) -> f32 {
@@ -140,8 +193,12 @@ impl Widget for Scroll {
             false => (at.clip.h, at.content.height),
         };
         let max = (length - view).max(0.0);
-        if self.reveal != s.revealed {
-            if let Some(span) = self.reveal {
+        let want = self.reveal.or(s.marked.map(|r| match self.horizontal {
+            true => (r.x, r.x + r.w),
+            false => (r.y, r.y + r.h),
+        }));
+        if want != s.revealed {
+            if let Some(span) = want {
                 let mut glide = Animated::default();
                 glide.to(s.offset, now, GLIDE, ease::out_cubic);
                 glide.to(
@@ -152,7 +209,7 @@ impl Widget for Scroll {
                 );
                 s.glide = Some(glide);
             }
-            s.revealed = self.reveal;
+            s.revealed = want;
         }
         if let Some(g) = &s.glide {
             s.offset = g.get(now);

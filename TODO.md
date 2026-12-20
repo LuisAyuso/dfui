@@ -114,7 +114,7 @@ Candidates, each hit by an app; pick by demand and keep each additive.
       `max_lines(1)`), and a shorter last cell shifts the row.
 - [ ] Height-for-width leaves: a card whose height follows its width needed
       a custom `Widget::measure`; an aspect modifier would cover it.
-- [ ] Scroll to a child: `start_at(fraction)` only approximates "show the
+- [x] `revealed(on, child)` in a `scroll` (not yet `list`) (was: scroll to a child): `start_at(fraction)` only approximates "show the
       current row"; `reveal` needs its span in content px.
 - [ ] `drawer` is modal, 280 px and left edge only.
 - [x] `opacity(a, child)` (was: opacity of a subtree, animated or not): an article page "faded in" under

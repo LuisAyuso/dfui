@@ -249,6 +249,13 @@ pub trait Widget {
         false
     }
 
+    /// Whether the nearest enclosing `scroll` should bring this widget into
+    /// view; see [`revealed`](crate::widgets::revealed).
+    #[doc(hidden)]
+    fn reveals(&self) -> bool {
+        false
+    }
+
     /// Lets Tab move keyboard focus here. The focused widget gets keys first
     /// and handles Enter, Space or arrows when [`EventCx::focused`].
     fn focus(&self) -> Option<Focus> {
