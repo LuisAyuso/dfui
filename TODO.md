@@ -101,9 +101,9 @@ Candidates, each hit by an app; pick by demand and keep each additive.
 - [x] `Dropdown::width(w)` (was: takes no width and sizes to its label).
 - [x] `icon(..).rotate(deg)`: wind direction was eight arrow icons, so only
       eight directions.
-- [ ] `icon_button`'s 10 px padding makes grids of icons sparse, and an inert
+- [x] Documented on `icon_button` (was: `icon_button`'s 10 px padding makes grids of icons sparse, and an inert
       slot drawn with `icon` is a different size from the buttons beside it.
-      Document the padding, or offer an inert `icon_button`.
+      Document the padding, or offer an inert `icon_button`.)
 - [ ] `tabs`/`segmented`: label font and size are fixed; tab bars can't
       scroll when their labels don't fit (`segmented.rs`).
 - [ ] List row: title, subtitle, trailing actions.

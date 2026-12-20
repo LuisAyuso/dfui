@@ -57,7 +57,9 @@ pub fn icon(shape: &Shape) -> Icon {
 }
 
 /// A borderless button showing `shape`: the icon shrinks while pressed and
-/// springs back past its size on release. Padded to a comfortable touch target.
+/// springs back past its size on release. Padded by 10 px to a comfortable
+/// touch target; `.padding(4.0)` packs a grid tighter. Without `on_click` it
+/// is an inert slot of the same size, to line up with the buttons beside it.
 pub fn icon_button(shape: &Shape) -> Icon {
     icon(shape).padding(10.0)
 }
