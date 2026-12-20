@@ -260,6 +260,13 @@ pub trait Widget {
         None
     }
 
+    /// The opacity this widget applies to itself and its subtree at `now`,
+    /// and whether it is still changing; see [`opacity`](crate::widgets::opacity).
+    #[doc(hidden)]
+    fn opacity(&self, _state: &mut State, _now: Instant) -> Option<(f32, bool)> {
+        None
+    }
+
     /// Intrinsic size of a leaf (children-less) widget.
     fn measure(
         &self,

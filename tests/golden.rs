@@ -9,8 +9,8 @@ use dfui::anim::Morph;
 use dfui::taffy::{AvailableSpace, Size};
 use dfui::widgets::{
     Overlay, Shown, Styled, badge, bottom_sheet, button, checkbox, chip, choice_chip, column,
-    container, dialog, drawer, dropdown, heading, icon, icon_button, image, overlays, page,
-    progress, provide, radio, row, scroll, segmented, side_panel, slider, snackbar, spacer,
+    container, dialog, drawer, dropdown, heading, icon, icon_button, image, opacity, overlays,
+    page, progress, provide, radio, row, scroll, segmented, side_panel, slider, snackbar, spacer,
     spinner, stacked_progress, stateful, stateful_with, tabs, text, text_input, toggle, tooltip,
     wait_bar,
 };
@@ -681,6 +681,33 @@ fn icon_rotations() {
     };
     let mut b = bench(v, (216.0, 48.0));
     check("icon_rotations", &b.image(SCALE));
+}
+
+#[test]
+fn opacity_fades_a_subtree() {
+    let v = || {
+        let card = |c: u32| {
+            column([text("Card").into(), icon(&dfui::icons::close()).into()])
+                .padding(8.0)
+                .bg(Color::hex(c))
+                .radius(8.0)
+                .into()
+        };
+        row([
+            card(0xe8eefc),
+            opacity(0.4, card(0xe8eefc)).into(),
+            opacity(1.0, card(0xffd8a8))
+                .from(0.0)
+                .ease(std::time::Duration::from_millis(400))
+                .into(),
+        ])
+        .gap(8.0)
+        .padding(8.0)
+        .into()
+    };
+    let mut b = bench(v, (220.0, 80.0));
+    let frames = film(&mut b, &[0, 100, 200, 400]);
+    check("opacity", &strip(&frames));
 }
 
 fn rows() -> Element {

@@ -1100,14 +1100,22 @@ impl<A: App> Runtime<A> {
         let mut spans = Vec::with_capacity(nodes.len());
         let app_theme = self.app.theme();
         let mut themes: Vec<&crate::Theme> = Vec::with_capacity(nodes.len());
+        let mut alphas: Vec<f32> = Vec::with_capacity(nodes.len());
         for n in &nodes {
             let Some(n) = n else {
                 themes.push(&app_theme);
+                alphas.push(1.0);
                 continue;
             };
             let inherited = n.parent.map_or(&app_theme, |p| themes[p]);
             let provided = n.w.provide().and_then(|v| v.downcast_ref());
             themes.push(provided.unwrap_or(inherited));
+            let above = n.parent.map_or(1.0, |p| alphas[p]);
+            let own = n.w.opacity(self.states.entry(n.id).or_default(), now);
+            if own.is_some_and(|o| o.1) {
+                *frame = true;
+            }
+            alphas.push(above * own.map_or(1.0, |o| o.0));
         }
         for &i in &self.order {
             let (Some(n), p) = (&nodes[i], &self.placed[i]) else {
@@ -1156,6 +1164,9 @@ impl<A: App> Runtime<A> {
             });
             if rebuild {
                 self.dirty.push(n.id);
+            }
+            if alphas[i] < 1.0 {
+                scene.fade(start..scene.len(), alphas[i]);
             }
             spans.push((n.id, start..scene.len()));
         }

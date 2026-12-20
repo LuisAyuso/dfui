@@ -38,6 +38,19 @@ pub(crate) enum Outcome {
 pub(crate) type Spans = Vec<(u64, Range<usize>)>;
 
 impl Scene {
+    /// Scales the opacity of the instances in `range` by `a`.
+    // ponytail: per instance, so overlapping children show through each
+    // other; group opacity needs an offscreen pass.
+    pub(crate) fn fade(&mut self, range: Range<usize>, a: f32) {
+        for i in &mut self.instances[range] {
+            i.color[3] *= a;
+            // A shape's border color; glyphs and images keep other data there.
+            if i.params[3] == 0.0 {
+                i.border_color[3] *= a;
+            }
+        }
+    }
+
     pub fn len(&self) -> usize {
         self.instances.len()
     }

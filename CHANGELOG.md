@@ -15,6 +15,8 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 - `icon(..).rotate(deg)` and `Shape::rotated`: any direction for an arrow,
   not only the ones drawn as icons.
 - `Dropdown::width(w)`: a fixed width so dropdowns in a form line up.
+- `opacity(alpha, child)`: draws a subtree see-through; `.ease(d)` animates
+  changes and `.from(a)` fades it in when first shown.
 
 ### Fixed
 

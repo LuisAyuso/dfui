@@ -401,6 +401,13 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `struct Offstage`: A child kept in the tree while hidden; see [`offstage`].
 - `fn offstage(hidden: bool, child: impl Into<Element>) -> Offstage`: `child`, or while `hidden` nothing: it takes no space, isn't painted and gets no input, but keeps its state, tasks and scroll offsets.
 
+### src/widgets/opacity.rs
+
+- `struct Opacity`: A child drawn see-through; see [`opacity`].
+- `fn opacity(alpha: f32, child: impl Into<Element>) -> Opacity`: `child` and everything in it drawn at `alpha`, 0 (invisible) to 1.
+- `Opacity::ease(self, d: Duration) -> Self`: Eases changes of `alpha` over `d` instead of jumping.
+- `Opacity::from(self, alpha: f32) -> Self`: Starts from `alpha` when first shown and eases to the set one, e.g. `opacity(1.0, page).from(0.0).ease(d)` fades a page in.
+
 ### src/widgets/overlay.rs
 
 - `struct Overlay`: Content floating above the rest of the tree, outside the layout flow.

@@ -20,8 +20,8 @@ fn view() -> Element {
             s.1 += 1;
         }))
         .fill();
-        // Without block_pointer, "Back" would also turn the page: the tap
-        // reaches the reader under the toolbar too.
+        // A tapped button keeps its tap, but without block_pointer a tap on
+        // the toolbar's padding would reach the reader and turn the page.
         let toolbar = block_pointer(
             row([
                 button(text("Back").color(Color::WHITE))

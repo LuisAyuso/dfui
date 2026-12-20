@@ -117,7 +117,7 @@ Candidates, each hit by an app; pick by demand and keep each additive.
 - [ ] Scroll to a child: `start_at(fraction)` only approximates "show the
       current row"; `reveal` needs its span in content px.
 - [ ] `drawer` is modal, 280 px and left edge only.
-- [ ] Opacity of a subtree, animated or not: an article page "faded in" under
+- [x] `opacity(a, child)` (was: opacity of a subtree, animated or not): an article page "faded in" under
       a paper-colored cover; `pulse` fades only the container's own fill.
 - [ ] An animated offset/translate for a widget: a side panel slides by
       returning its offset from `Widget::scroll` and calling

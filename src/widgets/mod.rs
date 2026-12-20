@@ -28,6 +28,7 @@ mod label;
 mod list;
 mod number_input;
 mod offstage;
+mod opacity;
 mod overlay;
 mod page;
 mod progress;
@@ -61,6 +62,7 @@ pub use label::{Label, text};
 pub use list::{List, list};
 pub use number_input::{NumberInput, number_input};
 pub use offstage::{Offstage, offstage};
+pub use opacity::{Opacity, opacity};
 pub use overlay::{
     Dropdown, OnBack, OnKey, Overlay, Overlays, Shown, backdrop, bottom_sheet, dialog, drawer,
     dropdown, on_back, on_key, overlay, overlays, popup, screen, side_panel, snackbar,
