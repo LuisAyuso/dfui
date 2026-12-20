@@ -68,7 +68,7 @@ behavior change and makes `Element::key` generic, so it ships as 0.4.
 
 ## 0.4.1: API extensions
 
-Candidates, each hit by an app; pick by demand and keep each additive.
+Additive API, each hit by an app.
 
 - [x] `Theme::dark()`: a dark preset beside the default light theme.
 - [x] `watch_all` and `Store::notifier` (was: `watch` takes one notifier): an app reused its render thread's for UI
@@ -78,56 +78,23 @@ Candidates, each hit by an app; pick by demand and keep each additive.
       landscape, so an app learned it in `paint`, stored it in a cell and
       notified, costing a rebuild per rotation. A `layout_builder(|size| ..)`
       or the window size in `BuildCx`/`Scope`.
-- [ ] Async results into a model: an app drains an mpsc channel inside its
-      `watch` build. A documented pattern (or a channel source that applies
-      results to a `stateful`) for "spawn work, merge result into app state".
-- [ ] Public headless test driver: `Bench` (`event`, `advance`, `shot`)
-      reproduced real crashes by tapping through screens, but it is
-      `#[doc(hidden)]`, has no system-bar insets (taps needed a −24 px
-      offset against the device) and takes raw pointer events. A
-      `tap(x, y)` with device-like insets, a way to save `Pixels` as PNG,
-      and a clock widgets can read (a long-press test sleeps in real time).
 - [x] `Tap::gesture` and `EventCx::wake_at` (was: gestures in custom widgets): `Tap` is `pub(crate)` and there's no long
       press or double tap, and `PaintCx` can't update state, so a long press
       requests a redraw on down, checks the time in `paint`, and fires
       through an `Rc<RefCell>` plus a `Notifier`. A public `Tap` with long
       press and double tap, `EventCx::now`, and updates queued from `PaintCx`.
-- [ ] Images: fit modes (`image(..).fit(..)`: contain, cover, fit width or
-      height each needed a custom widget), a placeholder, mipmaps (apps
-      downscale covers themselves), a decode thread pool.
-- [ ] Numeric input: `Keyboard::Number` shows digits but doesn't filter or
-      cap length. `number_input` follow-ups: clamp on blur too (only Enter
-      now), step with Up/Down or drag like egui's `DragValue`, decimals.
 - [x] `Dropdown::width(w)` (was: takes no width and sizes to its label).
 - [x] `icon(..).rotate(deg)`: wind direction was eight arrow icons, so only
       eight directions.
 - [x] Documented on `icon_button` (was: `icon_button`'s 10 px padding makes grids of icons sparse, and an inert
       slot drawn with `icon` is a different size from the buttons beside it.
       Document the padding, or offer an inert `icon_button`.)
-- [ ] `tabs`/`segmented`: label font and size are fixed; tab bars can't
-      scroll when their labels don't fit (`segmented.rs`).
-- [ ] List row: title, subtitle, trailing actions.
-- [ ] Striped grid of plain rows: `table` needs a `Keyed` model; a
-      `grid(rows)` with column widths and a highlighted row would do for
-      computed rows like a payment schedule. Rows that line up only by a
-      fixed `width` on every cell wrap a cell that's too narrow (unless
-      `max_lines(1)`), and a shorter last cell shifts the row.
 - [x] `.aspect(ratio)` (was: height-for-width leaves): a card whose height follows its width needed
       a custom `Widget::measure`; an aspect modifier would cover it.
 - [x] `revealed(on, child)` in a `scroll` (not yet `list`) (was: scroll to a child): `start_at(fraction)` only approximates "show the
       current row"; `reveal` needs its span in content px.
-- [ ] `drawer` is modal, 280 px and left edge only.
 - [x] `opacity(a, child)` (was: opacity of a subtree, animated or not): an article page "faded in" under
       a paper-colored cover; `pulse` fades only the container's own fill.
-- [ ] An animated offset/translate for a widget: a side panel slides by
-      returning its offset from `Widget::scroll` and calling
-      `request_placement`.
-- [ ] Per-glyph outlines from `PaintCx`: its `Text` is private, so an app
-      kept its own `Text::default()` in a thread local for `glyph_paths` and
-      `line_height`, and couldn't get a font's ascent.
-- [ ] Word positions of a wrapped layout: `TextLayout::glyphs` is private, so
-      an app re-implemented the greedy wrap, measuring at 1000 px because
-      `layout` rounds widths up to whole px.
 
 ## 0.4.2: performance
 
@@ -152,6 +119,46 @@ gui-bench and uibench (see *Benchmarks*).
 - [ ] Heap grows ~25 KB per row (11 nodes): 14 → 88 MB from 30 to 3000 rows.
 - [ ] Word cache limits: it caps entries (4096) but not bytes, so skip very
       long words; add a test for the clear when full.
+
+## Later API candidates
+
+Open 0.4.1 candidates, each hit by an app; pick by demand and keep each
+additive.
+
+- [ ] Async results into a model: an app drains an mpsc channel inside its
+      `watch` build. A documented pattern (or a channel source that applies
+      results to a `stateful`) for "spawn work, merge result into app state".
+- [ ] Public headless test driver (needs design decisions; no new
+      dependencies, so no PNG crate): `Bench` (`event`, `advance`, `shot`)
+      reproduced real crashes by tapping through screens, but it is
+      `#[doc(hidden)]`, has no system-bar insets (taps needed a −24 px
+      offset against the device) and takes raw pointer events. A
+      `tap(x, y)` with device-like insets, a way to save `Pixels` as PNG,
+      and a clock widgets can read (a long-press test sleeps in real time).
+- [ ] Images: fit modes (`image(..).fit(..)`: contain, cover, fit width or
+      height each needed a custom widget), a placeholder, mipmaps (apps
+      downscale covers themselves), a decode thread pool.
+- [ ] Numeric input: `Keyboard::Number` shows digits but doesn't filter or
+      cap length. `number_input` follow-ups: clamp on blur too (only Enter
+      now), step with Up/Down or drag like egui's `DragValue`, decimals.
+- [ ] `tabs`/`segmented`: label font and size are fixed; tab bars can't
+      scroll when their labels don't fit (`segmented.rs`).
+- [ ] List row: title, subtitle, trailing actions.
+- [ ] Striped grid of plain rows: `table` needs a `Keyed` model; a
+      `grid(rows)` with column widths and a highlighted row would do for
+      computed rows like a payment schedule. Rows that line up only by a
+      fixed `width` on every cell wrap a cell that's too narrow (unless
+      `max_lines(1)`), and a shorter last cell shifts the row.
+- [ ] `drawer` is modal, 280 px and left edge only.
+- [ ] An animated offset/translate for a widget: a side panel slides by
+      returning its offset from `Widget::scroll` and calling
+      `request_placement`.
+- [ ] Per-glyph outlines from `PaintCx`: its `Text` is private, so an app
+      kept its own `Text::default()` in a thread local for `glyph_paths` and
+      `line_height`, and couldn't get a font's ascent.
+- [ ] Word positions of a wrapped layout: `TextLayout::glyphs` is private, so
+      an app re-implemented the greedy wrap, measuring at 1000 px because
+      `layout` rounds widths up to whole px.
 
 ## Benchmarks
 

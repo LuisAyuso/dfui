@@ -2651,7 +2651,7 @@ dependencies = [
 
 [[package]]
 name = "dfui"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "arboard",
  "bytemuck",
@@ -2676,7 +2676,7 @@ dependencies = [
 
 [[package]]
 name = "dfui-bevy"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "bevy",
  "dfui",
@@ -2696,7 +2696,7 @@ dependencies = [
 
 [[package]]
 name = "dfui-map"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "android_logger",
  "dfui",
@@ -2707,7 +2707,7 @@ dependencies = [
 
 [[package]]
 name = "dfui-media"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "android_logger",
  "bytemuck",
@@ -2724,7 +2724,7 @@ dependencies = [
 
 [[package]]
 name = "dfui-plot"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "criterion",
  "dfui",
