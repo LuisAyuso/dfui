@@ -142,7 +142,8 @@ pub trait Styled: Sized {
         self.style_mut().flex_shrink = s;
         self
     }
-    /// Fixed width, logical px.
+    /// Fixed width, logical px: wider content overflows it. For badges of equal
+    /// width that still grow to fit a long label, use [`min_width`](Self::min_width).
     fn width(mut self, w: f32) -> Self {
         self.style_mut().size.width = Dimension::length(w);
         self

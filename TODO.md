@@ -54,9 +54,8 @@ behavior change and makes `Element::key` generic, so it ships as 0.4.
 - [x] `Theme::from_colors(background, surface, ink, accent)` works out the
       other roles, so a dark theme no longer keeps light fills (a
       `Theme::dark()` preset is 0.4.1).
-- [ ] A fixed `.width()` on a `container` doesn't hold when the content is
-      wider (min-content wins), so badges of "3" and "STB" differ in width.
-      Flex behavior, but document it next to `width`.
+- [x] A fixed `.width()` holds and lets wider content overflow; its docs
+      point to `min_width` for equal badges that grow with their label.
 - [ ] `Bench::settle` doesn't wait for `blocking` work, which runs on real
       threads while the bench clock is virtual.
 - [ ] Stress test: an identity oracle for content inside overlays (only the
