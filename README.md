@@ -85,6 +85,9 @@ depend on them. All five release together under one version.
   Spain (AEMET) and Austria (GeoSphere) on a map of their regions.
 - [busapp](https://github.com/LuisAyuso/busapp): Innsbruck's buses on a map,
   with trip planning.
+- [comics](https://github.com/LuisAyuso/comics): a fullscreen comic reader
+  for Linux tablets (PDF, EPUB, CBZ, CBR), one page in portrait and two in
+  landscape.
 
 ## Status
 
