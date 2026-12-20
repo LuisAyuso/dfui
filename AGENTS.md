@@ -43,6 +43,7 @@ their own repos and start from `docs/apps.md`.
 - `docs/development.md` — running the demo, tests and benches
 - `docs/performance.md` — measured numbers, optimizations done, and how to write a fast app
 - `TODO.md` — roadmap and current performance baseline
+- `CHANGELOG.md` — what each release changed, breaking changes first
 
 ## Checks
 
@@ -70,3 +71,14 @@ Tests marked `#[ignore]` need a GPU: `cargo test -- --include-ignored`.
 - New widgets get an example in `examples/` (`<name>.rs` code, `<name>.md`
   page text), added to `WIDGETS` in `site/src/main.rs` and to the widget's docs
   with `#[doc = example!("<name>")]`, and a golden when they draw something new.
+
+## Releases
+
+- Before a release (the version bump and tag), update `CHANGELOG.md`: turn
+  "Unreleased" into the version and date, and check it against
+  `git log <last tag>..HEAD`.
+- List what breaks compatibility first, under "Breaking": API changes,
+  and behavior changes an app could rely on (state, input, layout, timing).
+  Say what to write instead. Then what was added, then the rest, briefly.
+- Note a breaking change under "Unreleased" in the same commit that makes
+  it, so the release only has to check the list.

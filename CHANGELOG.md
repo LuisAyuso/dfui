@@ -1,0 +1,74 @@
+# Changelog
+
+What changed in each release, breaking changes first. Releases before 0.4
+are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
+
+## Unreleased (0.4.0)
+
+### Breaking
+
+- **A different widget type at the same place starts with fresh state.**
+  A node's id now includes its widget type, so its state, running task and
+  focus no longer pass to whatever widget replaces it. Code that relied on
+  that sharing, such as swapping a `future_builder` for a `stream_builder`
+  in place, gets a fresh node.
+- **`Element::key` takes any `K: Hash + 'static`** and keys of different
+  types never match. `.key(x.into())` no longer infers its type: write the
+  type, as in `.key(u64::from(x))`. An untyped literal such as `.key(3)` is
+  an `i32` key, which doesn't match a `3u64` elsewhere.
+- **Siblings with the same widget type and key each get their own state**,
+  by their order among the repeats; they used to share one. Debug builds
+  warn once. The same goes for repeated keys in a `list` model, whose rows
+  used to share heights, the scroll anchor and animations.
+- **Keys, text and Back skip hidden subtrees**: `offstage` children and list
+  rows sliding out get no input of any kind, and focus leaves a node once
+  it is hidden. Only pointer events skipped them before.
+- **`snapshot()` runs the app for two seconds on a virtual clock** before
+  rendering, so builders resolve and animations rest; it used to render
+  the first frame. `Bench` polls new tasks after each rebuild, so
+  `Bench::settle` now runs sources and their timers to the end.
+- A re-sorted `table` starts from the top instead of keeping the first
+  visible row in place.
+
+### Added
+
+- `OneOf2`..`OneOf4`: arms of a `match` that hold the same widget type each
+  keep their own state.
+- `offstage(hidden, child)`: keeps a hidden child's state, tasks and scroll
+  offsets without laying it out, painting it or giving it input, for tabs
+  that keep their pages and a page over a list.
+
+### Other
+
+- Dev builds keep line tables only (`debug = "line-tables-only"`, none for
+  dependencies), which cut the target directory by more than 10×.
+
+## 0.3.2 (2026-12-19)
+
+- A builder's task is dropped when another widget takes its place.
+
+## 0.3.1 (2026-12-19)
+
+- `block_pointer`, `dfui::quit()`, `PaintCx::scale()`, `absolute`/`inset`
+  and `max_width` modifiers, the Linux app id (`App::app_id`).
+- Text input placeholders drawn in `muted`.
+
+## 0.3.0 (2026-12-14)
+
+- Partial rebuilds: a state change rebuilds only its owner's subtree, and
+  layout only the rebuilt ranges.
+- `Store`, `side_panel`, `checkbox`, `Handle::with`/`Handle::set`, optional
+  children (`Option` into `Element`), `Placer`, `Button::list_item`,
+  per-side padding, design tokens and a design-rules audit.
+- `docs/apps.md` as the guide for app authors, `docs/api.md` generated.
+- Optional crates moved to `libs/`; `dfui-plot` gained a time axis and gaps.
+
+## 0.2.0 (2026-11-25)
+
+- `dfui-media` (hardware video, HDR10), horizontal scrolling, keyboard
+  focus and navigation, pinch gestures, screen and backdrop layers.
+- `dfui-map` released with dfui.
+
+## 0.1.0 (2026-11-20)
+
+First release.
