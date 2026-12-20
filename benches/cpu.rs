@@ -88,6 +88,13 @@ fn frame(c: &mut Criterion) {
             })
         });
     }
+    // A sort: every card moves.
+    for n in [100, 1000] {
+        let mut bench = Bench::new(Cards::new(n), VIEWPORT);
+        g.bench_with_input(BenchmarkId::new("sort", n), &n, |b, _| {
+            b.iter(|| bench.update(Cards::reverse))
+        });
+    }
     // A drag-resize: the width changes, so text rewraps and taffy relays out.
     for n in [10, 100, 1000] {
         let mut bench = Bench::new(Cards::new(n), VIEWPORT);

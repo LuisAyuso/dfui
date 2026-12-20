@@ -18,6 +18,7 @@ pub struct Cards {
     edits: u32,
     /// Shows only every `every`th card, as a search would.
     every: u32,
+    reversed: bool,
 }
 
 impl Cards {
@@ -26,11 +27,17 @@ impl Cards {
             n,
             edits: 0,
             every: 1,
+            reversed: false,
         }
     }
 
     pub fn edit(&mut self) {
         self.edits += 1;
+    }
+
+    /// Reverses the cards' order, as a sort would.
+    pub fn reverse(&mut self) {
+        self.reversed = !self.reversed;
     }
 
     /// Shows only every `every`th card.
@@ -78,6 +85,10 @@ impl Cards {
             .into();
             card.key(n as u64)
         });
+        let mut cards: Vec<Element> = cards.collect();
+        if self.reversed {
+            cards.reverse();
+        }
         scroll(column(cards).gap(12.0))
     }
 }
