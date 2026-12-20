@@ -60,9 +60,9 @@ behavior change and makes `Element::key` generic, so it ships as 0.4.
       its thread.
 - [x] Stress test: popup content and each shown dialog get oracle paths, so
       state inside overlays is checked too.
-- [ ] Report to taffy: a container that held a layer and loses all its
-      children panics when rounding (0.15 keeps the layer in the leaf's
-      hoisted list); dfui gives such a container a fresh taffy node.
+- [x] Taffy upstream: already reported as DioxusLabs/taffy#1354 (still in
+      0.17.0), fix in PR #1425. Drop the fresh-node workaround in
+      `layout.rs` once a taffy release has it.
 - [ ] Release: bump to 0.4.0, date the changelog, tag, then move the apps
       to 0.4 and run the ones the changes touch.
 
