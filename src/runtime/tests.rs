@@ -2868,3 +2868,62 @@ fn an_aspect_ratio_takes_the_height_from_the_width() {
     // Each row is listed too, before its cards.
     assert_eq!(sizes, [half, w2, wide, half, w2, w2, w2, w2]);
 }
+
+/// One keyed row of `label` while `show`, else `batch` rows keyed after `batch`.
+#[derive(Default)]
+struct Comeback {
+    show: bool,
+    label: &'static str,
+    batch: u64,
+}
+
+impl App for Comeback {
+    fn view(&self) -> Element {
+        let rows: Vec<Element> = if self.show {
+            vec![Element::from(row([text(self.label).into()])).key(0u64)]
+        } else {
+            (0..self.batch)
+                .map(|k| Element::from(row([text("x").into()])).key(self.batch * 1000 + k))
+                .collect()
+        };
+        column(rows).into()
+    }
+}
+
+#[test]
+fn a_row_that_comes_back_changed_is_measured_again() {
+    let mut rt = Runtime::new(Comeback {
+        show: true,
+        label: "a",
+        ..Default::default()
+    });
+    rt.relayout();
+    let short = rt.placed[2].rect.w;
+    rt.app.show = false;
+    rt.rebuild();
+    rt.relayout();
+    (rt.app.show, rt.app.label) = (true, "a much longer label");
+    rt.rebuild();
+    rt.relayout();
+    assert!(
+        rt.placed[2].rect.w > short * 4.0,
+        "{short} {:?}",
+        rt.placed[2].rect
+    );
+}
+
+#[test]
+fn detached_layout_nodes_stay_bounded() {
+    let mut rt = Runtime::new(Comeback::default());
+    for batch in 1..40 {
+        rt.app.batch = batch;
+        rt.rebuild();
+        rt.relayout();
+    }
+    // Each batch is new ids; at most the largest tree is kept besides the live one.
+    assert!(
+        rt.layout.held() <= 2 * rt.ids.len() + 2,
+        "{} held",
+        rt.layout.held()
+    );
+}

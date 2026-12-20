@@ -117,6 +117,10 @@ gui-bench and uibench (see *Benchmarks*).
       at 1000 cards went 7.5 → 4.3 ms once `walk_to` reached nodes by parent
       links instead of scanning siblings; the rest is taffy relaying out
       every node, and labels that don't wrap could keep their size.
+- [x] Rows that leave and come back (a search, a page switch) were laid out
+      from scratch, about ten measures per label: their taffy nodes are now
+      kept detached, up to the largest tree's count. `frame/filter` at 1000
+      12.4 → 1.4 ms.
 - [ ] Heap grows ~25 KB per row (11 nodes): 14 → 88 MB from 30 to 3000 rows.
 - [x] Word cache limits: words over 64 bytes skip the cache, and a test
       covers the clear when full.

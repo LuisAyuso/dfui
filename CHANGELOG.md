@@ -11,6 +11,9 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
   pass while it still holds: 2.6 → 1.4 ms at 100 000 rows.
 - Finding widgets by position in the tree no longer scans siblings, which
   wide parents paid on every layout: resizing 1000 cards 7.5 → 4.3 ms.
+- Rows and pages that leave the tree keep their layout for a while, so a
+  search that hides rows and brings them back, or a switch back to a page,
+  skips measuring them again: hiding and showing 1000 cards 12.4 → 1.4 ms.
 - Words over 64 bytes, such as URLs, are shaped without caching, so the
   word cache stays bounded in bytes.
 

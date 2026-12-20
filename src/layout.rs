@@ -1,4 +1,4 @@
-use crate::idmap::IdMap;
+use crate::idmap::{IdMap, IdSet};
 use std::any::Any;
 use std::ops::Range;
 use web_time::Instant;
@@ -337,8 +337,8 @@ pub(crate) struct Layout {
     generation: u32,
     /// Each index's node as of the last layout, spliced like the tree since.
     nodes: Option<Vec<NodeId>>,
-    /// Ids spliced out since the last layout; removed unless seen again.
-    dropped: Vec<u64>,
+    /// Most nodes the tree has held, the bound on detached ones.
+    most: usize,
 }
 
 impl Default for Layout {
@@ -352,7 +352,7 @@ impl Default for Layout {
             spares: Vec::new(),
             generation: 0,
             nodes: None,
-            dropped: Vec::new(),
+            most: 0,
         }
     }
 }
@@ -396,7 +396,6 @@ impl Layout {
             }
             _ => (0..n).collect(),
         };
-        let full = kept.is_none();
         let mut found: Vec<Option<&dyn Widget>> = vec![None; n];
         for (&i, w) in at.iter().zip(widgets(&at)) {
             found[i] = Some(w);
@@ -513,22 +512,25 @@ impl Layout {
                 index.insert(id, i);
             }
         }
-        if full {
-            self.entries.retain(|_, e| {
-                let live = e.seen == generation;
-                if !live {
-                    tree.remove(e.node).unwrap();
-                }
-                live
-            });
-        } else {
-            for id in &self.dropped {
-                if self.entries.get(id).is_some_and(|e| e.seen != generation) {
-                    tree.remove(self.entries.remove(id).unwrap().node).unwrap();
-                }
+        // Nodes that left the tree keep their cached sizes, so a filtered row
+        // or a page that comes back is laid out without measuring again.
+        // ponytail: keeps up to as many detached nodes as the largest tree
+        // had, least recently seen out first; bound them by time if memory shows it.
+        self.most = self.most.max(n);
+        let keep = self.most;
+        if self.entries.len().saturating_sub(n) > keep {
+            let live: IdSet = nodes.iter().map(|&node| u64::from(node)).collect();
+            let mut old: Vec<(u32, u64)> = self
+                .entries
+                .iter()
+                .filter(|(_, e)| !live.contains(&u64::from(e.node)))
+                .map(|(&id, e)| (generation.wrapping_sub(e.seen), id))
+                .collect();
+            old.sort_unstable_by_key(|a| std::cmp::Reverse(a.0));
+            for &(_, id) in &old[..old.len().saturating_sub(keep)] {
+                tree.remove(self.entries.remove(&id).unwrap().node).unwrap();
             }
         }
-        self.dropped.clear();
         let avail = Size {
             width: AvailableSpace::Definite(viewport.0),
             height: AvailableSpace::Definite(viewport.1),
@@ -593,13 +595,18 @@ impl Layout {
         measured
     }
 
-    /// Replaces the nodes in `at`, whose ids were `old`, by `len` new ones
-    /// to be checked by the next [`measure`](Self::measure).
-    pub(crate) fn splice(&mut self, at: Range<usize>, old: &[u64], len: usize) {
+    /// Layout nodes held, live and detached.
+    #[cfg(test)]
+    pub(crate) fn held(&self) -> usize {
+        self.entries.len()
+    }
+
+    /// Replaces the nodes in `at` by `len` new ones to be checked by the
+    /// next [`measure`](Self::measure).
+    pub(crate) fn splice(&mut self, at: Range<usize>, len: usize) {
         match &mut self.nodes {
             Some(v) if v.len() >= at.end => {
                 v.splice(at, std::iter::repeat_n(NodeId::from(u64::MAX), len));
-                self.dropped.extend_from_slice(old);
             }
             _ => self.nodes = None,
         }

@@ -77,6 +77,17 @@ fn frame(c: &mut Criterion) {
             })
         });
     }
+    // A search: nearly every card goes, then comes back with its layout cached.
+    for n in [100, 1000] {
+        let mut bench = Bench::new(Cards::new(n), VIEWPORT);
+        let mut hidden = false;
+        g.bench_with_input(BenchmarkId::new("filter", n), &n, |b, _| {
+            b.iter(|| {
+                hidden = !hidden;
+                bench.update(|c| c.filter(if hidden { n } else { 1 }))
+            })
+        });
+    }
     // A drag-resize: the width changes, so text rewraps and taffy relays out.
     for n in [10, 100, 1000] {
         let mut bench = Bench::new(Cards::new(n), VIEWPORT);

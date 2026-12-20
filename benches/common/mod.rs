@@ -16,21 +16,32 @@ use dfui::{App, Color, Element, Role, Shadow};
 pub struct Cards {
     n: u32,
     edits: u32,
+    /// Shows only every `every`th card, as a search would.
+    every: u32,
 }
 
 impl Cards {
     pub fn new(n: u32) -> Self {
-        Cards { n, edits: 0 }
+        Cards {
+            n,
+            edits: 0,
+            every: 1,
+        }
     }
 
     pub fn edit(&mut self) {
         self.edits += 1;
     }
+
+    /// Shows only every `every`th card.
+    pub fn filter(&mut self, every: u32) {
+        self.every = every.max(1);
+    }
 }
 
 impl Cards {
     fn scroll(&self) -> Scroll {
-        let cards = (1..=self.n).map(|n| {
+        let cards = (1..=self.n).filter(|n| n % self.every == 0).map(|n| {
             let card: Element = row([
                 container(text(n.to_string()).size(20.0).color(Color::WHITE))
                     .bg(Color::hex(0x3b6fe0))

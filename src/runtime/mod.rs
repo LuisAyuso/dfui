@@ -463,7 +463,7 @@ impl<A: App> Runtime<A> {
                 self.tasks.remove(id);
             }
         }
-        self.layout.splice(i..end, &self.ids[i..end], new.len());
+        self.layout.splice(i..end, new.len());
         self.ids.splice(i..end, new);
         self.kinds
             .splice(i..end, nodes.iter().map(|n| Kind::of(n.w)));
