@@ -139,7 +139,11 @@ fn main() {
     }
     #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     if let Some(dir) = std::env::args().skip_while(|a| a != "--zoom").nth(1) {
-        return zoom(&data, MapBuilder::new(lat, lon).point(ZOOM_TO.0, ZOOM_TO.1), &dir);
+        return zoom(
+            &data,
+            MapBuilder::new(lat, lon).point(ZOOM_TO.0, ZOOM_TO.1),
+            &dir,
+        );
     }
     dfui::run(OsmMap { data, start: None });
 }
