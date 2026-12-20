@@ -49,8 +49,8 @@ behavior change and makes `Element::key` generic, so it ships as 0.4.
       captured it, so two still fingers don't tap; maps keep panning.
 - [x] `list` slides in a single new row; a batch arriving in one rebuild
       appears in place.
-- [ ] The focus ring uses the app theme's `accent`, not the local theme's,
-      and nothing checks its contrast where it is drawn.
+- [x] The focus ring takes its widget's theme accent, and the default
+      accent is held to 3:1 on background, surface and track.
 - [ ] A dark theme preset: setting `background`, `surface`, `ink` and
       `accent` leaves `selected`, `track`, `outline` and `divider` light and
       the dropdown unreadable, so an app spelled out all twelve colors.

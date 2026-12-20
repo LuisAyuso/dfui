@@ -12,7 +12,7 @@ pub(crate) struct Instance {
     pub(crate) rect: [f32; 4],
     pub(super) uv: [f32; 4],
     color: [f32; 4],
-    border_color: [f32; 4],
+    pub(crate) border_color: [f32; 4],
     params: [f32; 4],
     clip: [f32; 4],
 }

@@ -1155,11 +1155,13 @@ impl<A: App> Runtime<A> {
                     radius: f.radius,
                 },
                 p.clip,
+                themes[i].accent,
             ))
         });
         let start = scene.len();
         let (outline, clip) = (to.map(|t| t.0), to.map_or(all, |t| t.1));
-        let accent = app_theme.accent;
+        // The accent of the theme the focused widget is drawn in.
+        let accent = to.map_or(app_theme.accent, |t| t.2);
         *frame |= self
             .ring
             .paint(self.focused, outline, accent, clip, now, &mut scene);

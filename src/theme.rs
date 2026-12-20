@@ -149,7 +149,9 @@ mod tests {
         for (name, fg, bg) in [
             ("outline/background", t.outline, t.background),
             ("outline/surface", t.outline, t.surface),
+            // Also the focus ring, around controls on either.
             ("accent/background", t.accent, t.background),
+            ("accent/surface", t.accent, t.surface),
             ("accent/track", t.accent, t.track),
         ] {
             assert!(fg.contrast(bg) >= 3.0, "{name}: {}", fg.contrast(bg));

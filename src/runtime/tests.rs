@@ -2730,3 +2730,34 @@ fn two_still_fingers_dont_tap() {
     rt.touch(1, TouchPhase::Ended, 100.0, 150.0);
     assert_eq!(TAPPED.with(|t| t.take()), ["page"], "one finger still taps");
 }
+
+/// A button under a provided theme with a red accent.
+struct RedAccent;
+
+impl App for RedAccent {
+    fn view(&self) -> Element {
+        let red = crate::Theme {
+            accent: crate::Color::hex(0xd02020),
+            ..crate::Theme::default()
+        };
+        crate::widgets::provide(red, button(text("x")).on_click(|_| {})).into()
+    }
+}
+
+#[test]
+fn the_focus_ring_takes_the_local_accent() {
+    let mut rt = Runtime::new(RedAccent);
+    rt.viewport = (200.0, 200.0);
+    rt.relayout();
+    let t = Instant::now();
+    task::set_clock(Some(t));
+    rt.key_pressed(&WKey::Named(NamedKey::Tab), None);
+    rt.scene(&mut false);
+    // Past its fade-in.
+    task::set_clock(Some(t + Duration::from_secs(1)));
+    let (scene, spans) = rt.scene(&mut false);
+    task::set_clock(None);
+    let ring = spans.iter().find(|s| s.0 == u64::MAX).unwrap().1.clone();
+    let c = scene.instances[ring.start].border_color;
+    assert!(c[0] > c[2], "red, not the app's blue: {c:?}");
+}

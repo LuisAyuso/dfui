@@ -36,6 +36,8 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
   `PointerUp`.
 - `list` slides in a single new row only; several arriving in one rebuild
   appear in place.
+- The focus ring takes the accent of the theme its widget is drawn in
+  (`provide`), not the app's.
 - A re-sorted `table` starts from the top instead of keeping the first
   visible row in place.
 
