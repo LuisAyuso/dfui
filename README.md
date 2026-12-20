@@ -68,11 +68,7 @@ in the browser.
   `stateful` keeps a widget's state across rebuilds, and `watch` with a
   `Notifier` rebuilds when worker threads change the data a view reads.
 - **Flexbox layout** through [Taffy](https://github.com/DioxusLabs/taffy).
-- **Widgets:** buttons, text and number inputs, toggles, sliders, radios,
-  segmented buttons and tabs, dropdowns, virtualized lists, tables and
-  trees, pages with back navigation, dialogs, drawers, bottom sheets,
-  snackbars, tooltips, images, progress bars and spinners, all themed
-  through color roles.
+- **A full widget library**, themed through color roles; see below.
 - **Desktop and Android** from one codebase: winit on the desktop; a
   NativeActivity on Vulkan on Android, with edge-to-edge drawing, the back
   button and the soft keyboard. HDR10 output where the screen takes it.
@@ -90,6 +86,33 @@ dashboard in twelve Rust GUI frameworks, dfui ties for the fastest typical
 response at 1,000 rows (13 ms), keeps the live dashboard at 135 fps with
 3,000 rows, and uses the second least CPU while idle. Numbers and tips are in
 [performance.md](https://github.com/LuisAyuso/dfui/blob/main/docs/performance.md).
+
+## Widgets
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/LuisAyuso/dfui/main/site/media/widgets.png" alt="A form with a text field, a segmented button, radio buttons, a checkbox, a toggle, a slider and two buttons" width="468"><br>
+  <em>Everyday widgets in the default theme
+  (<a href="https://github.com/LuisAyuso/dfui/blob/main/demo/examples/widgets.rs">widgets</a>).</em>
+</p>
+
+Ready to use and themed through color roles:
+
+- **Input:** [buttons](https://luisayuso.github.io/dfui/widgets/button.html), [text](https://luisayuso.github.io/dfui/widgets/text_input.html) and
+  [number](https://luisayuso.github.io/dfui/widgets/number_input.html) fields, [checkboxes](https://luisayuso.github.io/dfui/widgets/checkbox.html),
+  [radios](https://luisayuso.github.io/dfui/widgets/radio.html), [toggles](https://luisayuso.github.io/dfui/widgets/toggle.html), [sliders](https://luisayuso.github.io/dfui/widgets/slider.html),
+  [segmented buttons](https://luisayuso.github.io/dfui/widgets/segmented.html), [tabs](https://luisayuso.github.io/dfui/widgets/tabs.html),
+  [dropdowns](https://luisayuso.github.io/dfui/widgets/dropdown.html) and [chips](https://luisayuso.github.io/dfui/widgets/chip.html).
+- **Data:** virtualized [lists](https://luisayuso.github.io/dfui/widgets/list.html), sortable [tables](https://luisayuso.github.io/dfui/widgets/table.html)
+  and [trees](https://luisayuso.github.io/dfui/widgets/tree_view.html).
+- **Navigation and overlays:** [pages](https://luisayuso.github.io/dfui/widgets/page.html) with back navigation,
+  [dialogs](https://luisayuso.github.io/dfui/widgets/dialog.html), [drawers](https://luisayuso.github.io/dfui/widgets/drawer.html),
+  [bottom sheets](https://luisayuso.github.io/dfui/widgets/bottom_sheet.html), [snackbars](https://luisayuso.github.io/dfui/widgets/snackbar.html) and
+  [tooltips](https://luisayuso.github.io/dfui/widgets/tooltip.html).
+- **Display:** [text](https://luisayuso.github.io/dfui/widgets/text.html), [icons](https://luisayuso.github.io/dfui/widgets/icon.html), [images](https://luisayuso.github.io/dfui/widgets/image.html),
+  [progress bars and spinners](https://luisayuso.github.io/dfui/widgets/progress.html).
+
+Every one has a [live example](https://luisayuso.github.io/dfui/) in the
+browser, with its code.
 
 ## Crates
 

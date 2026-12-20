@@ -31,12 +31,13 @@ DFUI_BLESS=1 cargo test --test golden
   [rendering.md](rendering.md)).
 - `RUST_LOG=dfui=info` logs frame stats (`fps … cpu … gpu …`) every 2 s.
 
-## README GIFs
+## README media
 
-The GIFs in `site/media/` are rendered offscreen on a virtual clock, then
+The pictures in `site/media/` are rendered offscreen on a virtual clock, then
 encoded with ffmpeg:
 
 ```sh
+cargo run -p dfui-demo --release --example widgets -- --shot site/media/widgets.png
 cargo run -p dfui-demo --release --example font_morph -- --frames /tmp/morph
 cargo run -p dfui-map --release --example osm -- --zoom /tmp/zoom
 ffmpeg -framerate 30 -i /tmp/morph/%04d.png -vf "split[a][b];[a]palettegen=max_colors=64[p];[b][p]paletteuse=dither=none" site/media/font-morph.gif
