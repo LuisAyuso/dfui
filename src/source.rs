@@ -111,6 +111,12 @@ impl<T> Extend<T> for Latest<T> {
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use thread::{Blocking, Wanted, blocking};
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use thread::running;
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn running() -> bool {
+    false
+}
 
 #[cfg(not(target_arch = "wasm32"))]
 mod thread {
@@ -118,11 +124,21 @@ mod thread {
     use std::future::Future;
     use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
     use std::pin::Pin;
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
     use std::task::{Context, Poll, Waker};
 
     type Outcome<T> = Result<T, Box<dyn Any + Send>>;
+
+    thread_local! {
+        /// `blocking` work this thread started that hasn't stored its result.
+        static RUNNING: Arc<AtomicUsize> = Arc::default();
+    }
+
+    /// Whether `blocking` work started on this thread is still running.
+    pub(crate) fn running() -> bool {
+        RUNNING.with(|r| r.load(Ordering::Acquire) > 0)
+    }
 
     struct Shared<T> {
         slot: Mutex<(Option<Outcome<T>>, Option<Waker>)>,
@@ -155,6 +171,8 @@ mod thread {
             wanted: AtomicBool::new(true),
         });
         let s = shared.clone();
+        let running = RUNNING.with(|r| r.clone());
+        running.fetch_add(1, Ordering::AcqRel);
         std::thread::spawn(move || {
             let w = s.clone();
             let wanted = Wanted(Arc::new(move || w.wanted.load(Ordering::Acquire)));
@@ -167,6 +185,7 @@ mod thread {
             if let Some(w) = waker {
                 w.wake();
             }
+            running.fetch_sub(1, Ordering::AcqRel);
         });
         Blocking(shared)
     }

@@ -520,6 +520,31 @@ fn async_data_shows_loading_then_the_result() {
 }
 
 #[test]
+fn settle_waits_for_blocking_work() {
+    let mut b = start(
+        || {
+            future_builder(
+                (),
+                |_| {
+                    blocking(|_| {
+                        std::thread::sleep(Duration::from_millis(50));
+                        7
+                    })
+                },
+                |s| {
+                    log(format!("{:?}", s.data));
+                    text("x")
+                },
+            )
+            .into()
+        },
+        (200.0, 100.0),
+    );
+    b.settle();
+    assert_eq!(logged().last().unwrap(), "Some(7)");
+}
+
+#[test]
 fn an_outside_store_updates_through_a_notifier() {
     let store = Rc::new(RefCell::new(1));
     let n = Notifier::new();

@@ -56,8 +56,8 @@ behavior change and makes `Element::key` generic, so it ships as 0.4.
       `Theme::dark()` preset is 0.4.1).
 - [x] A fixed `.width()` holds and lets wider content overflow; its docs
       point to `min_width` for equal badges that grow with their label.
-- [ ] `Bench::settle` doesn't wait for `blocking` work, which runs on real
-      threads while the bench clock is virtual.
+- [x] `Bench::settle` waits in real time for `blocking` work started on
+      its thread.
 - [ ] Stress test: an identity oracle for content inside overlays (only the
       bookkeeping is checked there).
 - [ ] Report to taffy: a container that held a layer and loses all its

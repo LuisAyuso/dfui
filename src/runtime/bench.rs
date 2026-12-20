@@ -77,13 +77,25 @@ impl<A: App> Bench<A> {
         self.step_to(end);
     }
 
-    /// Advances until no frame, wake or timer is pending.
+    /// Advances until no frame, wake or timer is pending and `blocking` work
+    /// the app started has finished, waiting for that work in real time.
     pub fn settle(&mut self) {
-        for _ in 0..10_000 {
-            let Some(t) = self.next_event() else { return };
-            self.step_to(t);
+        let (mut frames, give_up) = (0, std::time::Instant::now() + Duration::from_secs(30));
+        loop {
+            match self.next_event() {
+                Some(t) => {
+                    frames += 1;
+                    assert!(frames < 10_000, "still animating after 10000 frames");
+                    self.step_to(t);
+                }
+                None if crate::source::running() => {
+                    assert!(std::time::Instant::now() < give_up, "blocking work still running after 30 s");
+                    std::thread::sleep(Duration::from_millis(1));
+                    self.0.woken();
+                }
+                None => return,
+            }
         }
-        panic!("still animating after 10000 frames");
     }
 
     /// Paints, then returns when the next frame (60 Hz while animating), wake or timer is due.

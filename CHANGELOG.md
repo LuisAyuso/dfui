@@ -26,7 +26,8 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 - **`snapshot()` runs the app for two seconds on a virtual clock** before
   rendering, so builders resolve and animations rest; it used to render
   the first frame. `Bench` polls new tasks after each rebuild, so
-  `Bench::settle` now runs sources and their timers to the end.
+  `Bench::settle` now runs sources and their timers to the end, and waits
+  in real time for `blocking` work the app started.
 - **A tapped button, icon button, toggle, checkbox or radio keeps the tap**
   from widgets under it that aren't its ancestors: a toolbar button over a
   tappable page no longer taps the page too. A `scroll` around a button

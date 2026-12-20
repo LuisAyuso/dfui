@@ -135,7 +135,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Bench::resize(&mut self, viewport: (f32, f32)) -> usize`: A window resize to `viewport` (logical px): layout and paint, no rebuild.
 - `Bench::event(&mut self, ev: Event)`
 - `Bench::advance(&mut self, d: Duration)`: Moves the clock forward by `d`, through every frame, wake and timer due on the way, as a window would.
-- `Bench::settle(&mut self)`: Advances until no frame, wake or timer is pending.
+- `Bench::settle(&mut self)`: Advances until no frame, wake or timer is pending and `blocking` work the app started has finished, waiting for that work in real time.
 - `Bench::gpu(self, scale: f32) -> GpuBench`: The current frame as a [`GpuBench`] at `scale` physical px per logical px, e.g. once [`Bench::settle`] has let content stream in.
 - `Bench::shot(&mut self, scale: f32) -> Pixels`: Renders the current frame offscreen at `scale` physical px per logical px.
 - `GpuBench::new<A: App>(app: A, size: (u32, u32), scale: f32) -> Self`
