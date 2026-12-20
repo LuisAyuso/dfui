@@ -117,8 +117,8 @@ gui-bench and uibench (see *Benchmarks*).
       iced and zgui. `frame/resize` at 1000 cards is 7.5 ms, 6.9 in taffy
       relaying out every node; labels that don't wrap could keep their size.
 - [ ] Heap grows ~25 KB per row (11 nodes): 14 → 88 MB from 30 to 3000 rows.
-- [ ] Word cache limits: it caps entries (4096) but not bytes, so skip very
-      long words; add a test for the clear when full.
+- [x] Word cache limits: words over 64 bytes skip the cache, and a test
+      covers the clear when full.
 
 ## Later API candidates
 

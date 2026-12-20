@@ -9,6 +9,8 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 
 - A sorted `table` re-sorts its last order on a rebuild, which costs one
   pass while it still holds: 2.6 → 1.4 ms at 100 000 rows.
+- Words over 64 bytes, such as URLs, are shaped without caching, so the
+  word cache stays bounded in bytes.
 
 ## 0.4.1 (2026-12-20)
 

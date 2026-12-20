@@ -158,6 +158,9 @@ fn line_box(f: &Face, size: f32) -> (f32, f32, f32) {
 /// Painted frames a shape survives without being drawn.
 const SHAPE_GRACE: u64 = 600;
 const WORD_CACHE: usize = 4096;
+/// Longer words, such as URLs, rarely repeat and are shaped uncached, which
+/// keeps the cache under WORD_CACHE × this many bytes of text.
+const CACHED_WORD: usize = 64;
 
 impl Text {
     /// Frees the frame-scoped outlines; the runtime calls this before painting.
@@ -262,6 +265,9 @@ impl Text {
             return w.clone();
         }
         let w = Rc::new(self.shape_word(face, word));
+        if word.len() > CACHED_WORD {
+            return w;
+        }
         let mut words = self.words.borrow_mut();
         if words.len() >= WORD_CACHE {
             words.clear();
@@ -670,6 +676,18 @@ mod tests {
         let big = t.layout("beta alpha", Font::DEFAULT, 20.0, None);
         assert_eq!(t.words.borrow().len(), words, "no word shaped again");
         assert!((big.width - small.width * 2.0).abs() <= 2.0);
+    }
+
+    #[test]
+    fn the_word_cache_skips_long_words_and_empties_when_full() {
+        let t = Text::default();
+        t.layout(&"x".repeat(CACHED_WORD + 1), Font::DEFAULT, 10.0, None);
+        assert_eq!(t.words.borrow().len(), 0);
+        let many: Vec<String> = (0..WORD_CACHE).map(|i| format!("w{i}")).collect();
+        t.layout(&many.join(" "), Font::DEFAULT, 10.0, None);
+        assert_eq!(t.words.borrow().len(), WORD_CACHE);
+        t.layout("one more", Font::DEFAULT, 10.0, None);
+        assert_eq!(t.words.borrow().len(), 2);
     }
 
     #[test]
