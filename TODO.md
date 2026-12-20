@@ -828,8 +828,11 @@ The audit asserts the rules marked done.
 - [x] `OneOf2`..`OneOf4`: arms of a `match` are distinct nodes even with
       the same widget type, as in SwiftUI, Compose and Xilem. Opt-in: plain
       branches of one type still share state, as in React and Flutter.
-- [ ] Stress test: add lists, overlays, scrolls and keyboard input to the
-      generated trees and steps.
+- [x] Stress test: lists, scrolls, popups, dialogs, typing, keys, Tab and
+      frames on a test clock are in the generated trees and steps.
+- [ ] Stress test: an identity oracle for content inside overlays (only
+      the bookkeeping is checked there), and duplicate keys in a list's
+      model, which its own height and animation maps don't separate.
 
 - [x] Paint animations: `Animated<T>` eased by `PaintCx::now`, looping via
       `request_frame` while running; button hover/press fade.

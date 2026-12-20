@@ -5,8 +5,8 @@
 use super::*;
 use crate::idmap::IdSet;
 use crate::widgets::{
-    Snapshot, Styled, button, column, future_builder, row, stateful_with, stream_builder, text,
-    text_input, watch,
+    Overlays, Snapshot, Styled, button, column, dialog, future_builder, list, overlays, popup, row,
+    scroll, stateful_with, stream_builder, text, text_input, watch,
 };
 use proptest::collection::vec;
 use proptest::prelude::*;
@@ -29,6 +29,13 @@ enum Spec {
     Future(u64),
     Stream(u64),
     Watch(Box<Spec>),
+    /// A virtualized `list`, rows by model key; a repeated key is dropped.
+    List(Vec<(u64, Spec)>),
+    Scroll(Box<Spec>),
+    /// A `popup` in the tree, open or closed.
+    Popup(bool, Box<Spec>),
+    /// A button that shows a dialog through `Handle<Overlays>`.
+    Dialog(Box<Spec>),
 }
 
 #[derive(Clone, Debug)]
@@ -36,8 +43,25 @@ enum Step {
     /// Replaces the child of a watch, picked by index among the live ones.
     Edit(usize, Spec),
     Tap(u8, u8),
+    /// A wheel tick at (x, y), scrolling by `dy` × 10 px.
+    Wheel(u8, u8, i8),
+    /// The clock moves on by `ms` × 4 ms, then a frame paints.
+    Frame(u8),
+    /// Typed into the focused field.
+    Type(char),
+    Key(StepKey),
+    /// Tab, forward or back.
+    Tab(bool),
+    Back,
     Wake,
     Rebuild,
+}
+
+#[derive(Clone, Copy, Debug)]
+enum StepKey {
+    Backspace,
+    Left,
+    Enter,
 }
 
 /// Few kinds and few uids, so edits often put a widget where another was.
@@ -56,7 +80,11 @@ fn spec() -> impl Strategy<Value = Spec> {
             (0..3u64, any::<bool>(), inner.clone())
                 .prop_map(|(k, o, s)| Spec::Keyed(k, o, Box::new(s))),
             (0..2u8, inner.clone()).prop_map(|(a, s)| Spec::Arm(a, Box::new(s))),
-            inner.prop_map(|s| Spec::Watch(Box::new(s))),
+            inner.clone().prop_map(|s| Spec::Watch(Box::new(s))),
+            vec((0..8u64, inner.clone()), 0..10).prop_map(Spec::List),
+            inner.clone().prop_map(|s| Spec::Scroll(Box::new(s))),
+            (any::<bool>(), inner.clone()).prop_map(|(o, s)| Spec::Popup(o, Box::new(s))),
+            inner.prop_map(|s| Spec::Dialog(Box::new(s))),
         ]
     })
 }
@@ -65,6 +93,13 @@ fn step() -> impl Strategy<Value = Step> {
     prop_oneof![
         2 => (any::<usize>(), spec()).prop_map(|(i, s)| Step::Edit(i, s)),
         2 => (0..200u8, 0..200u8).prop_map(|(x, y)| Step::Tap(x, y)),
+        1 => (0..200u8, 0..200u8, -5..5i8).prop_map(|(x, y, d)| Step::Wheel(x, y, d)),
+        2 => (0..100u8).prop_map(Step::Frame),
+        1 => prop_oneof![Just('a'), Just('ü'), Just(' ')].prop_map(Step::Type),
+        1 => prop_oneof![Just(StepKey::Backspace), Just(StepKey::Left), Just(StepKey::Enter)]
+            .prop_map(Step::Key),
+        1 => any::<bool>().prop_map(Step::Tab),
+        1 => Just(Step::Back),
         1 => Just(Step::Wake),
         1 => Just(Step::Rebuild),
     ]
@@ -88,6 +123,22 @@ enum Node {
     Future(u64),
     Stream(u64),
     Watch(Rc<Slot>),
+    List(Rc<Vec<Row>>),
+    Scroll(Box<Node>),
+    Popup(bool, Box<Node>),
+    Dialog(Rc<Node>),
+}
+
+#[derive(Clone)]
+struct Row {
+    key: u64,
+    node: Rc<Node>,
+}
+
+impl crate::model::Keyed for Row {
+    fn key(&self) -> u64 {
+        self.key
+    }
 }
 
 impl Node {
@@ -104,6 +155,19 @@ impl Node {
             Spec::Future(u) => Node::Future(*u),
             Spec::Stream(u) => Node::Stream(*u),
             Spec::Watch(s) => Node::Watch(slot(s)),
+            Spec::List(items) => {
+                let mut rows: Vec<Row> = Vec::new();
+                for (key, s) in items {
+                    if rows.iter().all(|r| r.key != *key) {
+                        let node = Rc::new(Node::new(s));
+                        rows.push(Row { key: *key, node });
+                    }
+                }
+                Node::List(Rc::new(rows))
+            }
+            Spec::Scroll(s) => Node::Scroll(Box::new(Node::new(s))),
+            Spec::Popup(o, s) => Node::Popup(*o, Box::new(Node::new(s))),
+            Spec::Dialog(s) => Node::Dialog(Rc::new(Node::new(s))),
         }
     }
 
@@ -120,6 +184,10 @@ impl Node {
             Node::Future(_) => "future".into(),
             Node::Stream(_) => "stream".into(),
             Node::Watch(_) => "watch".into(),
+            Node::List(_) => "list".into(),
+            Node::Scroll(_) => "scroll".into(),
+            Node::Popup(..) => "popup".into(),
+            Node::Dialog(_) => "button".into(),
         }
     }
 
@@ -136,11 +204,15 @@ impl Node {
     fn slots(&self, out: &mut Vec<Rc<Slot>>) {
         match self {
             Node::Col(c) | Node::Row(c) => c.iter().for_each(|s| s.slots(out)),
-            Node::Keyed(_, _, s) | Node::Arm(_, s) => s.slots(out),
+            Node::Keyed(_, _, s) | Node::Arm(_, s) | Node::Scroll(s) | Node::Popup(_, s) => {
+                s.slots(out)
+            }
+            Node::Dialog(s) => s.slots(out),
             Node::Watch(w) => {
                 out.push(w.clone());
                 w.child.borrow().slots(out);
             }
+            Node::List(rows) => rows.iter().for_each(|r| r.node.slots(out)),
             _ => {}
         }
     }
@@ -155,7 +227,12 @@ fn slot(s: &Spec) -> Rc<Slot> {
 
 thread_local! {
     static WRONG: RefCell<Vec<String>> = RefCell::default();
+    static HOST: std::cell::Cell<Option<crate::Handle<Overlays>>> = const { std::cell::Cell::new(None) };
 }
+
+/// Content whose place in the tree the oracle doesn't model: overlays build it
+/// inside their own widgets. Only the bookkeeping is checked there.
+const UNCHECKED: &str = "?";
 
 fn wrong(s: String) {
     WRONG.with(|w| w.borrow_mut().push(s));
@@ -194,13 +271,40 @@ fn build(s: &Node, path: String) -> Element {
         Node::Arm(0, s) => crate::OneOf2::<_, Element>::A(build(s, path)).into(),
         Node::Arm(_, s) => crate::OneOf2::<Element, _>::B(build(s, path)).into(),
         Node::Label => text("label").height(12.0).into(),
-        Node::Input => text_input("in").on_change(|_, _| {}).height(20.0).into(),
+        Node::Input => {
+            let p = path.clone();
+            stateful_with(
+                move || (p, String::new()),
+                move |(made, value): &(String, String), h| {
+                    if !path.starts_with(UNCHECKED) && *made != path {
+                        wrong(format!("input state of {made} handed to {path}"));
+                    }
+                    text_input(value.clone()).on_change(h.set(|s, v| s.1 = v)).height(20.0)
+                },
+            )
+            .into()
+        }
+        Node::Scroll(s) => scroll(build(s, path_of(&path, s, 0, 0))).height(50.0).into(),
+        Node::Popup(open, s) => popup(build(s, UNCHECKED.into())).open(*open).into(),
+        Node::Dialog(s) => {
+            let s = s.clone();
+            button(text("dialog"))
+                .on_click(move |cx| {
+                    let s = s.clone();
+                    let host = HOST.get().expect("built under the overlays host");
+                    host.show(cx, move |shown| {
+                        dialog(build(&s, UNCHECKED.into())).on_dismiss(move |cx| shown.close(cx))
+                    });
+                })
+                .height(20.0)
+                .into()
+        }
         Node::Counter => {
             let p = path.clone();
             stateful_with(
                 move || (p, 0u32),
                 move |(made, taps): &(String, u32), h| {
-                    if *made != path {
+                    if !path.starts_with(UNCHECKED) && *made != path {
                         wrong(format!("state of {made} handed to {path}"));
                     }
                     button(text(format!("{taps}")))
@@ -232,6 +336,13 @@ fn build(s: &Node, path: String) -> Element {
             },
         )
         .into(),
+        Node::List(rows) => list(rows.clone(), move |r: &Row| {
+            // A list builds a column of spacers and a slot per row, keyed by its key.
+            let at = format!("{path}/container:0/slot:k{}~0", r.key);
+            build(&r.node, path_of(&at, &r.node, 0, 0))
+        })
+        .height(60.0)
+        .into(),
         Node::Watch(w) => {
             let w2 = w.clone();
             watch(&w.n, move || {
@@ -247,7 +358,12 @@ struct Stress(Rc<Slot>);
 
 impl App for Stress {
     fn view(&self) -> Element {
-        build(&Node::Watch(self.0.clone()), "root".into())
+        let root = self.0.clone();
+        overlays(move |h| {
+            HOST.set(Some(h));
+            build(&Node::Watch(root.clone()), "root".into())
+        })
+        .into()
     }
 }
 
@@ -284,6 +400,7 @@ fn check(rt: &mut Runtime<Stress>) -> Result<(), String> {
 fn run(root: &Spec, steps: &[Step]) -> Result<(), TestCaseError> {
     WRONG.with(|w| w.borrow_mut().clear());
     let root = slot(root);
+    task::set_clock(Some(Instant::now()));
     let mut rt = Runtime::new(Stress(root.clone()));
     rt.viewport = (200.0, 200.0);
     for (i, s) in steps.iter().enumerate() {
@@ -303,6 +420,37 @@ fn run(root: &Spec, steps: &[Step]) -> Result<(), TestCaseError> {
                 rt.dispatch(Event::PointerUp { x, y });
                 rt.woken();
             }
+            &Step::Wheel(x, y, dy) => {
+                let (x, y) = (x as f32, y as f32);
+                rt.dispatch(Event::Wheel { x, y, dx: 0.0, dy: dy as f32 * 10.0 });
+            }
+            &Step::Frame(ms) => {
+                let t = task::now() + std::time::Duration::from_millis(ms as u64 * 4);
+                task::set_clock(Some(t));
+                task::fire_timers(t);
+                rt.woken();
+                rt.reposition();
+                rt.scene(&mut false);
+                rt.rebuild_if_due();
+            }
+            &Step::Type(c) => {
+                rt.dispatch(Event::Text(c.to_string()));
+                rt.woken();
+            }
+            Step::Key(k) => {
+                let k = match k {
+                    StepKey::Backspace => Key::Backspace,
+                    StepKey::Left => Key::Left,
+                    StepKey::Enter => Key::Enter,
+                };
+                rt.dispatch(Event::Key(k));
+                rt.woken();
+            }
+            &Step::Tab(forward) => rt.tab(forward),
+            Step::Back => {
+                rt.dispatch(Event::Back);
+                rt.woken();
+            }
             Step::Wake => rt.woken(),
             Step::Rebuild => {
                 rt.rebuild();
@@ -311,6 +459,7 @@ fn run(root: &Spec, steps: &[Step]) -> Result<(), TestCaseError> {
         }
         check(&mut rt).map_err(|e| TestCaseError::fail(format!("after step {i}: {e}")))?;
     }
+    task::set_clock(None);
     Ok(())
 }
 

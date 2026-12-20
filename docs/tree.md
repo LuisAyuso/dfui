@@ -66,12 +66,15 @@ the branches as `OneOf2::A`/`B` (as Xilem's `OneOf`) makes the arm part of
 the id, decided by the variant at compile time, with no node added.
 
 `src/runtime/stress.rs` checks this on random trees: it builds trees of
-containers, keys, statefuls, inputs, watches and builders, applies random
-edits, taps, wakes and full rebuilds, and after each step checks that every
+containers, keys of two types (repeats included), `OneOf` arms, statefuls,
+inputs, watches, builders, lists, scrolls, popups and dialogs, applies
+random edits, taps, wheel ticks, typing, keys, Tab, Back, frames on a test
+clock, wakes and full rebuilds, and after each step checks that every
 stateful gets state made for its identity, every builder shows only its own
 source's data, no state or task outlives its node, focus is on a live
 focusable node, ids are unique, and partial rebuilds leave the same ids and
-ends as a full flatten. It runs on proptest, which shrinks a failure to a
+ends as a full flatten. Content inside overlays gets only the bookkeeping
+checks, since overlays build it inside their own widgets. It runs on proptest, which shrinks a failure to a
 small tree and few steps (the focus bug above shrinks to an input, a tap and
 an edit) and replays it from `proptest-regressions/` on later runs.
 `PROPTEST_CASES=n` runs more cases.
