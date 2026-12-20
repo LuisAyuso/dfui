@@ -34,9 +34,10 @@ behavior change and makes `Element::key` generic, so it ships as 0.4.
 ## State and identity
 
 - [ ] Stress test: an identity oracle for content inside overlays (only the
-      bookkeeping is checked there), and `offstage` in the generated trees.
-- [ ] A focused input inside a child that `offstage` hides keeps focus and
-      keys; move focus out when its node can't show.
+      bookkeeping is checked there).
+- [x] Hidden (`offstage`) and sliding-out subtrees get no input at all:
+      keys, text and Back skip them as pointer events did, and focus leaves
+      a node once it is hidden. The stress test hides and shows subtrees.
 - [ ] `watch` takes one notifier: an app reused its render thread's for UI
       changes too, so each rendered page rebuilt the reader and each cover
       the whole grid. Several notifiers per `watch` would cover it.

@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::idmap::IdSet;
-use crate::widgets::{
+use crate::widgets::{offstage, 
     Overlays, Snapshot, Styled, button, column, dialog, future_builder, list, overlays, popup, row,
     scroll, stateful_with, stream_builder, text, text_input, watch,
 };
@@ -42,6 +42,8 @@ enum Spec {
 enum Step {
     /// Replaces the child of a watch, picked by index among the live ones.
     Edit(usize, Spec),
+    /// Hides or shows the child of a watch, picked as for `Edit`.
+    Hide(usize),
     Tap(u8, u8),
     /// A wheel tick at (x, y), scrolling by `dy` × 10 px.
     Wheel(u8, u8, i8),
@@ -92,6 +94,7 @@ fn spec() -> impl Strategy<Value = Spec> {
 fn step() -> impl Strategy<Value = Step> {
     prop_oneof![
         2 => (any::<usize>(), spec()).prop_map(|(i, s)| Step::Edit(i, s)),
+        1 => any::<usize>().prop_map(Step::Hide),
         2 => (0..200u8, 0..200u8).prop_map(|(x, y)| Step::Tap(x, y)),
         1 => (0..200u8, 0..200u8, -5..5i8).prop_map(|(x, y, d)| Step::Wheel(x, y, d)),
         2 => (0..100u8).prop_map(Step::Frame),
@@ -105,10 +108,12 @@ fn step() -> impl Strategy<Value = Step> {
     ]
 }
 
-/// A subtree whose contents an edit replaces, rebuilt alone by its watch.
+/// A subtree whose contents an edit replaces, rebuilt alone by its watch,
+/// which shows it through `offstage`.
 struct Slot {
     n: crate::Notifier,
     child: RefCell<Node>,
+    hidden: std::cell::Cell<bool>,
 }
 
 /// [`Spec`] made live: watches get a notifier and a child edits can replace.
@@ -223,6 +228,7 @@ fn slot(s: &Spec) -> Rc<Slot> {
     Rc::new(Slot {
         n: crate::Notifier::new(),
         child: RefCell::new(Node::new(s)),
+        hidden: Default::default(),
     })
 }
 
@@ -348,7 +354,8 @@ fn build(s: &Node, path: String) -> Element {
             let w2 = w.clone();
             watch(&w.n, move || {
                 let c = w2.child.borrow();
-                build(&c, path_of(&path, &c, 0, 0))
+                let at = format!("{path}/offstage:0");
+                offstage(w2.hidden.get(), build(&c, path_of(&at, &c, 0, 0)))
             })
             .into()
         }
@@ -394,6 +401,9 @@ fn check(rt: &mut Runtime<Stress>) -> Result<(), String> {
         if fresh[i].w.focus().is_none() {
             return Err("focus on a widget that takes none".into());
         }
+        if rt.placed.get(i).is_some_and(|p| p.inert) {
+            return Err("focus on a hidden widget".into());
+        }
     }
     Ok(())
 }
@@ -412,6 +422,14 @@ fn run(root: &Spec, steps: &[Step]) -> Result<(), TestCaseError> {
                 Node::Watch(root.clone()).slots(&mut slots);
                 let w = &slots[k % slots.len()];
                 *w.child.borrow_mut() = Node::new(spec);
+                w.n.notify();
+                rt.woken();
+            }
+            &Step::Hide(k) => {
+                let mut slots = Vec::new();
+                Node::Watch(root.clone()).slots(&mut slots);
+                let w = &slots[k % slots.len()];
+                w.hidden.set(!w.hidden.get());
                 w.n.notify();
                 rt.woken();
             }

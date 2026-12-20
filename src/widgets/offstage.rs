@@ -151,4 +151,56 @@ mod tests {
         assert_eq!(taps.get(), 1, "its state is kept");
         assert_eq!(probe(&mut b), scrolled, "and its scroll offset");
     }
+
+    thread_local!(static LOG: std::cell::RefCell<Vec<String>> = Default::default());
+
+    struct Form {
+        hidden: bool,
+    }
+    impl App for Form {
+        fn view(&self) -> Element {
+            let input = stateful(|v: &String, h| {
+                LOG.with(|l| l.borrow_mut().push(format!("value {v}")));
+                crate::widgets::text_input(v.clone()).on_change(h.set(|v: &mut String, s| *v = s))
+            });
+            let back = |name: &'static str| {
+                crate::widgets::on_back(move |_| LOG.with(|l| l.borrow_mut().push(name.into())))
+            };
+            column([
+                offstage(
+                    self.hidden,
+                    column([input.into(), back("back a").into()]),
+                )
+                .into(),
+                offstage(!self.hidden, back("back b")).into(),
+            ])
+            .into()
+        }
+    }
+
+    #[test]
+    fn a_hidden_child_gets_no_keys_and_no_back() {
+        let logged = || LOG.with(|l| l.take());
+        let mut b = Bench::new(Form { hidden: false }, (200.0, 200.0));
+        b.event(Event::PointerDown { x: 10.0, y: 10.0 });
+        b.event(Event::PointerUp { x: 10.0, y: 10.0 });
+        b.event(Event::Text("a".into()));
+        b.advance(std::time::Duration::from_millis(100));
+        assert_eq!(logged().last().map(String::as_str), Some("value a"));
+
+        b.update(|f| f.hidden = true);
+        b.advance(std::time::Duration::from_millis(100));
+        logged();
+        b.event(Event::Text("b".into()));
+        b.event(Event::Back);
+        b.advance(std::time::Duration::from_millis(100));
+        assert_eq!(logged(), ["back b"], "typing and Back skip the hidden page");
+
+        b.update(|f| f.hidden = false);
+        b.advance(std::time::Duration::from_millis(100));
+        assert!(logged().contains(&"value a".to_string()), "its text is kept");
+        b.event(Event::Text("c".into()));
+        b.advance(std::time::Duration::from_millis(100));
+        assert_eq!(logged(), Vec::<String>::new(), "focus left it when hidden");
+    }
 }

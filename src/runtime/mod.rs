@@ -526,18 +526,18 @@ impl<A: App> Runtime<A> {
             self.insets,
             stale.as_deref(),
         );
-        self.placed = self.placement();
+        self.place();
     }
 
     /// Places every node from `measured`, running `scroll` only on the
-    /// widgets that scroll.
-    fn placement(&mut self) -> Vec<Placed> {
+    /// widgets that scroll. Focus leaves a node that turned inert (hidden).
+    fn place(&mut self) {
         let now = self.now();
         let at: Vec<usize> = (0..self.kinds.len())
             .filter(|&i| self.kinds[i].scrolls)
             .collect();
         let scrollers = walk_to(&self.root, &self.ends, &at);
-        place(
+        self.placed = place(
             &self.ids,
             &self.ends,
             &self.kinds,
@@ -545,7 +545,15 @@ impl<A: App> Runtime<A> {
             &self.measured,
             &mut self.states,
             now,
-        )
+        );
+        let placed = &self.placed;
+        let inert = |id| {
+            let i = self.ids.iter().position(|&n| n == id);
+            i.is_some_and(|i| placed[i].inert)
+        };
+        if self.focused.is_some_and(inert) {
+            self.set_focus(None);
+        }
     }
 
     /// System bars cover part of an edge-to-edge window; the content rect is what's left.
@@ -599,7 +607,7 @@ impl<A: App> Runtime<A> {
         if self.ids.len() != self.measured.len() {
             return self.redraw();
         }
-        self.placed = self.placement();
+        self.place();
         self.request_redraw();
     }
 
@@ -672,13 +680,18 @@ impl<A: App> Runtime<A> {
                     self.hovered = hits;
                 }
                 t.extend(&self.layers);
-                t.retain(|&i| !self.placed[i].inert);
                 // Topmost first: layers, then descendants and later siblings.
                 t.sort_unstable_by_key(|&i| std::cmp::Reverse(self.rank[i]));
                 t.dedup();
                 t
             }
         };
+        // Hidden or sliding-out subtrees get no input, keys and Back included;
+        // a capture that is already running keeps its events.
+        let mut targets = targets;
+        if keyboard || captured.is_none() {
+            targets.retain(|&i| !self.placed[i].inert);
+        }
         let mut sorted = targets.clone();
         sorted.sort_unstable();
         let widgets = walk_to(&self.root, &self.ends, &sorted);
@@ -1015,7 +1028,7 @@ impl<A: App> Runtime<A> {
         let scale = self.scale();
         let now = self.now();
         if std::mem::take(&mut self.place) && self.ids.len() == self.measured.len() {
-            self.placed = self.placement();
+            self.place();
         }
         // Subtrees that can't show aren't walked or painted: rows scrolled far
         // away cost nothing. Layers escape their ancestors' clips, so a subtree
