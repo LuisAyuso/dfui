@@ -6,7 +6,7 @@ use web_time::Instant;
 use taffy::util::ResolveOrZero;
 use taffy::{
     AvailableSpace, Dimension, LengthPercentage, LengthPercentageAuto, NodeId, Position, Size,
-    TaffyTree, compute_leaf_layout,
+    TaffyTree, TraversePartialTree, compute_leaf_layout,
 };
 
 use crate::render::Rect;
@@ -450,17 +450,14 @@ impl Layout {
             {
                 style.position = Position::Relative;
             }
-            let kids: Vec<NodeId> = child_indices(ends, i).map(|c| nodes[c]).collect();
+            let kids = || child_indices(ends, i).map(|c| nodes[c]);
+            let leaf = ends[i] == i + 1;
             let (id, key) = (ids[i], w.measure_key());
             nodes[i] = match self.entries.get_mut(&id) {
                 // taffy keeps the absolute boxes a node was the containing
                 // block of once it turns into a leaf, and still visits them
                 // when rounding; a fresh node starts without any.
-                Some(e)
-                    if e.seen != generation
-                        && kids.is_empty()
-                        && !tree.children(e.node).unwrap().is_empty() =>
-                {
+                Some(e) if e.seen != generation && leaf && tree.child_count(e.node) > 0 => {
                     e.seen = generation;
                     e.measure_key = key;
                     // A parent outside the checked ranges keeps its children.
@@ -480,7 +477,8 @@ impl Layout {
                     if *tree.style(e.node).unwrap() != style {
                         tree.set_style(e.node, style).unwrap();
                     }
-                    if tree.children(e.node).unwrap() != kids {
+                    if !tree.child_ids(e.node).eq(kids()) {
+                        let kids: Vec<NodeId> = kids().collect();
                         tree.set_children(e.node, &kids).unwrap();
                     }
                     if e.measure_key != key {
@@ -491,7 +489,10 @@ impl Layout {
                 }
                 seen => {
                     let node = tree.new_leaf_with_context(style, id).unwrap();
-                    tree.set_children(node, &kids).unwrap();
+                    if !leaf {
+                        let kids: Vec<NodeId> = kids().collect();
+                        tree.set_children(node, &kids).unwrap();
+                    }
                     if seen.is_some() {
                         self.spares.push(node);
                     } else {
@@ -507,7 +508,10 @@ impl Layout {
                     node
                 }
             };
-            index.insert(id, i);
+            // Only leaves are measured.
+            if leaf {
+                index.insert(id, i);
+            }
         }
         if full {
             self.entries.retain(|_, e| {
