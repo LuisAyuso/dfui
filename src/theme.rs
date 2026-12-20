@@ -50,6 +50,16 @@ impl Default for Theme {
 }
 
 impl Theme {
+    /// A dark counterpart to the default light theme.
+    pub fn dark() -> Theme {
+        Theme::from_colors(
+            Color::hex(0x15171c),
+            Color::hex(0x1f2229),
+            Color::hex(0xe6e8ee),
+            Color::hex(0x5b86ff),
+        )
+    }
+
     /// A theme from its four main colors, light or dark, with the rest worked
     /// out from them so text and control edges stay readable on both grounds.
     pub fn from_colors(background: Color, surface: Color, ink: Color, accent: Color) -> Theme {
@@ -187,13 +197,8 @@ mod tests {
     }
 
     #[test]
-    fn a_theme_from_dark_colors_stays_readable() {
-        let t = Theme::from_colors(
-            Color::hex(0x15171c),
-            Color::hex(0x1f2229),
-            Color::hex(0xe6e8ee),
-            Color::hex(0x5b86ff),
-        );
+    fn the_dark_theme_stays_readable() {
+        let t = Theme::dark();
         for (name, fg, bg, min) in [
             ("muted/surface", t.muted, t.surface, 4.5),
             ("ink/selected", t.ink, t.selected, 4.5),

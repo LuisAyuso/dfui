@@ -70,7 +70,7 @@ behavior change and makes `Element::key` generic, so it ships as 0.4.
 
 Candidates, each hit by an app; pick by demand and keep each additive.
 
-- [ ] `Theme::dark()`: a dark preset beside the default light theme.
+- [x] `Theme::dark()`: a dark preset beside the default light theme.
 - [ ] `watch` takes one notifier: an app reused its render thread's for UI
       changes too, so each rendered page rebuilt the reader and each cover
       the whole grid. Several notifiers per `watch` would cover it.

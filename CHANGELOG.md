@@ -3,6 +3,12 @@
 What changed in each release, breaking changes first. Releases before 0.4
 are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 
+## Unreleased (0.4.1)
+
+### Added
+
+- `Theme::dark()`: a dark theme beside the light default.
+
 ## 0.4.0 (2026-12-20)
 
 ### Breaking

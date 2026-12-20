@@ -194,6 +194,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 ### src/theme.rs
 
 - `struct Theme`: The colors widgets draw with.
+- `Theme::dark() -> Theme`: A dark counterpart to the default light theme.
 - `Theme::from_colors(background: Color, surface: Color, ink: Color, accent: Color) -> Theme`: A theme from its four main colors, light or dark, with the rest worked out from them so text and control edges stay readable on both grounds.
 - `enum Role`: A [`Theme`] color by name, resolved where the widget is painted.
 - `Theme::color(&self, role: Role) -> Color`: The color this theme gives `role`.
