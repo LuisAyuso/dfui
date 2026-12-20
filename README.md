@@ -83,9 +83,9 @@ in the browser.
 less than it sounds: dfui redraws only what changed, rebuilds only the part
 of the view whose state changed, and lays out only that part. In
 [gui-bench](https://github.com/zortax/gui-bench), which drives the same
-dashboard in twelve Rust GUI frameworks, dfui ties for the fastest typical
-response at 1,000 rows (13 ms), keeps the live dashboard at 135 fps with
-3,000 rows, and uses the second least CPU while idle. Numbers and tips are in
+dashboard in twelve Rust GUI frameworks, dfui has the fastest typical
+response at 1,000 and 3,000 rows (11 and 24 ms), keeps the live dashboard
+at 135 fps with 3,000 rows, and uses the second least CPU while idle. Numbers and tips are in
 [performance.md](https://github.com/LuisAyuso/dfui/blob/main/docs/performance.md).
 
 ## Widgets

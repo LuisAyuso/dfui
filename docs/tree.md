@@ -152,23 +152,6 @@ Layout checks styles only in the rebuilt ranges and the root (whose size
 is the viewport). Without a rebuild no style can change, so a relayout
 for a resize checks just the root.
 
-## Measured
-
-`cargo bench --bench cpu`, desktop, before → after:
-
-| Bench | 10 cards | 100 cards | 1000 cards |
-|-------|----------|-----------|------------|
-| `frame/pointer_move` (dispatch only) | 6.6 → 2.5 µs | 61 → 24 µs | 653 → 282 µs |
-| `frame/scroll` (dispatch + place + paint) | 47 → 36 µs | 453 → 343 µs | 5.49 → 4.35 ms |
-| `frame/edit` (rebuild) | 95 → 94 µs | 715 → 683 µs | 11.2 → 11.1 ms |
-
-Rebuild frames gain little: they still flatten the new tree once, and their
-cost is dominated by `view`, layout and paint.
-
-On the Pixel 10a (`scripts/android-bench.sh cpu`, A/B against the previous
-commit): `frame/scroll` 765 → 631 µs at 100 cards and 10.2 → 8.4 ms at
-1000; `frame/edit` unchanged.
-
 ## Pointer targets
 
 Dispatch doesn't walk the whole tree. `flat_ids` also caches each node's
@@ -177,12 +160,11 @@ to the nodes whose box (within their clip) holds it, the nodes the previous
 event hit (so they see the pointer leave), the nodes hit at the press in
 progress (so drags that leave keep tracking), and every layer (overlays
 dismiss on taps anywhere). Those are sorted topmost first, and `walk_to`
-descends only into subtrees that hold one, using `end` to skip the rest.
+reaches each one through its parent links, kept beside `ends`.
 
 Tracked nodes are kept as (index, id); after a rebuild that moved one, it is
 found again by id. Finding the hit nodes still scans every placed box, which
-is all that's left of the cost: `frame/pointer_move` at 1000 cards went
-282 → 4.3 µs (10 cards 2.5 µs → 172 ns).
+is most of what a pointer move costs.
 
 ## Not done
 

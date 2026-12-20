@@ -107,7 +107,7 @@ seconds, each with its slowest frame in the window to show hitches.
 the curves its fragments tested, and green the instances drawn there. Read a
 snapshot's channels as counts (they saturate at 255) to see where the
 fragment shader spends its time. GPU time comes from timestamp queries around the render pass, with
-one sample in flight. Baselines are in `TODO.md`.
+one sample in flight. Numbers are in [`performance.md`](performance.md).
 
 ## GPU benchmarks
 
@@ -118,27 +118,15 @@ wall time; adapters without timestamp queries fall back to wall time.
 Run them on a phone with `scripts/android-bench.sh gpu`, which
 cross-compiles the bench and runs it over `adb shell`.
 
-| bench | desktop GPU | Pixel 10a (Mali-G715) |
-|---|---|---|
-| `gpu/cards_10` | 133 µs | 3.18 ms |
-| `gpu/text_wall` (Bench screen) | 110 µs | 3.28 ms |
-| `gpu/text_wall_partial` (FPS meter area) | 10.7 µs | 75 µs |
+Current numbers are in [`performance.md`](performance.md). These time the
+render pass only; the canvas copy and the tiler's `LoadOp::Load` traffic
+aren't included.
 
-On the phone a partial frame is ~44× cheaper than a full one. These time the
-render pass only; the app's canvas copy and the tiler's `LoadOp::Load`
-traffic aren't included. The in-app Bench baseline (~5.1 ms) isn't directly
-comparable: different scene and a real surface.
-
-Ring shadows cut the shadows' share of `gpu/cards_10` from ~39 µs to ~16 µs
-on desktop (156 → 133 µs); what's left is the blur band itself. Even with
-no shadows at all the frame is ~117 µs, a bit above a page of 64px glyphs.
-
-On the Pixel 10a they make no measurable difference: interleaved A/B runs
-gave a best of 2.87 ms before and 2.90 ms after, with run-to-run swings of
-up to 40% from GPU clock scaling. Likely the tiler blends overdraw in
-on-chip tile memory, so cheap hidden fragments cost it little (unverified).
-Absolute phone numbers drift between sessions, so compare builds
-back to back rather than against this table.
+Ring shadows matter on the desktop, where the blur band is most of the
+shadows' cost. On the Mali they make no measurable difference, likely
+because the tiler blends overdraw in on-chip tile memory (unverified).
+Phone GPU clocks swing up to 40% between runs, so compare builds back to
+back.
 
 ## Partial redraws
 
@@ -237,20 +225,10 @@ tinted.
 
 ### Results
 
-Bench screen, desktop (2560×1440 display, default window size), release,
-steady state. Only the FPS meter animates:
-
-| | render pass GPU | CPU |
-|---|---|---|
-| full redraw | 0.43 ms | ~0.33 ms |
-| scissored | 0.06 ms | ~0.32 ms |
-
-Not yet measured:
-- **The canvas → swapchain copy.** The timer only covers the render pass.
-  It's a full-frame bandwidth cost each frame.
-- **Phone (Mali).** The baseline is about 5.1 ms GPU on the bench. With
-  `LoadOp::Load`, a tiler reads every tile back from memory, which adds
-  bandwidth that a full clear avoids. Measure GPU time and, ideally, power.
+A partial frame is several times cheaper on the GPU than a full one; the
+CPU side is the same. Numbers are in [`performance.md`](performance.md).
+Not yet measured: the canvas → swapchain copy (a full-frame bandwidth cost
+each frame), and the extra bandwidth `LoadOp::Load` costs a tiler.
 
 ### Open questions / next steps
 
@@ -260,5 +238,5 @@ Not yet measured:
 - **Skip the copy.** `VK_KHR_incremental_present` or buffer age would let us
   draw straight into the swapchain; that needs wgpu support. Until then the
   copy is the floor cost of any frame.
-- **CPU side** (rebuild, layout, paint ~2.2 ms on phone) is untouched by
+- **CPU side** (rebuild, layout, paint) is untouched by
   this. It's the other half of the partial-redraw study in `TODO.md`.

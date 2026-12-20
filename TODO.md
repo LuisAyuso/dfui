@@ -362,11 +362,9 @@ From `docs/design-rules.md`, measured with `cargo test -p dfui audit --
 
 ## Performance
 
-CPU baseline (`cargo bench`, desktop): one frame of rebuild + layout + paint
-+ diff costs ~265 µs for 10 cards and scales linearly (~32 µs/card). Laying
-out a 300-char paragraph: ~34 µs uncached (shaped), ~0.1 µs cached. Run
-variants alternately, especially on the phone: it warms up, and a second run
-read up to +36% slower.
+Current numbers are in `docs/performance.md`. Run variants alternately,
+especially on the phone: it warms up, and a second run read up to +36%
+slower.
 
 - [ ] Low priority: `Layout::measure` re-checks unchanged nodes when an app
       rebuilds from the root, ~0.1 µs a node (0.9 of 3.1 ms at 1000 cards),
