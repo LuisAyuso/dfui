@@ -131,7 +131,10 @@ pub(crate) fn flatten_at<'a>(
         for (n, c) in e.widget.children().iter().enumerate() {
             let mut cid = node_id(Some(id), c, n as u64);
             if c.key.is_some() {
-                let seen = keyed.get_or_insert_with(IdMap::default).entry(cid).or_default();
+                let seen = keyed
+                    .get_or_insert_with(IdMap::default)
+                    .entry(cid)
+                    .or_default();
                 if *seen > 0 {
                     repeated_key(c, cid);
                     cid = crate::idmap::hash((cid, *seen));

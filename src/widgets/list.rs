@@ -347,7 +347,11 @@ impl List {
         let last = ys[..n].partition_point(|&t| t < offset + vh);
         let new = |k: &u64| !s.painted.contains_key(k) && old.is_some_and(|o| !o.contains_key(k));
         // One new row slides in; a batch (a page loaded, a filter step) just appears.
-        let slide_in = keys[first..last.max(first)].iter().filter(|k| new(k)).count() <= 1;
+        let slide_in = keys[first..last.max(first)]
+            .iter()
+            .filter(|k| new(k))
+            .count()
+            <= 1;
         for i in first..last.max(first) {
             let key = keys[i];
             let y = ys[i] - offset;
@@ -715,7 +719,9 @@ mod tests {
             }
         }
         // Row 50 repeats row 5's key.
-        let rows: Vec<Row> = (0..100).map(|i| Row(if i == 50 { 5 } else { i }, i)).collect();
+        let rows: Vec<Row> = (0..100)
+            .map(|i| Row(if i == 50 { 5 } else { i }, i))
+            .collect();
         let rows = Rc::new(RefCell::new(rows));
         let mut b = Bench::new(Rows(rows.clone()), (100.0, 200.0));
         b.settle();
@@ -750,6 +756,10 @@ mod tests {
         b.frame();
         b.advance(MOTION / 2);
         let p = painted(&mut b);
-        assert_eq!((p[&200].0, p[&201].0), (0.0, 0.0), "a batch appears in place");
+        assert_eq!(
+            (p[&200].0, p[&201].0),
+            (0.0, 0.0),
+            "a batch appears in place"
+        );
     }
 }

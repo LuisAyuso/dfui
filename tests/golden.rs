@@ -865,4 +865,3 @@ fn snapshot_shows_resolved_builders() {
     let p = dfui::snapshot(Late, (10, 10), 1.0);
     assert_eq!(&p.rgba[(5 * 10 + 5) * 4..][..3], &[255, 0, 0]);
 }
-

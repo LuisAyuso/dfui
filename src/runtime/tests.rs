@@ -2382,7 +2382,9 @@ impl App for Floating {
     fn view(&self) -> Element {
         let shielded = self.0;
         stateful(move |_: &(i32, i32), h| {
-            let next = button(text("Next")).on_click(h.with(|s| s.0 += 1)).height(40.0);
+            let next = button(text("Next"))
+                .on_click(h.with(|s| s.0 += 1))
+                .height(40.0);
             let bar: Element = crate::widgets::container(next).padding(20.0).into();
             let bar = match shielded {
                 true => crate::widgets::block_pointer(bar).into(),
@@ -2418,7 +2420,11 @@ fn block_pointer_keeps_taps_from_what_is_under_it() {
         };
         assert_eq!(tap(&mut rt, 30.0, 30.0), (1, 0), "the button keeps its tap");
         // The bar's padding passes taps on unless it is shielded.
-        assert_eq!(tap(&mut rt, 5.0, 5.0), (1, page_taps), "shielded: {shielded}");
+        assert_eq!(
+            tap(&mut rt, 5.0, 5.0),
+            (1, page_taps),
+            "shielded: {shielded}"
+        );
         // Outside the bar the page still gets taps.
         assert_eq!(tap(&mut rt, 150.0, 150.0).1, page_taps + 1);
     }
@@ -2522,7 +2528,11 @@ fn a_builder_does_not_take_another_kinds_task() {
     second.set(true);
     n.notify();
     rt.woken();
-    assert_eq!(got.get(), Some(7), "the future ran, with deps equal to the stream's");
+    assert_eq!(
+        got.get(),
+        Some(7),
+        "the future ran, with deps equal to the stream's"
+    );
 }
 
 struct Unfocused(crate::Notifier, Rc<Cell<bool>>);
@@ -2553,7 +2563,10 @@ fn focus_goes_with_a_replaced_widget() {
     gone.set(true);
     n.notify();
     rt.woken();
-    assert_eq!(rt.focused, None, "a label at the input's place isn't focused");
+    assert_eq!(
+        rt.focused, None,
+        "a label at the input's place isn't focused"
+    );
 }
 
 /// A counter per screen, the same widget type at the same place.
@@ -2660,7 +2673,11 @@ impl App for Toolbar {
     fn view(&self) -> Element {
         let log = |s: &'static str| move |_: &mut EventCx| TAPPED.with(|t| t.borrow_mut().push(s));
         column([
-            button(text("page")).on_click(log("page")).width(200.0).height(200.0).into(),
+            button(text("page"))
+                .on_click(log("page"))
+                .width(200.0)
+                .height(200.0)
+                .into(),
             button(text("tool"))
                 .on_click(log("tool"))
                 .absolute()
@@ -2704,7 +2721,8 @@ fn a_drag_that_starts_on_a_button_still_scrolls() {
     let mut rt = Runtime::new(ButtonsInScroll);
     rt.viewport = (200.0, 100.0);
     rt.relayout();
-    let first = |rt: &Runtime<ButtonsInScroll>| rt.placed.iter().find(|p| p.rect.h == 50.0).unwrap().rect.y;
+    let first =
+        |rt: &Runtime<ButtonsInScroll>| rt.placed.iter().find(|p| p.rect.h == 50.0).unwrap().rect.y;
     let y0 = first(&rt);
     rt.dispatch(Event::PointerDown { x: 10.0, y: 80.0 });
     for y in [70.0, 40.0, 20.0] {
@@ -2713,7 +2731,11 @@ fn a_drag_that_starts_on_a_button_still_scrolls() {
     rt.dispatch(Event::PointerUp { x: 10.0, y: 20.0 });
     rt.reposition();
     assert!(first(&rt) < y0, "scrolled: {} → {}", y0, first(&rt));
-    assert_eq!(TAPPED.with(|t| t.take()), Vec::<&str>::new(), "a drag isn't a tap");
+    assert_eq!(
+        TAPPED.with(|t| t.take()),
+        Vec::<&str>::new(),
+        "a drag isn't a tap"
+    );
 }
 
 #[test]

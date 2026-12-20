@@ -4,9 +4,9 @@
 
 use super::*;
 use crate::idmap::IdSet;
-use crate::widgets::{offstage, 
-    Overlays, Snapshot, Styled, button, column, dialog, future_builder, list, overlays, popup, row,
-    scroll, stateful_with, stream_builder, text, text_input, watch,
+use crate::widgets::{
+    Overlays, Snapshot, Styled, button, column, dialog, future_builder, list, offstage, overlays,
+    popup, row, scroll, stateful_with, stream_builder, text, text_input, watch,
 };
 use proptest::collection::vec;
 use proptest::prelude::*;
@@ -79,8 +79,11 @@ fn spec() -> impl Strategy<Value = Spec> {
         prop_oneof![
             vec(inner.clone(), 0..4).prop_map(Spec::Col),
             vec(inner.clone(), 0..4).prop_map(Spec::Row),
-            (0..3u64, any::<bool>(), inner.clone())
-                .prop_map(|(k, o, s)| Spec::Keyed(k, o, Box::new(s))),
+            (0..3u64, any::<bool>(), inner.clone()).prop_map(|(k, o, s)| Spec::Keyed(
+                k,
+                o,
+                Box::new(s)
+            )),
             (0..2u8, inner.clone()).prop_map(|(a, s)| Spec::Arm(a, Box::new(s))),
             inner.clone().prop_map(|s| Spec::Watch(Box::new(s))),
             vec((0..8u64, inner.clone()), 0..10).prop_map(Spec::List),
@@ -167,7 +170,11 @@ impl Node {
                 for (key, s) in items {
                     let nth = rows.iter().filter(|r| r.key == *key).count();
                     let node = Rc::new(Node::new(s));
-                    rows.push(Row { key: *key, nth, node });
+                    rows.push(Row {
+                        key: *key,
+                        nth,
+                        node,
+                    });
                 }
                 Node::List(Rc::new(rows))
             }
@@ -284,12 +291,16 @@ fn build(s: &Node, path: String) -> Element {
                     if *made != path {
                         wrong(format!("input state of {made} handed to {path}"));
                     }
-                    text_input(value.clone()).on_change(h.set(|s, v| s.1 = v)).height(20.0)
+                    text_input(value.clone())
+                        .on_change(h.set(|s, v| s.1 = v))
+                        .height(20.0)
                 },
             )
             .into()
         }
-        Node::Scroll(s) => scroll(build(s, path_of(&path, s, 0, 0))).height(50.0).into(),
+        Node::Scroll(s) => scroll(build(s, path_of(&path, s, 0, 0)))
+            .height(50.0)
+            .into(),
         Node::Popup(open, s) => {
             let inner = path_of(&format!("{path}/popup"), s, 0, 0);
             popup(build(s, inner)).open(*open).into()
@@ -400,7 +411,11 @@ fn check(rt: &mut Runtime<Stress>) -> Result<(), String> {
         return Err("partial rebuilds left ids or ends unlike a full flatten".into());
     }
     if let Some(f) = rt.focused {
-        let i = rt.ids.iter().position(|&id| id == f).ok_or("focus on a gone node")?;
+        let i = rt
+            .ids
+            .iter()
+            .position(|&id| id == f)
+            .ok_or("focus on a gone node")?;
         if fresh[i].w.focus().is_none() {
             return Err("focus on a widget that takes none".into());
         }
@@ -444,7 +459,12 @@ fn run(root: &Spec, steps: &[Step]) -> Result<(), TestCaseError> {
             }
             &Step::Wheel(x, y, dy) => {
                 let (x, y) = (x as f32, y as f32);
-                rt.dispatch(Event::Wheel { x, y, dx: 0.0, dy: dy as f32 * 10.0 });
+                rt.dispatch(Event::Wheel {
+                    x,
+                    y,
+                    dx: 0.0,
+                    dy: dy as f32 * 10.0,
+                });
             }
             &Step::Frame(ms) => {
                 let t = task::now() + std::time::Duration::from_millis(ms as u64 * 4);

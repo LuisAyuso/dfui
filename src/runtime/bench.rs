@@ -89,7 +89,10 @@ impl<A: App> Bench<A> {
                     self.step_to(t);
                 }
                 None if crate::source::running() => {
-                    assert!(std::time::Instant::now() < give_up, "blocking work still running after 30 s");
+                    assert!(
+                        std::time::Instant::now() < give_up,
+                        "blocking work still running after 30 s"
+                    );
                     std::thread::sleep(Duration::from_millis(1));
                     self.0.woken();
                 }

@@ -167,11 +167,7 @@ mod tests {
                 crate::widgets::on_back(move |_| LOG.with(|l| l.borrow_mut().push(name.into())))
             };
             column([
-                offstage(
-                    self.hidden,
-                    column([input.into(), back("back a").into()]),
-                )
-                .into(),
+                offstage(self.hidden, column([input.into(), back("back a").into()])).into(),
                 offstage(!self.hidden, back("back b")).into(),
             ])
             .into()
@@ -198,7 +194,10 @@ mod tests {
 
         b.update(|f| f.hidden = false);
         b.advance(std::time::Duration::from_millis(100));
-        assert!(logged().contains(&"value a".to_string()), "its text is kept");
+        assert!(
+            logged().contains(&"value a".to_string()),
+            "its text is kept"
+        );
         b.event(Event::Text("c".into()));
         b.advance(std::time::Duration::from_millis(100));
         assert_eq!(logged(), Vec::<String>::new(), "focus left it when hidden");

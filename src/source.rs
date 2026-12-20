@@ -110,9 +110,9 @@ impl<T> Extend<T> for Latest<T> {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub use thread::{Blocking, Wanted, blocking};
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use thread::running;
+#[cfg(not(target_arch = "wasm32"))]
+pub use thread::{Blocking, Wanted, blocking};
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn running() -> bool {
     false

@@ -89,9 +89,9 @@ pub(crate) fn startup_failed(reason: &str) -> ! {
 #[cfg(test)]
 mod audit;
 #[cfg(test)]
-mod tests;
-#[cfg(test)]
 mod stress;
+#[cfg(test)]
+mod tests;
 mod winit_app;
 
 pub use bench::{Bench, GpuBench, snapshot};

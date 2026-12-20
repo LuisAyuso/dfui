@@ -205,7 +205,11 @@ mod tests {
             assert!(fg.contrast(bg) >= min, "{name}: {}", fg.contrast(bg));
         }
         // Fills stay close to the dark ground, unlike the light defaults.
-        for (name, c) in [("selected", t.selected), ("track", t.track), ("divider", t.divider)] {
+        for (name, c) in [
+            ("selected", t.selected),
+            ("track", t.track),
+            ("divider", t.divider),
+        ] {
             assert!(c.contrast(t.background) < 2.0, "{name} too bright: {c:?}");
         }
     }
