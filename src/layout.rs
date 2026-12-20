@@ -241,36 +241,49 @@ pub(crate) fn subtree_bounds(placed: &[Placed], ends: &[usize], layers: &[usize]
     b
 }
 
-/// The widgets at pre-order indices `at` (sorted), in that order, visiting
-/// only subtrees that hold one; `ends[i]` is one past `i`'s last descendant.
-pub(crate) fn walk_to<'a>(root: &'a Element, ends: &[usize], at: &[usize]) -> Vec<&'a dyn Widget> {
-    fn go<'a>(
-        e: &'a Element,
-        i: usize,
-        ends: &[usize],
-        at: &[usize],
-        out: &mut Vec<&'a dyn Widget>,
-    ) {
-        if at.binary_search(&i).is_ok() {
-            out.push(e.widget.as_ref());
+/// Each node's parent and its place among the parent's children, from
+/// `ends`; the root's entry is unused.
+pub(crate) fn links(ends: &[usize]) -> Vec<(u32, u32)> {
+    let mut links = vec![(0, 0); ends.len()];
+    let mut count = vec![0u32; ends.len()];
+    let mut stack: Vec<usize> = Vec::new();
+    for (i, link) in links.iter_mut().enumerate() {
+        while stack.last().is_some_and(|&p| ends[p] <= i) {
+            stack.pop();
         }
-        let mut j = i + 1;
-        for c in e.widget.children() {
-            let end = ends[j];
-            if at
-                .get(at.partition_point(|&t| t < j))
-                .is_some_and(|&t| t < end)
-            {
-                go(c, j, ends, at, out);
+        if let Some(&p) = stack.last() {
+            *link = (p as u32, count[p]);
+            count[p] += 1;
+        }
+        stack.push(i);
+    }
+    links
+}
+
+/// The widgets at pre-order indices `at`, in that order, each reached from
+/// the root along its path in `links`.
+pub(crate) fn walk_to<'a>(
+    root: &'a Element,
+    links: &[(u32, u32)],
+    at: &[usize],
+) -> Vec<&'a dyn Widget> {
+    let mut path = Vec::new();
+    at.iter()
+        .map(|&t| {
+            path.clear();
+            let mut i = t;
+            while i != 0 {
+                let (p, slot) = links[i];
+                path.push(slot as usize);
+                i = p as usize;
             }
-            j = end;
-        }
-    }
-    let mut out = Vec::with_capacity(at.len());
-    if !at.is_empty() {
-        go(root, 0, ends, at, &mut out);
-    }
-    out
+            let mut e = root;
+            for &slot in path.iter().rev() {
+                e = &e.widget.children()[slot];
+            }
+            e.widget.as_ref()
+        })
+        .collect()
 }
 
 /// Paint order: pre-order, with each layer's subtree after everything it
@@ -789,6 +802,16 @@ fn fit(window: Rect, anchor: Rect, content: Rect) -> (f32, f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn links_give_each_node_its_parent_and_place() {
+        // 0 { 1 { 2 }, 3 { 4, 5 } }
+        let ends = [6, 3, 3, 6, 5, 6];
+        assert_eq!(
+            links(&ends),
+            [(0, 0), (0, 0), (1, 0), (0, 1), (3, 0), (3, 1)]
+        );
+    }
 
     #[test]
     fn fit_flips_and_shifts_into_the_window() {

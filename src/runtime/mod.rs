@@ -11,7 +11,7 @@ use winit::keyboard::{Key as WKey, ModifiersState, NamedKey};
 
 use crate::App;
 use crate::layout::{
-    Insets, Kind, Layout, Measured, Node, Placed, flatten, flatten_at, order, place,
+    Insets, Kind, Layout, Measured, Node, Placed, flatten, flatten_at, links, order, place,
     subtree_bounds, walk, walk_some, walk_to,
 };
 use crate::render::{Color, Outcome, Rect, Renderer, Scene, Spans, damage};
@@ -121,6 +121,8 @@ pub(crate) struct Runtime<A: App> {
     order: Vec<usize>,
     /// Per index: one past its last descendant, and its place in `order`.
     ends: Vec<usize>,
+    /// Parent and place among its children of each node, for `walk_to`.
+    links: Vec<(u32, u32)>,
     rank: Vec<usize>,
     /// Indices of layer widgets.
     layers: Vec<usize>,
@@ -267,6 +269,7 @@ impl<A: App> Runtime<A> {
             ids: f.ids,
             order: f.order,
             ends: f.ends,
+            links: f.links,
             rank: f.rank,
             layers: f.layers,
             kinds: f.kinds,
@@ -343,6 +346,7 @@ impl<A: App> Runtime<A> {
     fn set_flat(&mut self, f: Flat) {
         (self.ids, self.order, self.ends, self.rank, self.layers) =
             (f.ids, f.order, f.ends, f.rank, f.layers);
+        self.links = f.links;
         self.kinds = f.kinds;
     }
 
@@ -538,12 +542,12 @@ impl<A: App> Runtime<A> {
             let ranges = roots.into_iter().filter_map(at);
             ranges.map(|i| i..self.ends[i]).collect::<Vec<_>>()
         });
-        let (root, ends) = (&self.root, &self.ends);
+        let (root, ends, links) = (&self.root, &self.ends, &self.links);
         self.measured = self.layout.measure(
             &self.ids,
             ends,
             &self.kinds,
-            &mut |at| walk_to(root, ends, at),
+            &mut |at| walk_to(root, links, at),
             &self.text,
             self.viewport,
             self.insets,
@@ -559,7 +563,7 @@ impl<A: App> Runtime<A> {
         let at: Vec<usize> = (0..self.kinds.len())
             .filter(|&i| self.kinds[i].scrolls)
             .collect();
-        let scrollers = walk_to(&self.root, &self.ends, &at);
+        let scrollers = walk_to(&self.root, &self.links, &at);
         self.placed = place(
             &self.ids,
             &self.ends,
@@ -729,7 +733,7 @@ impl<A: App> Runtime<A> {
         }
         let mut sorted = targets.clone();
         sorted.sort_unstable();
-        let widgets = walk_to(&self.root, &self.ends, &sorted);
+        let widgets = walk_to(&self.root, &self.links, &sorted);
         let widget = |i: usize| widgets[sorted.binary_search(&i).unwrap()];
         let mut send = |i: usize, ev: &Event, states: &mut IdMap<State>| {
             let (id, p) = (self.ids[i], self.placed[i]);
@@ -1252,6 +1256,8 @@ struct Flat {
     ids: Vec<u64>,
     order: Vec<usize>,
     ends: Vec<usize>,
+    /// Parent and place among its children of each node, for `walk_to`.
+    links: Vec<(u32, u32)>,
     rank: Vec<usize>,
     layers: Vec<usize>,
     kinds: Vec<Kind>,
@@ -1278,6 +1284,7 @@ fn flat_from(ids: Vec<u64>, ends: Vec<usize>, layers: Vec<usize>, kinds: Vec<Kin
     }
     Flat {
         ids,
+        links: links(&ends),
         ends,
         layers,
         rank,

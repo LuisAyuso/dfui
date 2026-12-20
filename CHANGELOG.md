@@ -9,6 +9,8 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 
 - A sorted `table` re-sorts its last order on a rebuild, which costs one
   pass while it still holds: 2.6 → 1.4 ms at 100 000 rows.
+- Finding widgets by position in the tree no longer scans siblings, which
+  wide parents paid on every layout: resizing 1000 cards 7.5 → 4.3 ms.
 - Words over 64 bytes, such as URLs, are shaped without caching, so the
   word cache stays bounded in bytes.
 

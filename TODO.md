@@ -113,9 +113,10 @@ gui-bench and uibench (see *Benchmarks*).
 - [ ] Layout still copies every node's box after a rebuild, and placement
       places every node (about 1.5 ms together at 33k); pointer moves still
       place every node (flat, about 1 ms at 33k).
-- [ ] Resize at 1000 rows: 48 ms CPU a frame on gui-bench against 9–17 for
-      iced and zgui. `frame/resize` at 1000 cards is 7.5 ms, 6.9 in taffy
-      relaying out every node; labels that don't wrap could keep their size.
+- [ ] Resize at 1000 rows: 12 ms CPU a frame on gui-bench. `frame/resize`
+      at 1000 cards went 7.5 → 4.3 ms once `walk_to` reached nodes by parent
+      links instead of scanning siblings; the rest is taffy relaying out
+      every node, and labels that don't wrap could keep their size.
 - [ ] Heap grows ~25 KB per row (11 nodes): 14 → 88 MB from 30 to 3000 rows.
 - [x] Word cache limits: words over 64 bytes skip the cache, and a test
       covers the clear when full.
