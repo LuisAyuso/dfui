@@ -97,15 +97,16 @@ that shows it.
 
 Typical response (the median of ten interactions: hovers, clicks, keys,
 page switches, each from input to the frame on screen) in ms. dfui was
-measured on 20 Dec 2026 at `d781975`, the other frameworks on 17 Dec 2026;
+measured on 20 Dec 2026 at `d781975`, the other frameworks on 17 Dec 2026,
+both with the CPU governor on performance;
 "over" means the framework passed the 1-second budget at that size or a
 smaller one:
 
 | Framework | 30 rows | 300 | 1000 | 3000 |
 | --- | --- | --- | --- | --- |
-| dfui | 6.2 | 7.3 | 11.1 | 23.5 |
+| dfui | 6.2 | 7.3 | 11.1 | 22.7 |
 | zgui | 6.8 | 9.0 | 13.2 | 28.4 |
-| iced (tuned) | 6.2 | 10.6 | 20.1 | 54.9 |
+| iced (tuned) | 6.2 | 10.5 | 20.1 | 54.9 |
 | egui | 6.5 | 11.5 | 21.0 | 50.3 |
 | freya | 6.2 | 11.2 | 22.4 | over |
 | tauri | 17.9 | 23.9 | 28.8 | 46.4 |
@@ -114,10 +115,11 @@ smaller one:
 | floem | 14.6 | 79.8 | over | over |
 | vizia | 27.9 | 204.5 | over | over |
 
-At 3000 rows dfui holds 135 fps on the live dashboard and 143 fps in a
-fling, and idles at 0.8 ms of CPU a second. Where it trails: interactions
-that rebuild or reorder every row, at 3000 rows sort 60 ms, filter 51 ms,
-search 35 ms and a page switch 61 ms; and resize, which lays out every node
+At 3000 rows dfui holds 135 fps on the live dashboard and 142 fps in a
+fling, and idles at 0.7 ms of CPU a second (0.4 at 1000 rows), the least
+of the twelve. Where it trails: interactions
+that rebuild or reorder every row, at 3000 rows sort 61 ms, filter 51 ms,
+search 33 ms and a page switch 63 ms; and resize, which lays out every node
 again (37 fps at 1000 rows, 12 at 3000).
 
 ## How frames are kept cheap

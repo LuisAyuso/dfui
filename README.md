@@ -26,12 +26,6 @@ There is no glyph atlas, no tessellation and no MSAA, so:
   isn't drawn at all.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/LuisAyuso/dfui/main/site/media/font-morph.gif" alt="The word Morph turning from DejaVu Sans into Liberation Serif Italic and back" width="640"><br>
-  <em>A word morphing between two fonts, outline to outline
-  (<a href="https://github.com/LuisAyuso/dfui/blob/main/demo/examples/font_morph.rs">font_morph</a>).</em>
-</p>
-
-<p align="center">
   <img src="https://raw.githubusercontent.com/LuisAyuso/dfui/main/site/media/amsterdam-zoom.gif" alt="A vector map of central Amsterdam zooming from the whole city into the letters of the Damrak street name" width="640"><br>
   <em>Central Amsterdam with <a href="https://github.com/LuisAyuso/dfui/tree/main/libs/map">dfui-map</a>,
   from the whole city down to 25 px per metre: the street name stays sharp.
@@ -79,13 +73,29 @@ in the browser.
 - **Tested by rendering:** an off-screen `Bench` drives apps with events on a
   virtual clock, and golden images pin how each widget draws.
 
-**Performance.** Drawing text and shapes analytically from their curves costs
-less than it sounds: dfui redraws only what changed, rebuilds only the part
-of the view whose state changed, and lays out only that part. In
-[gui-bench](https://github.com/zortax/gui-bench), which drives the same
-dashboard in twelve Rust GUI frameworks, dfui has the fastest typical
-response at 1,000 and 3,000 rows (11 and 24 ms), keeps the live dashboard
-at 135 fps with 3,000 rows, and uses the second least CPU while idle. Numbers and tips are in
+## Performance
+
+Drawing text and shapes analytically from their curves costs less than it
+sounds: dfui redraws only the pixels that changed, rebuilds only the part of
+the view whose state changed, and lays out only that part.
+
+[gui-bench](https://github.com/zortax/gui-bench) drives the same dashboard
+(metric cards, a chart, filters and an orders table) in twelve Rust GUI
+frameworks under a headless compositor, and times each interaction from
+input to the frame on screen. Typical response, the median of ten hovers,
+clicks, keys and page switches, lower is better:
+
+| Rows in the table | dfui | zgui | iced (tuned) | egui | freya |
+| --- | --- | --- | --- | --- | --- |
+| 300 | **7.3 ms** | 9.0 ms | 10.5 ms | 11.5 ms | 11.2 ms |
+| 1,000 | **11.1 ms** | 13.2 ms | 20.1 ms | 21.0 ms | 22.4 ms |
+| 3,000 | **22.7 ms** | 28.4 ms | 54.9 ms | 50.3 ms | over 1 s |
+
+With 3,000 rows dfui keeps the live dashboard at 135 fps and a fling at
+142 fps on a 144 Hz screen, and uses the least CPU of the twelve while
+idle (level with zgui at 3,000 rows). Where it still trails is resizing
+big screens, which lays out every node again. The full results, the
+benches behind them and tips for a fast app are in
 [performance.md](https://github.com/LuisAyuso/dfui/blob/main/docs/performance.md).
 
 ## Widgets
