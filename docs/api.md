@@ -431,6 +431,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `struct Dropdown`: Picks one of `labels`: shows the selected one and lists them all on tap.
 - `fn dropdown<S: Into<String>>(labels: impl IntoIterator<Item = S>, selected: usize) -> Dropdown`: A dropdown over `labels` showing `labels[selected]`; the menu floats below it, the current option bold.
 - `Dropdown::on_change(self, f: impl Fn(&mut EventCx, usize) + 'static) -> Self`: Called with the chosen option's index when it isn't already selected.
+- `Dropdown::width(self, w: f32) -> Self`: A fixed width, logical px, for the field and at least the menu, so dropdowns in a form line up; without it the field fits its label.
 
 ### src/widgets/page.rs
 

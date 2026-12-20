@@ -98,7 +98,7 @@ Candidates, each hit by an app; pick by demand and keep each additive.
 - [ ] Numeric input: `Keyboard::Number` shows digits but doesn't filter or
       cap length. `number_input` follow-ups: clamp on blur too (only Enter
       now), step with Up/Down or drag like egui's `DragValue`, decimals.
-- [ ] `Dropdown` takes no width and sizes to its label.
+- [x] `Dropdown::width(w)` (was: takes no width and sizes to its label).
 - [x] `icon(..).rotate(deg)`: wind direction was eight arrow icons, so only
       eight directions.
 - [ ] `icon_button`'s 10 px padding makes grids of icons sparse, and an inert

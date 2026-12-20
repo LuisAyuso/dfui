@@ -405,6 +405,20 @@ fn a_theme_restyles_widgets_and_their_content() {
 }
 
 #[test]
+fn dropdowns_with_a_width_line_up() {
+    let v = || {
+        let d = |labels: &[&str]| dropdown(labels.to_vec(), 0).width(140.0).into();
+        padded(column([d(&["Bus"]), d(&["Regional train", "Bus"])]).gap(8.0))
+    };
+    let mut b = bench(v, (200.0, 200.0));
+    let mut frames = vec![b.image(SCALE)];
+    tap(&mut b, 30.0, 70.0);
+    b.settle();
+    frames.push(b.image(SCALE));
+    check("dropdown_width", &strip(&frames));
+}
+
+#[test]
 fn dropdown_opens() {
     let v = || padded(dropdown(["Apple", "Banana", "Cherry"], 1));
     let mut b = bench(v, (160.0, 196.0));

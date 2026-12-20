@@ -751,6 +751,7 @@ pub struct Dropdown {
     labels: Vec<String>,
     selected: usize,
     on_change: Option<OnPick>,
+    width: Option<f32>,
 }
 
 /// A dropdown over `labels` showing `labels[selected]`; the menu floats below
@@ -761,6 +762,7 @@ pub fn dropdown<S: Into<String>>(labels: impl IntoIterator<Item = S>, selected: 
         labels: labels.into_iter().map(Into::into).collect(),
         selected,
         on_change: None,
+        width: None,
     }
 }
 
@@ -768,6 +770,13 @@ impl Dropdown {
     /// Called with the chosen option's index when it isn't already selected.
     pub fn on_change(mut self, f: impl Fn(&mut EventCx, usize) + 'static) -> Self {
         self.on_change = Some(Rc::new(f));
+        self
+    }
+
+    /// A fixed width, logical px, for the field and at least the menu, so
+    /// dropdowns in a form line up; without it the field fits its label.
+    pub fn width(mut self, w: f32) -> Self {
+        self.width = Some(w);
         self
     }
 }
@@ -778,23 +787,32 @@ impl From<Dropdown> for Element {
             labels,
             selected,
             on_change,
+            width,
         } = d;
         let on_change: OnPick = on_change.unwrap_or_else(|| Rc::new(|_, _| {}));
         stateful(move |&open: &bool, h| {
             let set = move |v: bool| h.with(move |ui| *ui = v);
-            let field = button(
-                row([
-                    // Cut with "…" rather than overflow a narrow row.
-                    text(&labels[selected]).color(Role::Ink).max_lines(1).into(),
-                    text("▾").color(Role::Ink).into(),
-                ])
-                .gap(8.0),
-            )
-            .color(Role::Track)
-            .on_click(set(!open));
+            let mut content = row([
+                // Cut with "…" rather than overflow a narrow row.
+                {
+                    let mut label = text(&labels[selected]).color(Role::Ink).max_lines(1);
+                    // Pushes the arrow to the end of a fixed-width field.
+                    label.style_mut().flex_grow = width.map_or(0.0, |_| 1.0);
+                    label.into()
+                },
+                text("▾").color(Role::Ink).into(),
+            ])
+            .gap(8.0);
+            if width.is_some() {
+                content.style_mut().size.width = Dimension::percent(1.0);
+            }
+            let field = button(content).color(Role::Track).on_click(set(!open));
             let mut field = field;
             // No wider than the dropdown, which a narrow row may shrink.
             field.style_mut().max_size.width = LengthPercentageAuto::percent(1.0);
+            if width.is_some() {
+                field.style_mut().size.width = Dimension::percent(1.0);
+            }
             let menu = {
                 let last = labels.len().saturating_sub(1);
                 let items = labels.iter().enumerate().map(|(i, l)| {
@@ -824,6 +842,7 @@ impl From<Dropdown> for Element {
                     options = options.start_at(selected as f32 / last.max(1) as f32);
                 }
                 let list = column([options.into()])
+                    .min_width(width.unwrap_or(0.0))
                     .bg(Role::Surface)
                     .radius(tokens::radius::MEDIUM)
                     .padding(4.0)
@@ -834,7 +853,11 @@ impl From<Dropdown> for Element {
                 menu.slide = Some((0.0, -1.0));
                 menu
             };
-            column([field.into(), menu.into()]).align(AlignItems::FLEX_START)
+            let mut c = column([field.into(), menu.into()]).align(AlignItems::FLEX_START);
+            if let Some(w) = width {
+                c = c.width(w);
+            }
+            c
         })
         .into()
     }
