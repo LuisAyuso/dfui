@@ -110,8 +110,8 @@ covers the SDK and NDK setup.
 
 ## Web
 
-The web build exists for this site's live examples, not as a target for
-apps; expect gaps. dfui builds for `wasm32-unknown-unknown` and draws with WebGPU. Build the app
+The web isn't a main goal for dfui, but it is supported as long as that
+needs no architectural changes; it runs this site's live examples. dfui builds for `wasm32-unknown-unknown` and draws with WebGPU. Build the app
 as a binary or `cdylib`, generate the JavaScript glue with `wasm-bindgen`
 (the same version as in your `Cargo.lock`), and load it from a page whose CSS
 gives the canvas its size:

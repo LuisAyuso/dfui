@@ -38,8 +38,9 @@ There is no glyph atlas, no tessellation and no MSAA, so:
   Map data © OpenStreetMap contributors.</em>
 </p>
 
-The same code runs on the desktop and on Android. A WebGPU build exists so
-the docs site can run the examples live; the web isn't a target for apps.
+The same code runs on the desktop and on Android. The web isn't a main
+goal, but it is supported as long as that needs no architectural changes;
+it is what runs the docs site's live examples, on WebGPU.
 
 ```rust,no_run
 use dfui::widgets::{button, stateful, text};
