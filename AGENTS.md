@@ -11,8 +11,8 @@ part of a change.
 
 Before writing a helper, a layout workaround or a widget, look it up in
 `docs/api.md`: every public function, method and type, one line each; search
-it rather than reading it through. Apps on dfui (busapp, meteo) live in
-their own repos and start from `docs/apps.md`.
+it rather than reading it through. Apps on dfui live in their own repos
+and start from `docs/apps.md`.
 
 ## Layout
 
