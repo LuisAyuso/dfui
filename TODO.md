@@ -58,8 +58,8 @@ behavior change and makes `Element::key` generic, so it ships as 0.4.
       point to `min_width` for equal badges that grow with their label.
 - [x] `Bench::settle` waits in real time for `blocking` work started on
       its thread.
-- [ ] Stress test: an identity oracle for content inside overlays (only the
-      bookkeeping is checked there).
+- [x] Stress test: popup content and each shown dialog get oracle paths, so
+      state inside overlays is checked too.
 - [ ] Report to taffy: a container that held a layer and loses all its
       children panics when rounding (0.15 keeps the layer in the leaf's
       hoisted list); dfui gives such a container a fresh taffy node.

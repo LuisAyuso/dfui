@@ -235,11 +235,9 @@ fn slot(s: &Spec) -> Rc<Slot> {
 thread_local! {
     static WRONG: RefCell<Vec<String>> = RefCell::default();
     static HOST: std::cell::Cell<Option<crate::Handle<Overlays>>> = const { std::cell::Cell::new(None) };
+    /// Dialogs shown so far: each one is new content with its own state.
+    static SHOWN: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
-
-/// Content whose place in the tree the oracle doesn't model: overlays build it
-/// inside their own widgets. Only the bookkeeping is checked there.
-const UNCHECKED: &str = "?";
 
 fn wrong(s: String) {
     WRONG.with(|w| w.borrow_mut().push(s));
@@ -283,7 +281,7 @@ fn build(s: &Node, path: String) -> Element {
             stateful_with(
                 move || (p, String::new()),
                 move |(made, value): &(String, String), h| {
-                    if !path.starts_with(UNCHECKED) && *made != path {
+                    if *made != path {
                         wrong(format!("input state of {made} handed to {path}"));
                     }
                     text_input(value.clone()).on_change(h.set(|s, v| s.1 = v)).height(20.0)
@@ -292,15 +290,20 @@ fn build(s: &Node, path: String) -> Element {
             .into()
         }
         Node::Scroll(s) => scroll(build(s, path_of(&path, s, 0, 0))).height(50.0).into(),
-        Node::Popup(open, s) => popup(build(s, UNCHECKED.into())).open(*open).into(),
+        Node::Popup(open, s) => {
+            let inner = path_of(&format!("{path}/popup"), s, 0, 0);
+            popup(build(s, inner)).open(*open).into()
+        }
         Node::Dialog(s) => {
             let s = s.clone();
             button(text("dialog"))
                 .on_click(move |cx| {
                     let s = s.clone();
                     let host = HOST.get().expect("built under the overlays host");
+                    let n = SHOWN.replace(SHOWN.get() + 1);
                     host.show(cx, move |shown| {
-                        dialog(build(&s, UNCHECKED.into())).on_dismiss(move |cx| shown.close(cx))
+                        let inner = path_of(&format!("dialog{n}"), &s, 0, 0);
+                        dialog(build(&s, inner)).on_dismiss(move |cx| shown.close(cx))
                     });
                 })
                 .height(20.0)
@@ -311,7 +314,7 @@ fn build(s: &Node, path: String) -> Element {
             stateful_with(
                 move || (p, 0u32),
                 move |(made, taps): &(String, u32), h| {
-                    if !path.starts_with(UNCHECKED) && *made != path {
+                    if *made != path {
                         wrong(format!("state of {made} handed to {path}"));
                     }
                     button(text(format!("{taps}")))
