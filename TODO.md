@@ -819,7 +819,8 @@ The audit asserts the rules marked done.
       don't pass to it (`docs/tree.md`, Identity).
 - [x] `src/runtime/stress.rs`: random trees and edits, checked after every
       step for state and tasks of the right node, focus, unique ids and
-      partial rebuilds equal to a full flatten.
+      partial rebuilds equal to a full flatten. On proptest, so failures
+      shrink to a small tree and few steps.
 - [ ] Debug builds: warn on siblings with the same key and type. They get
       one id and share state; the stress test found it, React warns and
       Flutter throws.

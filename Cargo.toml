@@ -75,6 +75,7 @@ arboard = { version = "3.7", default-features = false }
 criterion = "0.8"
 futures-util = { version = "0.3", default-features = false }
 image = { version = "0.25", default-features = false, features = ["png"] }
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 
 # Small wasm for the docs site's examples.
 [profile.web]

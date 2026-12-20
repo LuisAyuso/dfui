@@ -1,5 +1,6 @@
 //! Random trees and edits, checked after every step for what must hold on any
-//! tree. `DFUI_STRESS_SEEDS=n` runs more seeds, `DFUI_STRESS_SEED=s` replays one.
+//! tree. proptest shrinks a failure to a small tree and few steps and keeps
+//! it in `proptest-regressions/`; `PROPTEST_CASES=n` runs more cases.
 
 use super::*;
 use crate::idmap::IdSet;
@@ -7,32 +8,14 @@ use crate::widgets::{
     Snapshot, Styled, button, column, future_builder, row, stateful_with, stream_builder, text,
     text_input, watch,
 };
+use proptest::collection::vec;
+use proptest::prelude::*;
+use proptest::test_runner::TestCaseError;
 use std::cell::RefCell;
-use std::fmt::Write;
 use std::rc::Rc;
 
-/// xorshift64*: replayable from its seed, no dependency.
-struct Rng(u64);
-
-impl Rng {
-    fn next(&mut self) -> u64 {
-        self.0 ^= self.0 >> 12;
-        self.0 ^= self.0 << 25;
-        self.0 ^= self.0 >> 27;
-        self.0.wrapping_mul(0x2545_f491_4f6c_dd1d)
-    }
-    fn below(&mut self, n: u64) -> u64 {
-        self.next() % n
-    }
-}
-
-/// A subtree whose contents an edit replaces, rebuilt alone by its watch.
-struct Slot {
-    n: crate::Notifier,
-    child: RefCell<Spec>,
-}
-
-#[derive(Clone)]
+/// A generated tree: plain data, so proptest can print and shrink it.
+#[derive(Clone, Debug)]
 enum Spec {
     Col(Vec<Spec>),
     Row(Vec<Spec>),
@@ -42,67 +25,125 @@ enum Spec {
     Label,
     Future(u64),
     Stream(u64),
+    Watch(Box<Spec>),
+}
+
+#[derive(Clone, Debug)]
+enum Step {
+    /// Replaces the child of a watch, picked by index among the live ones.
+    Edit(usize, Spec),
+    Tap(u8, u8),
+    Wake,
+    Rebuild,
+}
+
+/// Few kinds and few uids, so edits often put a widget where another was.
+fn spec() -> impl Strategy<Value = Spec> {
+    let leaf = prop_oneof![
+        Just(Spec::Counter),
+        Just(Spec::Input),
+        Just(Spec::Label),
+        (0..3u64).prop_map(Spec::Future),
+        (0..3u64).prop_map(Spec::Stream),
+    ];
+    leaf.prop_recursive(3, 24, 3, |inner| {
+        prop_oneof![
+            vec(inner.clone(), 0..4).prop_map(Spec::Col),
+            vec(inner.clone(), 0..4).prop_map(Spec::Row),
+            (0..3u64, inner.clone()).prop_map(|(k, s)| Spec::Keyed(k, Box::new(s))),
+            inner.prop_map(|s| Spec::Watch(Box::new(s))),
+        ]
+    })
+}
+
+fn step() -> impl Strategy<Value = Step> {
+    prop_oneof![
+        2 => (any::<usize>(), spec()).prop_map(|(i, s)| Step::Edit(i, s)),
+        2 => (0..200u8, 0..200u8).prop_map(|(x, y)| Step::Tap(x, y)),
+        1 => Just(Step::Wake),
+        1 => Just(Step::Rebuild),
+    ]
+}
+
+/// A subtree whose contents an edit replaces, rebuilt alone by its watch.
+struct Slot {
+    n: crate::Notifier,
+    child: RefCell<Node>,
+}
+
+/// [`Spec`] made live: watches get a notifier and a child edits can replace.
+enum Node {
+    Col(Vec<Node>),
+    Row(Vec<Node>),
+    Keyed(u64, Box<Node>),
+    Counter,
+    Input,
+    Label,
+    Future(u64),
+    Stream(u64),
     Watch(Rc<Slot>),
 }
 
-impl Spec {
-    fn random(r: &mut Rng, depth: u32) -> Spec {
+impl Node {
+    fn new(s: &Spec) -> Node {
         // Siblings' keys are distinct, as dfui asks.
-        let kids = |r: &mut Rng| {
+        let kids = |c: &[Spec]| {
             let mut used = Vec::new();
-            let kids = (0..r.below(4)).map(|_| match Spec::random(r, depth + 1) {
-                Spec::Keyed(k, s) if used.contains(&k) => *s,
-                s => {
-                    if let Spec::Keyed(k, _) = s {
-                        used.push(k);
-                    }
-                    s
+            let kid = |s: &Spec| match s {
+                Spec::Keyed(k, s) if used.contains(k) => Node::new(s),
+                Spec::Keyed(k, _) => {
+                    used.push(*k);
+                    Node::new(s)
                 }
-            });
-            kids.collect()
+                _ => Node::new(s),
+            };
+            c.iter().map(kid).collect()
         };
-        // Few kinds and few uids, so edits often put a widget where another was.
-        match r.below(if depth >= 3 { 5 } else { 10 }) {
-            0 => Spec::Counter,
-            1 => Spec::Input,
-            2 => Spec::Label,
-            3 => Spec::Future(r.below(3)),
-            4 => Spec::Stream(r.below(3)),
-            5 => Spec::Col(kids(r)),
-            6 => Spec::Row(kids(r)),
-            7 => Spec::Keyed(r.below(3), Box::new(Spec::random(r, depth + 1))),
-            _ => Spec::Watch(Rc::new(Slot {
-                n: crate::Notifier::new(),
-                child: RefCell::new(Spec::random(r, depth + 1)),
-            })),
+        match s {
+            Spec::Col(c) => Node::Col(kids(c)),
+            Spec::Row(c) => Node::Row(kids(c)),
+            Spec::Keyed(k, s) => Node::Keyed(*k, Box::new(Node::new(s))),
+            Spec::Counter => Node::Counter,
+            Spec::Input => Node::Input,
+            Spec::Label => Node::Label,
+            Spec::Future(u) => Node::Future(*u),
+            Spec::Stream(u) => Node::Stream(*u),
+            Spec::Watch(s) => Node::Watch(slot(s)),
         }
     }
 
     /// What dfui keys a node's identity on besides its parent's: its type.
     fn ty(&self) -> &'static str {
         match self {
-            Spec::Col(_) | Spec::Row(_) => "container",
-            Spec::Keyed(_, s) => s.ty(),
-            Spec::Counter => "stateful",
-            Spec::Input => "input",
-            Spec::Label => "label",
-            Spec::Future(_) => "future",
-            Spec::Stream(_) => "stream",
-            Spec::Watch(_) => "watch",
+            Node::Col(_) | Node::Row(_) => "container",
+            Node::Keyed(_, s) => s.ty(),
+            Node::Counter => "stateful",
+            Node::Input => "input",
+            Node::Label => "label",
+            Node::Future(_) => "future",
+            Node::Stream(_) => "stream",
+            Node::Watch(_) => "watch",
         }
     }
 
     fn slots(&self, out: &mut Vec<Rc<Slot>>) {
         match self {
-            Spec::Col(c) | Spec::Row(c) => c.iter().for_each(|s| s.slots(out)),
-            Spec::Keyed(_, s) => s.slots(out),
-            Spec::Watch(w) => {
+            Node::Col(c) | Node::Row(c) => c.iter().for_each(|s| s.slots(out)),
+            Node::Keyed(_, s) => s.slots(out),
+            Node::Watch(w) => {
                 out.push(w.clone());
                 w.child.borrow().slots(out);
             }
             _ => {}
         }
     }
+}
+
+fn slot(s: &Spec) -> Rc<Slot> {
+    Rc::new(Slot {
+        n: crate::Notifier::new(),
+        child: RefCell::new(Node::new(s)),
+    })
 }
 
 thread_local! {
@@ -114,26 +155,26 @@ fn wrong(s: String) {
 }
 
 /// The child at `slot` of the node at `path`: the identity dfui should give it.
-fn path_of(path: &str, s: &Spec, slot: usize) -> String {
+fn path_of(path: &str, s: &Node, slot: usize) -> String {
     match s {
-        Spec::Keyed(k, _) => format!("{path}/{}:k{k}", s.ty()),
+        Node::Keyed(k, _) => format!("{path}/{}:k{k}", s.ty()),
         _ => format!("{path}/{}:{slot}", s.ty()),
     }
 }
 
 /// Builds `s`, at identity `path`. Each stateful and builder checks that the
 /// state it is handed was made for a node with its identity.
-fn build(s: &Spec, path: String) -> Element {
-    let kids = |c: &[Spec]| -> Vec<Element> {
+fn build(s: &Node, path: String) -> Element {
+    let kids = |c: &[Node]| -> Vec<Element> {
         c.iter().enumerate().map(|(i, s)| build(s, path_of(&path, s, i))).collect()
     };
     match s {
-        Spec::Col(c) => column(kids(c)).into(),
-        Spec::Row(c) => row(kids(c)).into(),
-        Spec::Keyed(k, s) => build(s, path).key(*k),
-        Spec::Label => text("label").height(12.0).into(),
-        Spec::Input => text_input("in").on_change(|_, _| {}).height(20.0).into(),
-        Spec::Counter => {
+        Node::Col(c) => column(kids(c)).into(),
+        Node::Row(c) => row(kids(c)).into(),
+        Node::Keyed(k, s) => build(s, path).key(*k),
+        Node::Label => text("label").height(12.0).into(),
+        Node::Input => text_input("in").on_change(|_, _| {}).height(20.0).into(),
+        Node::Counter => {
             let p = path.clone();
             stateful_with(
                 move || (p, 0u32),
@@ -148,7 +189,7 @@ fn build(s: &Spec, path: String) -> Element {
             )
             .into()
         }
-        &Spec::Future(uid) => future_builder(
+        &Node::Future(uid) => future_builder(
             uid,
             move |_| std::future::ready(uid),
             move |s: &Snapshot<Option<u64>>| {
@@ -159,7 +200,7 @@ fn build(s: &Spec, path: String) -> Element {
             },
         )
         .into(),
-        &Spec::Stream(uid) => stream_builder(
+        &Node::Stream(uid) => stream_builder(
             uid,
             move |_| futures_util::stream::iter([uid, uid]),
             move |s: &Snapshot<Vec<u64>>| {
@@ -170,7 +211,7 @@ fn build(s: &Spec, path: String) -> Element {
             },
         )
         .into(),
-        Spec::Watch(w) => {
+        Node::Watch(w) => {
             let w2 = w.clone();
             watch(&w.n, move || {
                 let c = w2.child.borrow();
@@ -185,7 +226,7 @@ struct Stress(Rc<Slot>);
 
 impl App for Stress {
     fn view(&self) -> Element {
-        build(&Spec::Watch(self.0.clone()), "root".into())
+        build(&Node::Watch(self.0.clone()), "root".into())
     }
 }
 
@@ -219,75 +260,42 @@ fn check(rt: &mut Runtime<Stress>) -> Result<(), String> {
     Ok(())
 }
 
-fn run(seed: u64, steps: usize) -> Result<(), String> {
-    let mut r = Rng(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1);
-    let root = Rc::new(Slot {
-        n: crate::Notifier::new(),
-        child: RefCell::new(Spec::random(&mut r, 0)),
-    });
+fn run(root: &Spec, steps: &[Step]) -> Result<(), TestCaseError> {
+    WRONG.with(|w| w.borrow_mut().clear());
+    let root = slot(root);
     let mut rt = Runtime::new(Stress(root.clone()));
     rt.viewport = (200.0, 200.0);
-    let mut log = String::new();
-    for step in 0..steps {
-        let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            rt.relayout();
-            match r.below(6) {
-                0 | 1 => {
-                    let mut slots = Vec::new();
-                    Spec::Watch(root.clone()).slots(&mut slots);
-                    let w = &slots[r.below(slots.len() as u64) as usize];
-                    *w.child.borrow_mut() = Spec::random(&mut r, 1);
-                    w.n.notify();
-                    rt.woken();
-                    "edit"
-                }
-                2 | 3 => {
-                    let (x, y) = (r.below(200) as f32, r.below(200) as f32);
-                    rt.dispatch(Event::PointerDown { x, y });
-                    rt.dispatch(Event::PointerUp { x, y });
-                    rt.woken();
-                    "tap"
-                }
-                4 => {
-                    rt.woken();
-                    "wake"
-                }
-                _ => {
-                    rt.rebuild();
-                    rt.drive();
-                    "rebuild"
-                }
+    for (i, s) in steps.iter().enumerate() {
+        rt.relayout();
+        match s {
+            Step::Edit(k, spec) => {
+                let mut slots = Vec::new();
+                Node::Watch(root.clone()).slots(&mut slots);
+                let w = &slots[k % slots.len()];
+                *w.child.borrow_mut() = Node::new(spec);
+                w.n.notify();
+                rt.woken();
             }
-        }));
-        match res {
-            Ok(a) => {
-                let _ = write!(log, "{a} ");
-                check(&mut rt).map_err(|e| format!("seed {seed}, step {step}: {e}\n  {log}"))?;
+            &Step::Tap(x, y) => {
+                let (x, y) = (x as f32, y as f32);
+                rt.dispatch(Event::PointerDown { x, y });
+                rt.dispatch(Event::PointerUp { x, y });
+                rt.woken();
             }
-            Err(p) => {
-                let msg = p
-                    .downcast_ref::<String>()
-                    .cloned()
-                    .or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string()));
-                return Err(format!("seed {seed}, step {step}: panicked {msg:?}\n  {log}"));
+            Step::Wake => rt.woken(),
+            Step::Rebuild => {
+                rt.rebuild();
+                rt.drive();
             }
         }
+        check(&mut rt).map_err(|e| TestCaseError::fail(format!("after step {i}: {e}")))?;
     }
     Ok(())
 }
 
-#[test]
-fn random_trees_and_edits_keep_the_bookkeeping() {
-    let env = |k| std::env::var(k).ok().and_then(|v| v.parse::<u64>().ok());
-    let seeds = match env("DFUI_STRESS_SEED") {
-        Some(s) => s..s + 1,
-        None => 0..env("DFUI_STRESS_SEEDS").unwrap_or(200),
-    };
-    let failed: Vec<String> = seeds.filter_map(|s| run(s, 60).err()).collect();
-    assert!(
-        failed.is_empty(),
-        "{} seeds failed, first:\n{}",
-        failed.len(),
-        failed[0]
-    );
+proptest! {
+    #[test]
+    fn random_trees_and_edits_keep_the_bookkeeping(root in spec(), steps in vec(step(), 1..60)) {
+        run(&root, &steps)?;
+    }
 }

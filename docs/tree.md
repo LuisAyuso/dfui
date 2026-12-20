@@ -67,8 +67,10 @@ edits, taps, wakes and full rebuilds, and after each step checks that every
 stateful gets state made for its identity, every builder shows only its own
 source's data, no state or task outlives its node, focus is on a live
 focusable node, ids are unique, and partial rebuilds leave the same ids and
-ends as a full flatten. `DFUI_STRESS_SEEDS=n` runs more seeds,
-`DFUI_STRESS_SEED=s` replays a failure.
+ends as a full flatten. It runs on proptest, which shrinks a failure to a
+small tree and few steps (the focus bug above shrinks to an input, a tap and
+an edit) and replays it from `proptest-regressions/` on later runs.
+`PROPTEST_CASES=n` runs more cases.
 
 ## The id cache
 
