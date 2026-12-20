@@ -163,21 +163,20 @@ Three layers, from cheapest to closest to a real app:
 
 1. **Local** (`cargo bench --bench cpu` / `gpu`, `scripts/android-bench.sh`):
    dfui alone, per commit.
-2. **uibench** (local repo `~/code/uibench`): one app written by an agent per
-   framework (dfui, egui, iced, Slint), compared on code, tokens and CPU.
+2. **uibench** ([LuisAyuso/uibench](https://github.com/LuisAyuso/uibench)):
+   one app written by an agent per framework (dfui, egui, iced, Slint),
+   compared on code, tokens and CPU.
 3. **gui-bench** ([zortax/gui-bench](https://github.com/zortax/gui-bench)): a
    dozen Rust GUI frameworks driven by a headless compositor; dfui's app is
-   local and uncommitted.
+   in the fork [LuisAyuso/gui-bench](https://github.com/LuisAyuso/gui-bench).
 
-- [ ] Document the three layers in `docs/performance.md` (*Measuring*): what
-      each answers, how to run it, where results go.
-- [ ] Publish uibench as its own public repo: a README from `REPORT.md`,
-      `SPEC.md` and `PROMPT.md`, a license, the dfui apps on crates.io 0.4
-      (say what `dfui2`/`dfui3` are or drop them), results kept small.
-- [ ] Fork gui-bench with dfui support: commit `apps/dfui` and the runner
-      changes on the fork, dfui from crates.io instead of `../dfui`, no
-      local `fakeland` patch. Upstream has no license file: ask before
-      publishing more than a GitHub fork, and offer the app upstream.
+- [x] The three layers are in `docs/performance.md` (*Measuring*).
+- [x] uibench is public (MIT): the report is its README, the dfui apps build
+      from crates.io 0.3.2, paths are relative.
+- [x] gui-bench is forked with `apps/dfui` on dfui 0.3.2 (`main` and a `dfui`
+      branch for an upstream PR). Upstream has no license file: ask before
+      offering more than the fork.
+- [ ] Move both to dfui 0.4 once it's released.
 - [ ] Rerun both after 0.4.0 and again after 0.4.2; record the numbers in
       `docs/performance.md`.
 

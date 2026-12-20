@@ -14,6 +14,17 @@ decided by how much it rebuilds and how much of the screen changes.
 
 ## Measuring
 
+Three layers, from cheapest to closest to a real app:
+
+| Layer | Answers | Run |
+| --- | --- | --- |
+| dfui's own benches (below) | Did this commit make a frame cheaper or dearer? | `cargo bench --bench cpu` / `gpu`, `scripts/android-bench.sh` |
+| [uibench](https://github.com/LuisAyuso/uibench) | What does one app cost in dfui against egui, iced and Slint: code, agent tokens, CPU? | `./measure.sh` there (headless sway) |
+| [gui-bench](https://github.com/zortax/gui-bench), with dfui in [a fork](https://github.com/LuisAyuso/gui-bench) | How fast does dfui answer input as an app grows, against a dozen Rust GUIs? | `just` there (headless compositor) |
+
+Run the first on every performance change; rerun the other two before and
+after a performance release, and record the numbers here.
+
 | What | How |
 | --- | --- |
 | CPU per frame | `cargo bench --bench cpu` (criterion, on `dfui::Bench`) |
@@ -23,7 +34,7 @@ decided by how much it rebuilds and how much of the screen changes.
 | What is redrawn | `DFUI_SHOW_DAMAGE=1` tints each frame's redrawn area |
 | What a pixel costs | `DFUI_SHOW_COST=1`: red is glyph curves tested, green instances drawn |
 | An app's own screens | `dfui::Bench::new(app, viewport)`: `frame`, `update`, `paint`, `resize`, `event`, then `gpu(scale)` |
-| Against other frameworks | [gui-bench](https://github.com/zortax/gui-bench), below |
+| Against other frameworks | uibench and gui-bench, above |
 
 Compare builds back to back on the same machine: phone GPU clocks drift
 between sessions, and desktop runs vary by up to ~10%. Phone numbers come
