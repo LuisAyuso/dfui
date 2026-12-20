@@ -21,9 +21,9 @@ behavior change and makes `Element::key` generic, so it ships as 0.4.
       fills its parent and stops the pointer, because `overlay(page)` sizes
       to its content. A widget that keeps hidden children in the tree but
       not laid out, painted or hit would cover both.
-- [ ] `list` with repeated keys in its model: its height, anchor and
-      animation maps are keyed by model key, so such rows mix up. Give
-      repeats their own entries and warn in debug builds, as siblings do.
+- [x] `list` with repeated keys in its model: each repeat gets its own key
+      by its order among the repeats (heights, anchor, animations, state),
+      and debug builds warn once; the stress test generates them.
 - [ ] `snapshot()` renders one frame, so `future_builder`/`stream_builder`
       never resolve in it and real screens can't be checked headless. Poll
       ready tasks before rendering (or take a frame count).

@@ -60,6 +60,33 @@ where
     }
 }
 
+/// Each row's key and its index. A repeated key gets its own by its order
+/// among the repeats, so its rows keep apart heights and animations.
+fn unique_keys(rows: &dyn Rows) -> (Vec<u64>, IdMap<usize>) {
+    let n = rows.len();
+    let mut keys = Vec::with_capacity(n);
+    let mut index = IdMap::with_capacity_and_hasher(n, Default::default());
+    let mut repeats: IdMap<u64> = IdMap::default();
+    for i in 0..n {
+        let mut k = rows.key(i);
+        if index.contains_key(&k) {
+            let r = repeats.entry(k).or_default();
+            *r += 1;
+            #[cfg(debug_assertions)]
+            {
+                thread_local!(static SAID: RefCell<IdSet> = Default::default());
+                if *r == 1 && SAID.with(|s| s.borrow_mut().insert(k)) {
+                    log::warn!("a list's model repeats key {k}: give its rows distinct keys");
+                }
+            }
+            k = crate::idmap::hash((k, *r));
+        }
+        keys.push(k);
+        index.insert(k, i);
+    }
+    (keys, index)
+}
+
 /// Measured row heights by key, written by each row as it is placed.
 type Heights = Rc<RefCell<IdMap<f32>>>;
 
@@ -194,8 +221,7 @@ impl List {
         let (keys, index, prev) = if same {
             (mem::take(&mut s.keys), mem::take(&mut s.index), None)
         } else {
-            let keys: Vec<u64> = (0..n).map(|i| rows.key(i)).collect();
-            let index = keys.iter().enumerate().map(|(i, &k)| (k, i)).collect();
+            let (keys, index) = unique_keys(rows);
             (keys, index, Some(mem::take(&mut s.index)))
         };
         let est = s.estimate();
@@ -554,7 +580,7 @@ mod tests {
         }
     }
 
-    fn painted(b: &mut Bench<L>) -> IdMap<(f32, f32)> {
+    fn painted<A: App>(b: &mut Bench<A>) -> IdMap<(f32, f32)> {
         PAINTED.with(|p| p.borrow_mut().clear());
         b.paint();
         PAINTED.with(|p| p.take())
@@ -665,5 +691,42 @@ mod tests {
         let p = painted(&mut b);
         assert!(!p.contains_key(&101), "ghost gone");
         assert_eq!(p[&102].1, 50.0);
+    }
+    #[test]
+    fn a_repeated_key_keeps_the_view_on_its_own_row() {
+        #[derive(Clone)]
+        struct Row(u64, u64);
+        impl Keyed for Row {
+            fn key(&self) -> u64 {
+                self.0
+            }
+        }
+        struct Rows(Rc<RefCell<Vec<Row>>>);
+        impl App for Rows {
+            fn view(&self) -> Element {
+                column([list(self.0.clone(), |r: &Row| Element::new(Probe(r.1)))
+                    .height(200.0)
+                    .into()])
+                .into()
+            }
+        }
+        // Row 50 repeats row 5's key.
+        let rows: Vec<Row> = (0..100).map(|i| Row(if i == 50 { 5 } else { i }, i)).collect();
+        let rows = Rc::new(RefCell::new(rows));
+        let mut b = Bench::new(Rows(rows.clone()), (100.0, 200.0));
+        b.settle();
+        b.event(Event::Wheel {
+            x: 10.0,
+            y: 10.0,
+            dx: 0.0,
+            dy: 250.0,
+        });
+        b.settle();
+        assert_eq!(painted(&mut b).get(&5).map(|r| r.1), Some(0.0));
+
+        rows.borrow_mut().push(Row(1000, 1000));
+        b.frame();
+        b.settle();
+        assert_eq!(painted(&mut b).get(&5).map(|r| r.1), Some(0.0));
     }
 }

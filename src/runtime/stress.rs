@@ -132,6 +132,8 @@ enum Node {
 #[derive(Clone)]
 struct Row {
     key: u64,
+    /// Rows before this one with the same key.
+    nth: usize,
     node: Rc<Node>,
 }
 
@@ -158,10 +160,9 @@ impl Node {
             Spec::List(items) => {
                 let mut rows: Vec<Row> = Vec::new();
                 for (key, s) in items {
-                    if rows.iter().all(|r| r.key != *key) {
-                        let node = Rc::new(Node::new(s));
-                        rows.push(Row { key: *key, node });
-                    }
+                    let nth = rows.iter().filter(|r| r.key == *key).count();
+                    let node = Rc::new(Node::new(s));
+                    rows.push(Row { key: *key, nth, node });
                 }
                 Node::List(Rc::new(rows))
             }
@@ -338,7 +339,7 @@ fn build(s: &Node, path: String) -> Element {
         .into(),
         Node::List(rows) => list(rows.clone(), move |r: &Row| {
             // A list builds a column of spacers and a slot per row, keyed by its key.
-            let at = format!("{path}/container:0/slot:k{}~0", r.key);
+            let at = format!("{path}/container:0/slot:k{}~{}", r.key, r.nth);
             build(&r.node, path_of(&at, &r.node, 0, 0))
         })
         .height(60.0)
