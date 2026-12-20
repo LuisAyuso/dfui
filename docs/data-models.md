@@ -122,7 +122,8 @@ position) with the new ones:
   visible): FLIP. The new layout is applied at once, and each moved row is
   drawn offset by its old minus its new position, easing to zero. Rows
   start from wherever a running animation had them.
-- **Inserts:** a new key on screen slides in from the right.
+- **Inserts:** a single new key on screen slides in from the right; several
+  arriving in one rebuild (a loaded page, a filter step) just appear.
 - **Removals:** a removed row on screen becomes a ghost. Its saved builder
   draws it again, positioned absolutely where it was, sliding out to the
   right behind the rows that take its place. Ghosts are dropped after the

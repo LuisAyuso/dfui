@@ -347,7 +347,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 
 ### src/widgets/list.rs
 
-- `struct List`: Virtualized vertical list: builds only the rows near the viewport, keeps the first visible row in place across rebuilds, and slides rows in, out and to new positions by key.
+- `struct List`: Virtualized vertical list: builds only the rows near the viewport, keeps the first visible row in place across rebuilds, and slides rows in, out and to new positions by key (a batch of new rows appears without sliding).
 - `fn list<M, F, E>(model: M, row: F) -> List`: A virtualized list of `model`'s items, each drawn by `row`.
 - `List::animate(self, on: bool) -> Self`: Whether inserts, removals and moves animate (on by default).
 

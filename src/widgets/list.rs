@@ -166,7 +166,8 @@ impl ListState {
 
 /// Virtualized vertical list: builds only the rows near the viewport, keeps
 /// the first visible row in place across rebuilds, and slides rows in, out
-/// and to new positions by key. Bound its height like a `scroll`'s.
+/// and to new positions by key (a batch of new rows appears without sliding).
+/// Bound its height like a `scroll`'s.
 pub struct List {
     rows: Box<dyn Rows>,
     style: Style,
@@ -344,6 +345,9 @@ impl List {
         let n = keys.len();
         let first = ys[1..].partition_point(|&b| b <= offset);
         let last = ys[..n].partition_point(|&t| t < offset + vh);
+        let new = |k: &u64| !s.painted.contains_key(k) && old.is_some_and(|o| !o.contains_key(k));
+        // One new row slides in; a batch (a page loaded, a filter step) just appears.
+        let slide_in = keys[first..last.max(first)].iter().filter(|k| new(k)).count() <= 1;
         for i in first..last.max(first) {
             let key = keys[i];
             let y = ys[i] - offset;
@@ -355,7 +359,7 @@ impl List {
             let from = match s.painted.get(&key) {
                 Some(&was) if (was - y).abs() > 0.5 => (cur.0, cur.1 + y - was),
                 Some(_) => continue,
-                None if old.is_some_and(|o| !o.contains_key(&key)) => (-1.0, 0.0),
+                None if slide_in && old.is_some_and(|o| !o.contains_key(&key)) => (-1.0, 0.0),
                 None => continue,
             };
             s.anims.insert(
@@ -728,5 +732,24 @@ mod tests {
         b.frame();
         b.settle();
         assert_eq!(painted(&mut b).get(&5).map(|r| r.1), Some(0.0));
+    }
+
+    #[test]
+    fn one_new_row_slides_in_but_a_batch_appears() {
+        let items = Rc::new(RefCell::new((0..10).map(It).collect::<Vec<_>>()));
+        let mut b = Bench::new(L(items.clone()), (100.0, 200.0));
+        b.settle();
+        items.borrow_mut().insert(1, It(100));
+        b.frame();
+        b.advance(MOTION / 2);
+        let x = painted(&mut b)[&100].0;
+        assert!(x != 0.0, "a single row slides in: {x}");
+        b.settle();
+
+        items.borrow_mut().splice(1..1, [It(200), It(201)]);
+        b.frame();
+        b.advance(MOTION / 2);
+        let p = painted(&mut b);
+        assert_eq!((p[&200].0, p[&201].0), (0.0, 0.0), "a batch appears in place");
     }
 }

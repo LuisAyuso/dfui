@@ -47,10 +47,8 @@ behavior change and makes `Element::key` generic, so it ships as 0.4.
       (a `scroll` still drags). `block_pointer` covers taps between buttons.
 - [x] A touch that had two fingers ends with `Cancel` unless a widget
       captured it, so two still fingers don't tap; maps keep panning.
-- [ ] Multi-touch rotation (backlog, not 0.4.0).
-- [ ] `list` animates inserts by default (450 ms), so rows slide in with
-      every loaded batch and filter step. Consider not animating a batch
-      that arrives in one rebuild.
+- [x] `list` slides in a single new row; a batch arriving in one rebuild
+      appears in place.
 - [ ] The focus ring uses the app theme's `accent`, not the local theme's,
       and nothing checks its contrast where it is drawn.
 - [ ] A dark theme preset: setting `background`, `surface`, `ink` and
@@ -231,6 +229,10 @@ Not planned for a release yet, by topic.
 - [ ] Test with variable fonts / overlapping contours.
 - [ ] True signed distance (cubic solve) if text outlines/glow/blurred
       shadows are needed; the shader computes coverage only.
+
+## Input and gestures
+
+- [ ] Multi-touch rotation.
 
 ## Animation and paint
 

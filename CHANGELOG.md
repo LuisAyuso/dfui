@@ -34,6 +34,8 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 - **A touch that had two fingers doesn't tap.** Unless a widget captured
   it (a pinch, a pan), it ends with `Event::Cancel` instead of
   `PointerUp`.
+- `list` slides in a single new row only; several arriving in one rebuild
+  appear in place.
 - A re-sorted `table` starts from the top instead of keeping the first
   visible row in place.
 
