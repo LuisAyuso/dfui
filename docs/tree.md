@@ -40,8 +40,8 @@ A node's id is all the runtime knows about which node is which across
 rebuilds: its state, task, focus, press and hover are kept by id. So the id
 must change exactly when the node becomes a different one.
 
-An id hashes the parent's id, the widget's Rust type, and the key or child
-slot. Without the type, a `watch` replaced by a `stateful` at the same slot
+An id hashes the parent's id, the widget's Rust type (and the `OneOf` arms
+around it), and the key or child slot. Without the type, a `watch` replaced by a `stateful` at the same slot
 kept the same id, and with it the watch's task (which wrote its own state
 over the stateful's) and focus on a label that replaced an input.
 
@@ -54,12 +54,13 @@ How other frameworks decide the same:
 | Iced | same widget `tag` (`TypeId` of its state) in `Tree::diff` | fresh state |
 | SwiftUI | same position in the view's static type, so each `if` branch is its own identity; `.id()` overrides | state reset |
 | Compose | same call site in the slot table (compiler-made group keys), so branches differ; `key()` overrides | `remember`ed values forgotten |
-| dfui | same widget type and key or slot under the same parent | fresh state, task dropped, focus moved |
+| dfui | same widget type, `OneOf` arm, and key or slot under the same parent | fresh state, task dropped, focus moved |
 
 dfui sits with React and Flutter. Two widgets of the same type in the
 two branches of an `if` (two `stateful<i32>`s on two screens) are the same
-node and share state, where SwiftUI and Compose would reset it. Give each
-branch its own `key` to tell them apart.
+node and share state, where SwiftUI and Compose would reset it. Returning
+the branches as `OneOf2::A`/`B` (as Xilem's `OneOf`) makes the arm part of
+the id, decided by the variant at compile time, with no node added.
 
 `src/runtime/stress.rs` checks this on random trees: it builds trees of
 containers, keys, statefuls, inputs, watches and builders, applies random

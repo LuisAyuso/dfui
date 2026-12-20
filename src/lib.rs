@@ -42,8 +42,8 @@ pub use text::{Font, Text, TextLayout};
 pub use theme::{Ink, Role, Theme};
 pub use web_time::Instant;
 pub use widget::{
-    BuildCx, Element, Event, EventCx, Focus, Handle, Key, Keyboard, Layer, OnChange, PaintCx,
-    Placement, Scope, State, Widget,
+    BuildCx, Element, Event, EventCx, Focus, Handle, Key, Keyboard, Layer, OnChange, OneOf2,
+    OneOf3, OneOf4, PaintCx, Placement, Scope, State, Widget,
 };
 pub use widgets::Store;
 

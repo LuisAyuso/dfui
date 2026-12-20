@@ -824,9 +824,9 @@ The audit asserts the rules marked done.
 - [ ] Debug builds: warn on siblings with the same key and type. They get
       one id and share state; the stress test found it, React warns and
       Flutter throws.
-- [ ] Decide whether `if` branches of the same widget type should be
-      distinct nodes, as in SwiftUI and Compose; today they share state
-      unless keyed.
+- [x] `OneOf2`..`OneOf4`: arms of a `match` are distinct nodes even with
+      the same widget type, as in SwiftUI, Compose and Xilem. Opt-in: plain
+      branches of one type still share state, as in React and Flutter.
 - [ ] Stress test: add lists, overlays, scrolls and keyboard input to the
       generated trees and steps.
 

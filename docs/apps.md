@@ -74,8 +74,17 @@ app fast in [performance.md](performance.md#writing-a-fast-app).
 
 State is kept by widget type and place in the tree (or `key`). A different
 widget at the same place starts fresh, but the same widget type there keeps
-the old state: if two screens each have a `stateful<i32>` in the same spot,
-`.key(..)` each one so they don't share it.
+the old state. When the arms of a `match` hold the same widget type, such as
+a `stateful` per screen, return them as `OneOf2::A(..)`, `OneOf2::B(..)`
+(up to `OneOf4`): each arm is then its own node with its own state.
+
+```rust
+match screen {
+    Screen::List => OneOf2::A(list_screen()),
+    Screen::Detail(id) => OneOf2::B(detail_screen(id)),
+}
+.into()
+```
 
 ## Which widget
 

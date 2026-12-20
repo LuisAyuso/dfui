@@ -20,6 +20,8 @@ enum Spec {
     Col(Vec<Spec>),
     Row(Vec<Spec>),
     Keyed(u64, Box<Spec>),
+    /// A `OneOf2` arm, 0 or 1.
+    Arm(u8, Box<Spec>),
     Counter,
     Input,
     Label,
@@ -51,6 +53,7 @@ fn spec() -> impl Strategy<Value = Spec> {
             vec(inner.clone(), 0..4).prop_map(Spec::Col),
             vec(inner.clone(), 0..4).prop_map(Spec::Row),
             (0..3u64, inner.clone()).prop_map(|(k, s)| Spec::Keyed(k, Box::new(s))),
+            (0..2u8, inner.clone()).prop_map(|(a, s)| Spec::Arm(a, Box::new(s))),
             inner.prop_map(|s| Spec::Watch(Box::new(s))),
         ]
     })
@@ -76,6 +79,7 @@ enum Node {
     Col(Vec<Node>),
     Row(Vec<Node>),
     Keyed(u64, Box<Node>),
+    Arm(u8, Box<Node>),
     Counter,
     Input,
     Label,
@@ -86,23 +90,21 @@ enum Node {
 
 impl Node {
     fn new(s: &Spec) -> Node {
-        // Siblings' keys are distinct, as dfui asks.
+        // Siblings' keys are distinct, as dfui asks: a repeat is left out.
         let kids = |c: &[Spec]| {
             let mut used = Vec::new();
-            let kid = |s: &Spec| match s {
-                Spec::Keyed(k, s) if used.contains(k) => Node::new(s),
-                Spec::Keyed(k, _) => {
-                    used.push(*k);
-                    Node::new(s)
-                }
-                _ => Node::new(s),
-            };
-            c.iter().map(kid).collect()
+            let kids = c.iter().map(Node::new);
+            kids.filter(|n| n.key().is_none_or(|k| !used.contains(&(k, n.ty())) && {
+                used.push((k, n.ty()));
+                true
+            }))
+            .collect()
         };
         match s {
             Spec::Col(c) => Node::Col(kids(c)),
             Spec::Row(c) => Node::Row(kids(c)),
             Spec::Keyed(k, s) => Node::Keyed(*k, Box::new(Node::new(s))),
+            Spec::Arm(a, s) => Node::Arm(*a, Box::new(Node::new(s))),
             Spec::Counter => Node::Counter,
             Spec::Input => Node::Input,
             Spec::Label => Node::Label,
@@ -112,24 +114,35 @@ impl Node {
         }
     }
 
-    /// What dfui keys a node's identity on besides its parent's: its type.
-    fn ty(&self) -> &'static str {
+    /// What dfui keys a node's identity on besides its parent's: its type and
+    /// the arms around it.
+    fn ty(&self) -> String {
         match self {
-            Node::Col(_) | Node::Row(_) => "container",
+            Node::Col(_) | Node::Row(_) => "container".into(),
             Node::Keyed(_, s) => s.ty(),
-            Node::Counter => "stateful",
-            Node::Input => "input",
-            Node::Label => "label",
-            Node::Future(_) => "future",
-            Node::Stream(_) => "stream",
-            Node::Watch(_) => "watch",
+            Node::Arm(a, s) => format!("{}#{a}", s.ty()),
+            Node::Counter => "stateful".into(),
+            Node::Input => "input".into(),
+            Node::Label => "label".into(),
+            Node::Future(_) => "future".into(),
+            Node::Stream(_) => "stream".into(),
+            Node::Watch(_) => "watch".into(),
+        }
+    }
+
+    /// The outermost key, which is the one an element keeps.
+    fn key(&self) -> Option<u64> {
+        match self {
+            Node::Keyed(k, _) => Some(*k),
+            Node::Arm(_, s) => s.key(),
+            _ => None,
         }
     }
 
     fn slots(&self, out: &mut Vec<Rc<Slot>>) {
         match self {
             Node::Col(c) | Node::Row(c) => c.iter().for_each(|s| s.slots(out)),
-            Node::Keyed(_, s) => s.slots(out),
+            Node::Keyed(_, s) | Node::Arm(_, s) => s.slots(out),
             Node::Watch(w) => {
                 out.push(w.clone());
                 w.child.borrow().slots(out);
@@ -156,9 +169,9 @@ fn wrong(s: String) {
 
 /// The child at `slot` of the node at `path`: the identity dfui should give it.
 fn path_of(path: &str, s: &Node, slot: usize) -> String {
-    match s {
-        Node::Keyed(k, _) => format!("{path}/{}:k{k}", s.ty()),
-        _ => format!("{path}/{}:{slot}", s.ty()),
+    match s.key() {
+        Some(k) => format!("{path}/{}:k{k}", s.ty()),
+        None => format!("{path}/{}:{slot}", s.ty()),
     }
 }
 
@@ -172,6 +185,8 @@ fn build(s: &Node, path: String) -> Element {
         Node::Col(c) => column(kids(c)).into(),
         Node::Row(c) => row(kids(c)).into(),
         Node::Keyed(k, s) => build(s, path).key(*k),
+        Node::Arm(0, s) => crate::OneOf2::<_, Element>::A(build(s, path)).into(),
+        Node::Arm(_, s) => crate::OneOf2::<Element, _>::B(build(s, path)).into(),
         Node::Label => text("label").height(12.0).into(),
         Node::Input => text_input("in").on_change(|_, _| {}).height(20.0).into(),
         Node::Counter => {

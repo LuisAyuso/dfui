@@ -207,6 +207,9 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `struct Element`: A retained node description.
 - `Element::new<W: Widget + 'static>(w: W) -> Self`
 - `Element::key(self, key: u64) -> Self`: Stable identity for state across rebuilds, e.g. items in a reorderable list.
+- `enum OneOf2<A, B>`: Arms of a `match` that are different nodes even when they hold the same widget type, so they don't share state, e.g. a `stateful` per screen.
+- `enum OneOf3<A, B, C>`: [`OneOf2`] with three arms.
+- `enum OneOf4<A, B, C, D>`: [`OneOf2`] with four arms.
 - `struct Placement`: Boxes [`Widget::scroll`] works from, logical px.
 - `enum Layer`: What a layer widget is laid out over.
 - `trait Widget`: Primitive building block.

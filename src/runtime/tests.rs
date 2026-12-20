@@ -2557,3 +2557,52 @@ fn focus_goes_with_a_replaced_widget() {
     rt.woken();
     assert_eq!(rt.focused, None, "a label at the input's place isn't focused");
 }
+
+/// A counter per screen, the same widget type at the same place.
+struct TwoCounters {
+    n: crate::Notifier,
+    second: Rc<Cell<bool>>,
+    shown: Rc<Cell<i32>>,
+}
+
+impl App for TwoCounters {
+    fn view(&self) -> Element {
+        let (second, shown) = (self.second.clone(), self.shown.clone());
+        watch(&self.n, move || {
+            let shown = shown.clone();
+            let counter = move || {
+                let shown = shown.clone();
+                stateful(move |taps: &i32, h| {
+                    shown.set(*taps);
+                    button(text("+")).on_click(h.with(|t| *t += 1)).height(40.0)
+                })
+            };
+            match second.get() {
+                false => crate::OneOf2::A(counter()),
+                true => crate::OneOf2::B(counter()),
+            }
+        })
+        .into()
+    }
+}
+
+#[test]
+fn arms_of_one_of_do_not_share_state() {
+    let app = TwoCounters {
+        n: crate::Notifier::new(),
+        second: Rc::default(),
+        shown: Rc::default(),
+    };
+    let (n, second, shown) = (app.n.clone(), app.second.clone(), app.shown.clone());
+    let mut rt = Runtime::new(app);
+    rt.viewport = (200.0, 200.0);
+    rt.relayout();
+    rt.drive();
+    rt.dispatch(Event::PointerDown { x: 10.0, y: 10.0 });
+    rt.dispatch(Event::PointerUp { x: 10.0, y: 10.0 });
+    assert_eq!(shown.get(), 1);
+    second.set(true);
+    n.notify();
+    rt.woken();
+    assert_eq!(shown.get(), 0, "the second screen's counter starts over");
+}

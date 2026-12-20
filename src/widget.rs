@@ -112,9 +112,10 @@ pub enum Key {
 pub struct Element {
     pub(crate) widget: Box<dyn Widget>,
     pub(crate) key: Option<u64>,
-    /// The widget's type, part of its node id: a different widget at the same
-    /// place is a new node, with fresh state and tasks.
-    pub(crate) ty: std::any::TypeId,
+    /// Hash of the widget's type and the [`OneOf2`]-style arms around it, part
+    /// of its node id: a different widget or arm at the same place is a new
+    /// node, with fresh state and tasks.
+    pub(crate) ty: u64,
 }
 
 impl Element {
@@ -122,7 +123,7 @@ impl Element {
         Element {
             widget: Box::new(w),
             key: None,
-            ty: std::any::TypeId::of::<W>(),
+            ty: crate::idmap::hash(std::any::TypeId::of::<W>()),
         }
     }
 
@@ -134,6 +135,46 @@ impl Element {
         self
     }
 }
+
+/// Arms of a `match` that are different nodes even when they hold the same
+/// widget type, so they don't share state, e.g. a `stateful` per screen.
+pub enum OneOf2<A, B> {
+    A(A),
+    B(B),
+}
+
+/// [`OneOf2`] with three arms.
+pub enum OneOf3<A, B, C> {
+    A(A),
+    B(B),
+    C(C),
+}
+
+/// [`OneOf2`] with four arms.
+pub enum OneOf4<A, B, C, D> {
+    A(A),
+    B(B),
+    C(C),
+    D(D),
+}
+
+macro_rules! one_of {
+    ($name:ident, $($arm:ident $i:literal),+) => {
+        impl<$($arm: Into<Element>),+> From<$name<$($arm),+>> for Element {
+            fn from(o: $name<$($arm),+>) -> Self {
+                let (mut e, arm): (Element, u8) = match o {
+                    $($name::$arm(w) => (w.into(), $i)),+
+                };
+                e.ty = crate::idmap::hash((e.ty, arm));
+                e
+            }
+        }
+    };
+}
+
+one_of!(OneOf2, A 0, B 1);
+one_of!(OneOf3, A 0, B 1, C 2);
+one_of!(OneOf4, A 0, B 1, C 2, D 3);
 
 /// Boxes [`Widget::scroll`] works from, logical px.
 #[derive(Clone, Copy, Debug, PartialEq)]

@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc 869a6129fbb680932742bc939a13897e0a35938afaee482530939322d522b51c # shrinks to root = Watch(Input), steps = [Tap(0, 0), Edit(0, Future(0))]
+cc 359902d682337ad37a0ee9bc4fe2d5b568abed06edb55940d42177686c0d7fb5 # shrinks to root = Counter, steps = [Edit(0, Row([Counter])), Edit(0, Arm(0, Col([Counter])))]
