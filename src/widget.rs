@@ -116,6 +116,9 @@ pub struct Element {
     /// of its node id: a different widget or arm at the same place is a new
     /// node, with fresh state and tasks.
     pub(crate) ty: u64,
+    /// The widget's type name, for debug messages.
+    #[cfg(debug_assertions)]
+    pub(crate) name: &'static str,
 }
 
 impl Element {
@@ -124,14 +127,19 @@ impl Element {
             widget: Box::new(w),
             key: None,
             ty: crate::idmap::hash(std::any::TypeId::of::<W>()),
+            #[cfg(debug_assertions)]
+            name: std::any::type_name::<W>(),
         }
     }
 
     /// Stable identity for state across rebuilds, e.g. items in a reorderable list.
     /// Rows of editable entries need an id kept with each entry, given when it's
     /// made, not its index: removing a row would hand its state to the next one.
-    pub fn key(mut self, key: u64) -> Self {
-        self.key = Some(key);
+    /// Keys of different types never match, so `Header` and `RowId(0)` can share
+    /// a parent. Siblings of one widget type need distinct keys; a repeat gets
+    /// its own state by its order among the repeats, and a warning in debug builds.
+    pub fn key<K: std::hash::Hash + 'static>(mut self, key: K) -> Self {
+        self.key = Some(crate::idmap::hash((std::any::TypeId::of::<K>(), key)));
         self
     }
 }

@@ -6,3 +6,5 @@
 # everyone who runs the test benefits from these saved cases.
 cc 869a6129fbb680932742bc939a13897e0a35938afaee482530939322d522b51c # shrinks to root = Watch(Input), steps = [Tap(0, 0), Edit(0, Future(0))]
 cc 359902d682337ad37a0ee9bc4fe2d5b568abed06edb55940d42177686c0d7fb5 # shrinks to root = Counter, steps = [Edit(0, Row([Counter])), Edit(0, Arm(0, Col([Counter])))]
+cc ec64ece78c8d06df0adc502447d19d398a9cf89f2ee882b755bd78babf86f055 # shrinks to root = Counter, steps = [Edit(0, Row([Keyed(0, false, Label), Keyed(0, false, Label)]))]
+cc bc76c93fae0896bcd64983f33ad6792a3f11d2c3903e30cf6d41926b1b65356b # shrinks to root = Counter, steps = [Edit(0, Keyed(2, true, Counter)), Edit(0, Keyed(2, false, Counter))]

@@ -2606,3 +2606,49 @@ fn arms_of_one_of_do_not_share_state() {
     rt.woken();
     assert_eq!(shown.get(), 0, "the second screen's counter starts over");
 }
+
+#[derive(Hash)]
+struct OtherKey(u64);
+
+/// Counters keyed `1`, `1` again, and `OtherKey(1)`.
+struct SameKeys(Rc<RefCell<[i32; 3]>>);
+
+impl App for SameKeys {
+    fn view(&self) -> Element {
+        let counter = |i: usize| {
+            let shown = self.0.clone();
+            Element::from(stateful(move |taps: &i32, h| {
+                shown.borrow_mut()[i] = *taps;
+                button(text("+")).on_click(h.with(|t| *t += 1)).height(40.0)
+            }))
+        };
+        column([
+            counter(0).key(1u64),
+            counter(1).key(1u64),
+            counter(2).key(OtherKey(1)),
+        ])
+        .into()
+    }
+}
+
+#[test]
+fn repeated_and_differently_typed_keys_keep_their_own_state() {
+    let shown = Rc::new(RefCell::new([0; 3]));
+    let mut rt = Runtime::new(SameKeys(shown.clone()));
+    rt.viewport = (200.0, 200.0);
+    rt.relayout();
+    let tap = |rt: &mut Runtime<SameKeys>, y: f32| {
+        rt.dispatch(Event::PointerDown { x: 10.0, y });
+        rt.dispatch(Event::PointerUp { x: 10.0, y });
+        rt.relayout();
+    };
+    tap(&mut rt, 10.0);
+    tap(&mut rt, 50.0);
+    tap(&mut rt, 50.0);
+    tap(&mut rt, 90.0);
+    tap(&mut rt, 90.0);
+    tap(&mut rt, 90.0);
+    assert_eq!(*shown.borrow(), [1, 2, 3]);
+    let unique: IdSet = rt.ids.iter().copied().collect();
+    assert_eq!(unique.len(), rt.ids.len());
+}

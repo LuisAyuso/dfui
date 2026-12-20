@@ -78,6 +78,11 @@ the old state. When the arms of a `match` hold the same widget type, such as
 a `stateful` per screen, return them as `OneOf2::A(..)`, `OneOf2::B(..)`
 (up to `OneOf4`): each arm is then its own node with its own state.
 
+`.key(..)` takes any hashable value, and keys of different types never
+match: a header keyed `Header` and rows keyed by a `RowId(u64)` can share a
+column. Give siblings of one widget type distinct keys; debug builds warn
+when two repeat.
+
 ```rust
 match screen {
     Screen::List => OneOf2::A(list_screen()),

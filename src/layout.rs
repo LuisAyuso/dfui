@@ -74,6 +74,21 @@ fn node_id(parent: Option<u64>, e: &Element, slot: u64) -> u64 {
     crate::idmap::hash((parent, e.ty, e.key.is_some(), e.key.unwrap_or(slot)))
 }
 
+/// Says once per node, in debug builds, that siblings share a key.
+fn repeated_key(_e: &Element, _id: u64) {
+    #[cfg(debug_assertions)]
+    {
+        thread_local!(static SAID: std::cell::RefCell<crate::idmap::IdSet> = Default::default());
+        if SAID.with(|s| s.borrow_mut().insert(_id)) {
+            log::warn!(
+                "siblings of type {} share a key: each repeat gets its own state by its \
+                 order, so give them distinct keys",
+                _e.name
+            );
+        }
+    }
+}
+
 /// [`flatten`] of the subtree at `root`, whose id is `id`, below ancestors
 /// that provide `provided`. Parents in the result are relative to `root`.
 pub(crate) fn flatten_at<'a>(
@@ -111,8 +126,19 @@ pub(crate) fn flatten_at<'a>(
             end: 0,
         });
         let provides = e.widget.provide().map(|v| cx.provided.push(v)).is_some();
+        // Ids of keyed children so far, so that a repeated key gets its own.
+        let mut keyed: Option<IdMap<u64>> = None;
         for (n, c) in e.widget.children().iter().enumerate() {
-            go(c, Some(i), node_id(Some(id), c, n as u64), cx);
+            let mut cid = node_id(Some(id), c, n as u64);
+            if c.key.is_some() {
+                let seen = keyed.get_or_insert_with(IdMap::default).entry(cid).or_default();
+                if *seen > 0 {
+                    repeated_key(c, cid);
+                    cid = crate::idmap::hash((cid, *seen));
+                }
+                *seen += 1;
+            }
+            go(c, Some(i), cid, cx);
         }
         if provides {
             cx.provided.pop();

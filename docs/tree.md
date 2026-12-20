@@ -41,7 +41,10 @@ rebuilds: its state, task, focus, press and hover are kept by id. So the id
 must change exactly when the node becomes a different one.
 
 An id hashes the parent's id, the widget's Rust type (and the `OneOf` arms
-around it), and the key or child slot. Without the type, a `watch` replaced by a `stateful` at the same slot
+around it), and the key or child slot. A key is hashed with its own type,
+so `.key(Header)` and `.key(RowId(0))` never match. Siblings with the same
+type and key would get one id; instead each repeat after the first gets its
+own, by its order among the repeats, and debug builds warn once. Without the type, a `watch` replaced by a `stateful` at the same slot
 kept the same id, and with it the watch's task (which wrote its own state
 over the stateful's) and focus on a label that replaced an input.
 

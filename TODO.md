@@ -821,9 +821,10 @@ The audit asserts the rules marked done.
       step for state and tasks of the right node, focus, unique ids and
       partial rebuilds equal to a full flatten. On proptest, so failures
       shrink to a small tree and few steps.
-- [ ] Debug builds: warn on siblings with the same key and type. They get
-      one id and share state; the stress test found it, React warns and
-      Flutter throws.
+- [x] Siblings with the same key and type: each repeat gets its own id,
+      by its order among the repeats, and debug builds warn once with the
+      widget type. Keys are hashed with their type, so keys of different
+      types never collide.
 - [x] `OneOf2`..`OneOf4`: arms of a `match` are distinct nodes even with
       the same widget type, as in SwiftUI, Compose and Xilem. Opt-in: plain
       branches of one type still share state, as in React and Flutter.
