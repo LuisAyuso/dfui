@@ -19,6 +19,7 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
   changes and `.from(a)` fades it in when first shown.
 - `revealed(on, child)`: the enclosing `scroll` glides a marked child into
   view, e.g. the current row, without computing its offset.
+- `.aspect(ratio)` on any widget: a height that follows the width.
 
 ### Fixed
 

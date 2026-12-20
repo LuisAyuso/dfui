@@ -2829,3 +2829,42 @@ fn a_revealed_row_is_scrolled_into_view_when_it_moves() {
     assert_eq!(row_y(&rt, 5), 0.0, "row 5 at the top");
     task::set_clock(None);
 }
+
+struct Cards;
+
+impl App for Cards {
+    fn view(&self) -> Element {
+        let card = |w: Option<f32>| {
+            let c = crate::widgets::container(text("x")).aspect(2.0);
+            match w {
+                Some(w) => c.width(w).into(),
+                None => c.into(),
+            }
+        };
+        let filling = || column([card(None)]).fill().into();
+        column([
+            row([card(Some(200.0))]).into(),
+            // Stretched across the column.
+            card(None),
+            // Sharing a row: each stretched across a filling column.
+            row([filling(), filling()]).gap(20.0).into(),
+        ])
+        .into()
+    }
+}
+
+#[test]
+fn an_aspect_ratio_takes_the_height_from_the_width() {
+    let mut rt = Runtime::new(Cards);
+    rt.viewport = (420.0, 800.0);
+    rt.relayout();
+    let sizes: Vec<_> = rt
+        .placed
+        .iter()
+        .filter(|p| p.rect.h > 50.0 && p.rect.h < 800.0)
+        .map(|p| (p.rect.w, p.rect.h))
+        .collect();
+    let (w2, wide, half) = ((200.0, 100.0), (420.0, 210.0), (420.0, 100.0));
+    // Each row is listed too, before its cards.
+    assert_eq!(sizes, [half, w2, wide, half, w2, w2, w2, w2]);
+}

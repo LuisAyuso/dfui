@@ -112,7 +112,7 @@ Candidates, each hit by an app; pick by demand and keep each additive.
       computed rows like a payment schedule. Rows that line up only by a
       fixed `width` on every cell wrap a cell that's too narrow (unless
       `max_lines(1)`), and a shorter last cell shifts the row.
-- [ ] Height-for-width leaves: a card whose height follows its width needed
+- [x] `.aspect(ratio)` (was: height-for-width leaves): a card whose height follows its width needed
       a custom `Widget::measure`; an aspect modifier would cover it.
 - [x] `revealed(on, child)` in a `scroll` (not yet `list`) (was: scroll to a child): `start_at(fraction)` only approximates "show the
       current row"; `reveal` needs its span in content px.

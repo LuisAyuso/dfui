@@ -371,6 +371,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Styled::grow(self, g: f32) -> Self`: Share of the parent's spare main-axis space to take; 0 by default.
 - `Styled::shrink(self, s: f32) -> Self`: How much to give up when the parent is too small; 1 by default, 0 keeps the size, e.g. a short label beside a long one in a `row`.
 - `Styled::width(self, w: f32) -> Self`: Fixed width, logical px: wider content overflows it.
+- `Styled::aspect(self, ratio: f32) -> Self`: Width over height, e.g. `16.0 / 9.0`: a box with a set width, or one stretched across a column, takes its height from it.
 - `Styled::height(self, h: f32) -> Self`: Fixed height, logical px.
 - `Styled::min_width(self, w: f32) -> Self`: Lower bound on the width, logical px; `min_width(0.0)` lets a flex child shrink below its content.
 - `Styled::min_height(self, h: f32) -> Self`: Lower bound on the height, logical px; `min_height(0.0)` lets a flex child shrink below its content.

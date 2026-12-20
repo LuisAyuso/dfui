@@ -150,6 +150,14 @@ pub trait Styled: Sized {
         self.style_mut().size.width = Dimension::length(w);
         self
     }
+    /// Width over height, e.g. `16.0 / 9.0`: a box with a set width, or one
+    /// stretched across a column, takes its height from it. In a row, `fill`
+    /// shares out widths after heights are set, so wrap the box instead:
+    /// `column([card.aspect(r).into()]).fill()`.
+    fn aspect(mut self, ratio: f32) -> Self {
+        self.style_mut().aspect_ratio = Some(ratio);
+        self
+    }
     /// Fixed height, logical px.
     fn height(mut self, h: f32) -> Self {
         self.style_mut().size.height = Dimension::length(h);
