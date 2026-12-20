@@ -40,9 +40,12 @@ mod insets_cell {
     thread_local! {
         pub(super) static INSETS: std::cell::Cell<Insets> = const { std::cell::Cell::new([0.0; 4]) };
         pub(super) static QUIT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+        pub(super) static WINDOW: std::cell::Cell<(f32, f32)> = const { std::cell::Cell::new((0.0, 0.0)) };
+        /// Whether a build read `WINDOW` since the last full rebuild.
+        pub(super) static WINDOW_READ: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     }
 }
-use insets_cell::{INSETS, QUIT};
+use insets_cell::{INSETS, QUIT, WINDOW, WINDOW_READ};
 
 /// Closes the app once the current event or update is handled, as closing the
 /// window does: the event loop ends and [`run`](crate::run) returns, so values
@@ -65,6 +68,14 @@ pub(crate) fn quit_requested() -> bool {
 /// itself by them; views rebuild when they change.
 pub fn insets() -> [f32; 4] {
     INSETS.get()
+}
+
+/// The window's size, logical px, for a view that changes with it, e.g. one
+/// page in portrait and two in landscape. Reading it while building makes
+/// the app rebuild when the window is resized.
+pub fn window_size() -> (f32, f32) {
+    WINDOW_READ.set(true);
+    WINDOW.get()
 }
 
 /// Tells the user why there's no UI, in the page on the web; elsewhere exits.
@@ -512,6 +523,9 @@ impl<A: App> Runtime<A> {
     }
 
     fn relayout(&mut self) {
+        if WINDOW.replace(self.viewport) != self.viewport && WINDOW_READ.replace(false) {
+            self.rebuild();
+        }
         let stale = self.stale.replace(Vec::new()).map(|roots| {
             let at = |id| self.ids.iter().position(|n| *n == id);
             // A root missing now was inside a subtree rebuilt after it.

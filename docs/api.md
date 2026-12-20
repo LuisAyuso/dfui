@@ -132,7 +132,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Bench::frame(&mut self) -> usize`: One full CPU frame as after a state change; returns the instance count.
 - `Bench::update(&mut self, f: impl FnOnce(&mut A)) -> usize`: Changes the app, then one full CPU frame.
 - `Bench::paint(&mut self) -> usize`: Paint and damage diff, as after an event that kept the tree, plus the rebuild a widget asked for while painting (a list scrolled past its rows).
-- `Bench::resize(&mut self, viewport: (f32, f32)) -> usize`: A window resize to `viewport` (logical px): layout and paint, no rebuild.
+- `Bench::resize(&mut self, viewport: (f32, f32)) -> usize`: A window resize to `viewport` (logical px): layout and paint, and a rebuild if a view read [`window_size`](crate::window_size).
 - `Bench::event(&mut self, ev: Event)`
 - `Bench::advance(&mut self, d: Duration)`: Moves the clock forward by `d`, through every frame, wake and timer due on the way, as a window would.
 - `Bench::settle(&mut self)`: Advances until no frame, wake or timer is pending and `blocking` work the app started has finished, waiting for that work in real time.
@@ -156,6 +156,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 
 - `fn quit()`: Closes the app once the current event or update is handled, as closing the window does: the event loop ends and [`run`](crate::run) returns, so values it owns are dropped, unlike `std::process::exit`.
 - `fn insets() -> [f32; 4]`: The system bars' insets over the window, logical px: top, right, bottom, left.
+- `fn window_size() -> (f32, f32)`: The window's size, logical px, for a view that changes with it, e.g. one page in portrait and two in landscape.
 
 ### src/runtime/task.rs
 

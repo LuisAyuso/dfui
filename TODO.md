@@ -74,7 +74,7 @@ Candidates, each hit by an app; pick by demand and keep each additive.
 - [x] `watch_all` and `Store::notifier` (was: `watch` takes one notifier): an app reused its render thread's for UI
       changes too, so each rendered page rebuilt the reader and each cover
       the whole grid. Several notifiers per `watch` would cover it.
-- [ ] No viewport size in `view`: one page or two depends on portrait vs
+- [x] `window_size()` (was: no viewport size in `view`): one page or two depends on portrait vs
       landscape, so an app learned it in `paint`, stored it in a cell and
       notified, costing a rebuild per rotation. A `layout_builder(|size| ..)`
       or the window size in `BuildCx`/`Scope`.

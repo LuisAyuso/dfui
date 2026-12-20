@@ -35,7 +35,7 @@ pub use source::{Wanted, blocking};
 pub use wgpu;
 // Hooks for the benches and golden tests, outside the semver guarantee.
 #[doc(hidden)]
-pub use runtime::{Bench, GpuBench, insets, snapshot};
+pub use runtime::{Bench, GpuBench, insets, snapshot, window_size};
 /// Layout styles. Its version is part of dfui's: a taffy upgrade is a breaking change.
 pub use taffy;
 pub use text::{Font, Text, TextLayout};

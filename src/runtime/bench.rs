@@ -56,7 +56,8 @@ impl<A: App> Bench<A> {
         n
     }
 
-    /// A window resize to `viewport` (logical px): layout and paint, no rebuild.
+    /// A window resize to `viewport` (logical px): layout and paint, and a
+    /// rebuild if a view read [`window_size`](crate::window_size).
     pub fn resize(&mut self, viewport: (f32, f32)) -> usize {
         self.0.viewport = viewport;
         self.0.relayout();

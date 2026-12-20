@@ -10,6 +10,8 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 - `Theme::dark()`: a dark theme beside the light default.
 - `watch_all(&[&a, &b], build)`: a `watch` that rebuilds when any of
   several notifiers fires; `Store::notifier` lets a store be one of them.
+- `window_size()`: the window's size while building; a view that reads it
+  rebuilds when the window is resized.
 
 ### Fixed
 

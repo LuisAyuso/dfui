@@ -116,6 +116,7 @@ match screen {
 | Sizes that match dfui's | `tokens::text`, `tokens::radius`, `tokens::motion`, `tokens::CONTROL_HEIGHT` |
 | A pulsing marker | `container(..).pulse(period)` |
 | Screens with a header and Back | `page`, `on_back` |
+| A layout that depends on the window, e.g. two pages in landscape | `let (w, h) = dfui::window_size();` in `view`: reading it rebuilds the app on resize |
 | Tabs or pages that keep their state while hidden | `column([offstage(tab != 0, a).fill().into(), offstage(tab != 1, b).fill().into()])` |
 | A toolbar or panel over something tappable | `block_pointer(child)`: a tapped button keeps its tap, but a tap between buttons reaches what lies under them |
 | Dialogs, menus, sheets | `dialog`, `drawer` (modal, left), `bottom_sheet`, `snackbar`, `tooltip`, `popup` |

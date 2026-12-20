@@ -593,6 +593,21 @@ fn watch_all_rebuilds_on_any_of_its_notifiers() {
 }
 
 #[test]
+fn a_view_that_reads_the_window_size_follows_rotation() {
+    let mut b = run(
+        || {
+            let (w, h) = dfui::window_size();
+            log(if w > h { "two pages" } else { "one page" });
+            text("x").into()
+        },
+        (200.0, 400.0),
+    );
+    assert_eq!(logged().last().unwrap(), "one page");
+    b.resize((400.0, 200.0));
+    assert_eq!(logged().last().unwrap(), "two pages");
+}
+
+#[test]
 fn dropdown_selection_feeds_back_into_the_view() {
     let mut b = run(
         || {
