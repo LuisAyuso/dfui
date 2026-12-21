@@ -8,94 +8,12 @@ Current performance numbers are in `docs/performance.md`.
 
 ## Release plan
 
-- **0.4.0** fixes bugs, and is the release where behavior may change.
-  Android-specific issues wait (see *Android and platform*).
-- **0.4.1** extends the API: new widgets, modifiers and options. Additive
-  only: nothing that compiles on 0.4.0 changes behavior.
-- **0.4.2** is performance, fully compatible. Released; open performance
-  work is under *Performance* below.
-
-Every change notes a breaking one in `CHANGELOG.md` as it lands.
-
-## 0.4.0: bug fixes
-
-The node identity work (type in ids, typed and repeated keys, `OneOf`) is a
-behavior change and makes `Element::key` generic, so it ships as 0.4.
-
-- [x] Keep-alive pages: `offstage(hidden, child)` keeps a hidden child's
-      state, tasks and scroll offsets without laying it out, painting it or
-      giving it input, for tabs and a page over a list that keeps its scroll.
-- [x] `list` with repeated keys in its model: each repeat gets its own key
-      by its order among the repeats (heights, anchor, animations, state),
-      and debug builds warn once; the stress test generates them.
-- [x] `snapshot()` runs two seconds of a virtual clock first, so builders
-      resolve and animations rest; `Bench` gives new tasks their first poll
-      after each rebuild, as a window does.
-- [x] A re-sorted `table` starts from the top: its rows are a new list per
-      sort, instead of one that kept the first visible row in place.
-- [x] Benchmarked the identity work and the fixes above (`e0b0702`) against
-      `b36a3d6`, desktop, old/new/old: no change outside the noise. The old
-      code alone moved up to +7.8% between runs (`frame/edit/1000`
-      3.20 → 3.45 ms, new 3.38); every other bench within ±3%.
-- [x] Release notes: under "Unreleased" in `CHANGELOG.md`.
-
-- [x] A tapped button, icon, toggle, checkbox or radio claims the press and
-      its release: they no longer reach widgets under it, only its ancestors
-      (a `scroll` still drags). `block_pointer` covers taps between buttons.
-- [x] A touch that had two fingers ends with `Cancel` unless a widget
-      captured it, so two still fingers don't tap; maps keep panning.
-- [x] `list` slides in a single new row; a batch arriving in one rebuild
-      appears in place.
-- [x] The focus ring takes its widget's theme accent, and the default
-      accent is held to 3:1 on background, surface and track.
-- [x] `Theme::from_colors(background, surface, ink, accent)` works out the
-      other roles, so a dark theme no longer keeps light fills (a
-      `Theme::dark()` preset is 0.4.1).
-- [x] A fixed `.width()` holds and lets wider content overflow; its docs
-      point to `min_width` for equal badges that grow with their label.
-- [x] `Bench::settle` waits in real time for `blocking` work started on
-      its thread.
-- [x] Stress test: popup content and each shown dialog get oracle paths, so
-      state inside overlays is checked too.
-- [x] Taffy upstream: already reported as DioxusLabs/taffy#1354 (still in
-      0.17.0), fix in PR #1425. Drop the fresh-node workaround in
-      `layout.rs` once a taffy release has it.
-- [ ] Release: bump to 0.4.0, date the changelog, tag, then move the apps
-      to 0.4 and run the ones the changes touch.
-
-## 0.4.1: API extensions
-
-Additive API, each hit by an app.
-
-- [x] `Theme::dark()`: a dark preset beside the default light theme.
-- [x] `watch_all` and `Store::notifier` (was: `watch` takes one notifier): an app reused its render thread's for UI
-      changes too, so each rendered page rebuilt the reader and each cover
-      the whole grid. Several notifiers per `watch` would cover it.
-- [x] `window_size()` (was: no viewport size in `view`): one page or two depends on portrait vs
-      landscape, so an app learned it in `paint`, stored it in a cell and
-      notified, costing a rebuild per rotation. A `layout_builder(|size| ..)`
-      or the window size in `BuildCx`/`Scope`.
-- [x] `Tap::gesture` and `EventCx::wake_at` (was: gestures in custom widgets): `Tap` is `pub(crate)` and there's no long
-      press or double tap, and `PaintCx` can't update state, so a long press
-      requests a redraw on down, checks the time in `paint`, and fires
-      through an `Rc<RefCell>` plus a `Notifier`. A public `Tap` with long
-      press and double tap, `EventCx::now`, and updates queued from `PaintCx`.
-- [x] `Dropdown::width(w)` (was: takes no width and sizes to its label).
-- [x] `icon(..).rotate(deg)`: wind direction was eight arrow icons, so only
-      eight directions.
-- [x] Documented on `icon_button` (was: `icon_button`'s 10 px padding makes grids of icons sparse, and an inert
-      slot drawn with `icon` is a different size from the buttons beside it.
-      Document the padding, or offer an inert `icon_button`.)
-- [x] `.aspect(ratio)` (was: height-for-width leaves): a card whose height follows its width needed
-      a custom `Widget::measure`; an aspect modifier would cover it.
-- [x] `revealed(on, child)` in a `scroll` (not yet `list`) (was: scroll to a child): `start_at(fraction)` only approximates "show the
-      current row"; `reveal` needs its span in content px.
-- [x] `opacity(a, child)` (was: opacity of a subtree, animated or not): an article page "faded in" under
-      a paper-colored cover; `pulse` fades only the container's own fill.
+0.4.0 (bug fixes), 0.4.1 (additive API) and 0.4.2 (performance) are
+released. Every change notes a breaking one in `CHANGELOG.md` as it lands.
 
 ## Later API candidates
 
-Open 0.4.1 candidates, each hit by an app; pick by demand and keep each
+Open candidates, each hit by an app; pick by demand and keep each
 additive.
 
 - [ ] Async results into a model: an app drains an mpsc channel inside its
@@ -126,9 +44,9 @@ additive.
 - [ ] An animated offset/translate for a widget: a side panel slides by
       returning its offset from `Widget::scroll` and calling
       `request_placement`.
-- [ ] Per-glyph outlines from `PaintCx`: its `Text` is private, so an app
-      kept its own `Text::default()` in a thread local for `glyph_paths` and
-      `line_height`, and couldn't get a font's ascent.
+- [ ] Text metrics from `PaintCx`: it has `glyph_path` but no way to the
+      shared `Text` (an app kept its own `Text::default()` for
+      `glyph_paths` and `line_height`), and no font ascent.
 - [ ] Word positions of a wrapped layout: `TextLayout::glyphs` is private, so
       an app re-implemented the greedy wrap, measuring at 1000 px because
       `layout` rounds widths up to whole px.
@@ -145,16 +63,6 @@ Three layers, from cheapest to closest to a real app:
 3. **gui-bench** ([zortax/gui-bench](https://github.com/zortax/gui-bench)): a
    dozen Rust GUI frameworks driven by a headless compositor; dfui's app is
    in the fork [LuisAyuso/gui-bench](https://github.com/LuisAyuso/gui-bench).
-
-- [x] The three layers are in `docs/performance.md` (*Measuring*).
-- [x] uibench is public (MIT): the report is its README, the dfui apps build
-      from crates.io 0.3.2, paths are relative.
-- [x] gui-bench is forked with `apps/dfui` on dfui 0.3.2 (`main` and a `dfui`
-      branch for an upstream PR). Upstream has no license file: ask before
-      offering more than the fork.
-- [x] Move both to dfui 0.4 once it's released.
-- [x] gui-bench rerun for 0.4.2; numbers in `docs/performance.md`.
-- [x] uibench rerun on 0.4.2, with Rune added; numbers in `docs/performance.md`.
 
 # Backlog
 
@@ -184,7 +92,9 @@ Not planned for a release yet, by topic.
 
 ## Layout
 
-- [ ] Horizontal scroll; overscroll bounce/glow.
+- [ ] Overscroll bounce/glow.
+- [ ] Drop the fresh-node workaround in `layout.rs` once a taffy release
+      has the fix for DioxusLabs/taffy#1354 (PR #1425).
 
 ## Overlays and navigation
 
@@ -396,6 +306,10 @@ GPU opportunities, from reading `shader.wgsl` (unmeasured; time each with
 
 Kept so they aren't redone.
 
+- [x] Benchmarked the node identity work (`e0b0702`) against `b36a3d6`,
+      desktop, old/new/old: no change outside the noise. The old code alone
+      moved up to +7.8% between runs (`frame/edit/1000` 3.20 → 3.45 ms,
+      new 3.38); every other bench within ±3%.
 - [x] Node identity: an id hashes the parent, the widget type (and `OneOf`
       arm) and the key (hashed with its type) or slot; repeats get their
       own id. Same-type `if` branches still share state unless keyed or in
