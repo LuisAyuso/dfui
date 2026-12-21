@@ -69,7 +69,9 @@ pub use overlay::{
     snackbar_action, tooltip,
 };
 pub use page::{Page, heading, page};
-pub use progress::{Progress, Spinner, progress, spinner, stacked_progress, wait_bar};
+pub use progress::{
+    Progress, Spinner, WaitText, progress, spinner, stacked_progress, wait_bar, wait_text,
+};
 pub use provide::{Provide, provide};
 pub use radio::{Radio, radio};
 pub use scroll::{Revealed, Scroll, revealed, scroll};

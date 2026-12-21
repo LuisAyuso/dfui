@@ -1,6 +1,7 @@
 use dfui::taffy::AlignItems;
 use dfui::widgets::{
     Styled, column, progress, row, slider, spinner, stacked_progress, stateful, text, wait_bar,
+    wait_text,
 };
 use dfui::{Color, Element};
 
@@ -18,6 +19,7 @@ fn view() -> Element {
                 .fill_width()
                 .into(),
             wait_bar().fill_width().into(),
+            wait_text("Loading…").size(20.0).into(),
             row([spinner().into(), spinner().size(40.0).into()])
                 .gap(16.0)
                 .align(AlignItems::CENTER)

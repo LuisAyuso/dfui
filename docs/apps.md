@@ -109,7 +109,7 @@ match screen {
 | On/off | `toggle` (acts at once), `checkbox` (an option in a form) |
 | One of several | `radio`, `segmented`, `tabs`, `dropdown` |
 | A value in a range | `slider` |
-| Progress | `progress` (eases to new values; `.ease(d)` sets how fast), `spinner`, `wait_bar` |
+| Progress | `progress` (eases to new values; `.ease(d)` sets how fast), `spinner`, `wait_bar`, `wait_text("Loading…")` |
 | Long lists and tables | `list` (virtualized, items `Keyed`), `table`, `tree_view` |
 | Scrolling | `scroll`; `list` scrolls by itself; `revealed(i == current, row)` on each row keeps the current one in view |
 | Boxes, colors, borders | `container(..).bg(..).radius(..).border(..)`, `chip`, `badge` |

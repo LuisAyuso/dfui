@@ -12,7 +12,7 @@ use dfui::widgets::{
     container, dialog, drawer, dropdown, heading, icon, icon_button, image, opacity, overlays,
     page, progress, provide, radio, row, scroll, segmented, side_panel, slider, snackbar, spacer,
     spinner, stacked_progress, stateful, stateful_with, tabs, text, text_input, toggle, tooltip,
-    wait_bar,
+    wait_bar, wait_text,
 };
 use dfui::{
     App, Bench, Bitmap, Color, Element, Event, Font, PaintCx, Path, Radii, Radius, Rect, Role,
@@ -632,6 +632,15 @@ fn corners() {
         )
     };
     check("corners", &bench(v, (270.0, 60.0)).image(SCALE));
+}
+
+#[test]
+fn wait_text_wave() {
+    let mut b = bench(
+        || padded(wait_text("Loading maps…").size(24.0)),
+        (240.0, 48.0),
+    );
+    check("wait_text", &strip(&film(&mut b, &[0, 350, 700, 1050])));
 }
 
 /// `chars` regular, halfway to bold, and bold, one row each.

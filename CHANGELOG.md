@@ -50,6 +50,7 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 - `App::fullscreen` is followed as it changes, so an app can switch between
   fullscreen and a window while it runs.
 - `Overlay::fade_in` for overlays that don't slide.
+- `wait_text`: a line like "Loading…" with a bold wave running through it.
 
 ## 0.4.2 (2026-12-20)
 

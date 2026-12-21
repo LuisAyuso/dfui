@@ -154,7 +154,7 @@ setting both steps to it gives a flat look.
 
 `Theme::motion` multiplies how long animations take: 0.5 is twice as fast, 0
 jumps to the end. It applies to dfui's widgets and to every `Animated` value in
-an app's own. Waits (`spinner`, `wait_bar`), `pulse` and scrolling
+an app's own. Waits (`spinner`, `wait_bar`, `wait_text`), `pulse` and scrolling
 that follows a finger keep their speed. Only the app theme's value counts.
 
 ### How a color reaches the screen

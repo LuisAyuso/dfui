@@ -1,3 +1,4 @@
+use crate::theme::TextSize;
 use crate::tokens;
 use std::f32::consts::{PI, TAU};
 use std::time::Duration;
@@ -6,10 +7,10 @@ use taffy::{AvailableSpace, Size, Style};
 use web_time::Instant;
 
 use super::Styled;
-use crate::anim::{Animated, ease};
+use crate::anim::{Animated, Morph, ease};
 use crate::path::{Path, Point, Quad};
 use crate::render::{Color, Rect};
-use crate::text::Text;
+use crate::text::{Font, Text};
 use crate::theme::{Ink, Role};
 use crate::widget::{Element, PaintCx, Widget};
 
@@ -145,6 +146,127 @@ impl Widget for Progress {
             let c = cx.color(color);
             segment(cx, r, 0.0, v, c);
         }
+    }
+}
+
+/// Seconds between two crests of the wait text passing a letter, and their
+/// distance in font sizes.
+const WAVE: (f32, f32) = (1.4, 6.0);
+
+/// Text a bold wave runs through; see [`wait_text`].
+pub struct WaitText {
+    text: String,
+    size: TextSize,
+    color: Ink,
+    style: Style,
+}
+
+/// One line of text for a wait of unknown length, e.g. "Loading…": its
+/// letters swell to bold and back in a wave from start to end. Letters keep
+/// their places, so it stays the same width. Set in the theme's fonts.
+// ponytail: morphs char by char, so no ligatures or joined scripts; needs glyph runs from the shaper.
+pub fn wait_text(s: impl Into<String>) -> WaitText {
+    WaitText {
+        text: s.into(),
+        size: TextSize::Body,
+        color: Ink::Content,
+        style: Style::default(),
+    }
+}
+
+impl WaitText {
+    /// Font size, logical px or one of the theme's; [`TextSize::Body`] by default.
+    pub fn size(mut self, s: impl Into<TextSize>) -> Self {
+        self.size = s.into();
+        self
+    }
+    /// Text color; the theme's ink by default.
+    pub fn color(mut self, c: impl Into<Ink>) -> Self {
+        self.color = c.into();
+        self
+    }
+}
+
+impl From<WaitText> for Element {
+    fn from(w: WaitText) -> Self {
+        Element::new(w)
+    }
+}
+
+impl Styled for WaitText {
+    fn style_mut(&mut self) -> &mut Style {
+        &mut self.style
+    }
+}
+
+/// How bold a letter `x` font sizes along is, `t` seconds in: 0 to 1.
+fn swell(x: f32, t: f32) -> f32 {
+    let (period, length) = WAVE;
+    let c = 0.5 - 0.5 * (TAU * (t / period - x / length)).cos();
+    c * c
+}
+
+struct Letter {
+    morph: Morph,
+    /// Start of its place in the line, and what it leaves free there when regular.
+    x: f32,
+    slack: f32,
+}
+
+#[derive(Default)]
+struct WaveState {
+    start: Option<Instant>,
+    /// What `letters` were made from.
+    key: u64,
+    letters: Vec<Letter>,
+}
+
+impl Widget for WaitText {
+    fn style(&self) -> Style {
+        self.style.clone()
+    }
+    fn measure(&self, known: Size<Option<f32>>, _: Size<AvailableSpace>, text: &Text) -> Size<f32> {
+        let l = text.layout(&self.text, Font::BOLD, self.size, None);
+        Size {
+            width: known.width.unwrap_or(l.width),
+            height: known.height.unwrap_or(l.height),
+        }
+    }
+    fn measure_key(&self) -> u64 {
+        crate::idmap::hash((&self.text, self.size))
+    }
+    fn paint(&self, cx: &mut PaintCx) {
+        let (now, r, size) = (cx.now, cx.rect, cx.px(self.size));
+        let (regular, bold) = (Font::DEFAULT, Font::BOLD);
+        let shown = cx.text.truncate(&self.text, bold, self.size, r.w + 1.0, 1);
+        let faces = (cx.text.face_id(regular), cx.text.face_id(bold));
+        let key = crate::idmap::hash((&shown, faces, size.to_bits()));
+        let base = r.y + cx.text.ascent(bold, self.size);
+        let color = cx.color(self.color);
+        cx.with_state(|s: &mut WaveState, cx| {
+            if s.key != key {
+                s.key = key;
+                let a = cx.text.caret_stops(&shown, regular, size);
+                let b = cx.text.caret_stops(&shown, bold, size);
+                let letter = |(i, c)| {
+                    let p = cx.glyph_path(regular, c, size)?;
+                    let q = cx.glyph_path(bold, c, size)?;
+                    Some(Letter {
+                        morph: Morph::new(&p, &q),
+                        x: b[i],
+                        slack: (b[i + 1] - b[i]) - (a[i + 1] - a[i]),
+                    })
+                };
+                s.letters = shown.chars().enumerate().filter_map(letter).collect();
+            }
+            let t = now.saturating_duration_since(*s.start.get_or_insert(now));
+            for l in &s.letters {
+                let w = swell(l.x / size, t.as_secs_f32());
+                let x = r.x + l.x + l.slack * (1.0 - w) / 2.0;
+                cx.path(&l.morph.at(w).offset(x, base), color);
+            }
+        });
+        cx.request_frame();
     }
 }
 
