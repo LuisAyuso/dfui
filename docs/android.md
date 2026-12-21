@@ -33,7 +33,8 @@ makes `cargo-apk` panic ("Bin is not compatible with Cdylib") after building.
 The APK lands in `target/release/apk/dfui-demo.apk`; `cargo apk build`
 instead of `run` only builds it. For real distribution, point the keystore
 variables at a release keystore. Frame stats (`fps … cpu … gpu …`) are how the
-baselines in `TODO.md` are measured; use the demo's Bench screen.
+baselines in `TODO.md` are measured; `scripts/android-bench.sh` runs the
+benches on the phone.
 
 ## The map and video examples
 
