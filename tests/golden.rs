@@ -569,7 +569,7 @@ fn page_headers() {
 #[test]
 fn spinner_cycle() {
     let mut b = bench(|| padded(spinner().size(96.0)), (112.0, 112.0));
-    let at: Vec<u64> = (0..8).map(|i| i * 250).collect();
+    let at = [0, 250, 400, 800, 1200, 1350, 1600, 2000, 2150];
     check("spinner", &strip(&film(&mut b, &at)));
 }
 

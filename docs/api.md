@@ -500,7 +500,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `fn wait_text(s: impl Into<String>) -> WaitText`
 - `WaitText::size(self, s: impl Into<TextSize>) -> Self`: Font size, logical px or one of the theme's; [`TextSize::Body`] by default.
 - `WaitText::color(self, c: impl Into<Ink>) -> Self`: Text color; the theme's ink by default.
-- `struct Spinner`: A spiral for a wait of unknown length, thin outside and thick at the centre: it draws in from the outer end, then retracts the same way.
+- `struct Spinner`: One shape for a wait of unknown length, morphing from circle to triangle to pentagon and around: slow at each shape, fast in between.
 - `fn spinner() -> Spinner`: A 24 px spinner.
 - `Spinner::size(self, px: f32) -> Self`: Width and height, logical px; 24 by default.
 - `Spinner::color(self, c: impl Into<Ink>) -> Self`: [`Role::Accent`] by default.

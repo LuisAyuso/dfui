@@ -19,6 +19,8 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
   `Shadows::low`, so theirs change slightly.
 - dfui's widgets draw their sizes and corners from the theme, whose defaults
   are `tokens::text` and `tokens::radius`.
+- `spinner` is a filled shape morphing between a circle, a triangle and a
+  pentagon instead of a spiral. Its size and color setters are the same.
 - A pressed label that wraps stays regular instead of turning bold.
 
 ### Added
