@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use dfui::anim::Morph;
-use dfui::taffy::{AvailableSpace, Size};
+use dfui::taffy::{AlignItems, AvailableSpace, Size};
 use dfui::widgets::{
     Overlay, Shown, Styled, badge, bottom_sheet, button, checkbox, chip, choice_chip, column,
     container, dialog, drawer, dropdown, heading, icon, icon_button, image, opacity, overlays,
@@ -15,8 +15,8 @@ use dfui::widgets::{
     wait_bar,
 };
 use dfui::{
-    App, Bench, Bitmap, Color, Element, Event, Font, PaintCx, Path, Rect, Role, Shape, Text, Theme,
-    Widget,
+    App, Bench, Bitmap, Color, Element, Event, Font, PaintCx, Path, Radii, Radius, Rect, Role,
+    Rounding, Shadow, Shape, Text, Theme, Widget,
 };
 use image::{Rgba, RgbaImage};
 
@@ -375,6 +375,7 @@ fn night() -> Theme {
         divider: Color::hex(0x3a3528),
         inverse: Color::hex(0xf4efe2),
         on_inverse: Color::hex(0x14130f),
+        ..Theme::default()
     }
 }
 
@@ -570,6 +571,67 @@ fn spinner_cycle() {
     let mut b = bench(|| padded(spinner().size(96.0)), (112.0, 112.0));
     let at: Vec<u64> = (0..8).map(|i| i * 250).collect();
     check("spinner", &strip(&film(&mut b, &at)));
+}
+
+#[test]
+fn italics() {
+    let v = || {
+        padded(
+            column([
+                text("Regular").size(24.0).into(),
+                text("Italic").font(Font::ITALIC).size(24.0).into(),
+                text("Bold italic")
+                    .font(Font::BOLD_ITALIC)
+                    .size(24.0)
+                    .into(),
+            ])
+            .gap(4.0),
+        )
+    };
+    check("italics", &bench(v, (170.0, 110.0)).image(SCALE));
+}
+
+#[test]
+fn danger() {
+    fn half(t: Theme) -> Element {
+        let body = row([
+            button(text("Delete")).color(Role::Danger).into(),
+            text("Couldn't save").color(Role::Danger).into(),
+        ])
+        .gap(12.0)
+        .align(AlignItems::CENTER);
+        provide(t, container(body).bg(Role::Background).padding(12.0)).into()
+    }
+    let v = || column([half(Theme::default()), half(Theme::dark())]).into();
+    check("danger", &bench(v, (240.0, 128.0)).image(SCALE));
+}
+
+#[test]
+fn corners() {
+    let v = || {
+        let shadow = Shadow {
+            color: Color::BLACK.alpha(0.5),
+            offset: (0.0, 2.0),
+            blur: 6.0,
+        };
+        let tile = || container(spacer()).width(56.0).height(40.0).bg(Role::Track);
+        let radii = Radii {
+            medium: Radius::bottom(14.0),
+            ..Radii::default()
+        };
+        padded(
+            row([
+                (tile().radius([0.0, 6.0, 12.0, 20.0]).shadow(shadow))
+                    .border(2.0, Role::Accent)
+                    .into(),
+                image(bitmap()).width(40.0).radius(Radius::top(16.0)).into(),
+                tile().radius(12.0).into(),
+                provide(radii, tile().radius(Rounding::Medium)).into(),
+            ])
+            .gap(12.0),
+        )
+    };
+    check("corners", &bench(v, (270.0, 60.0)).image(SCALE));
 }
 
 /// `chars` regular, halfway to bold, and bold, one row each.

@@ -110,6 +110,7 @@ fn audit() {
         ("ink / background", t.ink, t.background),
         ("muted / background", t.muted, t.background),
         ("on_accent / accent", t.on_accent, t.accent),
+        ("on_danger / danger", t.on_danger, t.danger),
         ("on_inverse / inverse", t.on_inverse, t.inverse),
         ("accent / background", t.accent, t.background),
         ("outline / background", t.outline, t.background),

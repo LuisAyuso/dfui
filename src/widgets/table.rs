@@ -1,4 +1,4 @@
-use crate::tokens;
+use crate::theme::TextSize;
 use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::rc::Rc;
@@ -131,7 +131,7 @@ where
                 _ => "",
             };
             let label = text(format!("{}{arrow}", c.title))
-                .size(tokens::text::LABEL)
+                .size(TextSize::Label)
                 .color(Role::Ink)
                 .emphasized(!arrow.is_empty());
             if c.cmp.is_none() {

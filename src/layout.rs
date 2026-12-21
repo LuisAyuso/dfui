@@ -11,7 +11,8 @@ use taffy::{
 
 use crate::render::Rect;
 use crate::runtime::task::Tasks;
-use crate::text::Text;
+use crate::text::{Fonts, Text, Type};
+use crate::theme::{TextSizes, Theme};
 use crate::widget::{BuildCx, Element, Layer, Placement, Scope, State, Widget};
 
 pub(crate) struct Node<'a> {
@@ -47,6 +48,8 @@ pub(crate) struct Kind {
     pub inert: bool,
     pub scrolls: bool,
     pub reveals: bool,
+    /// Whether it may give its subtree fonts or text sizes; see [`TypeMap`].
+    pub typed: bool,
 }
 
 impl Kind {
@@ -57,7 +60,56 @@ impl Kind {
             inert: w.inert(),
             scrolls: w.scrolls(),
             reveals: w.reveals(),
+            typed: (w.provide())
+                .is_some_and(|v| v.is::<Theme>() || v.is::<Fonts>() || v.is::<TextSizes>()),
         }
+    }
+}
+
+/// Each node's fonts and text sizes, inherited from the nearest ancestor that
+/// sets them.
+#[derive(Default, PartialEq)]
+pub(crate) struct TypeMap {
+    /// The app theme's, then one per node that provides some.
+    sets: Vec<Type>,
+    /// Index into `sets` by node; empty when only the app sets them.
+    of: Vec<u32>,
+}
+
+impl TypeMap {
+    pub fn new<'a>(
+        app: &Theme,
+        ends: &[usize],
+        kinds: &[Kind],
+        widgets: impl FnOnce(&[usize]) -> Vec<&'a dyn Widget>,
+    ) -> Self {
+        let at: Vec<usize> = (0..kinds.len()).filter(|&i| kinds[i].typed).collect();
+        let (mut sets, mut of) = (vec![(app.fonts, app.text)], Vec::new());
+        if !at.is_empty() {
+            of.resize(kinds.len(), 0);
+            for (&i, w) in at.iter().zip(widgets(&at)) {
+                let (fonts, text) = sets[of[i] as usize];
+                let above = Theme {
+                    fonts,
+                    text,
+                    ..*app
+                };
+                let t = w.provide().and_then(|v| above.with(v)).unwrap_or(above);
+                of[i..ends[i]].fill(sets.len() as u32);
+                sets.push((t.fonts, t.text));
+            }
+        }
+        TypeMap { sets, of }
+    }
+
+    pub fn get(&self, i: usize) -> Type {
+        let set = self.of.get(i).copied().unwrap_or(0);
+        self.sets.get(set as usize).copied().unwrap_or_default()
+    }
+
+    /// The app theme's.
+    pub fn base(&self) -> Type {
+        self.sets.first().copied().unwrap_or_default()
     }
 }
 
@@ -373,6 +425,7 @@ impl Layout {
         kinds: &[Kind],
         widgets: &mut dyn FnMut(&[usize]) -> Vec<&'w dyn Widget>,
         text: &Text,
+        types: &TypeMap,
         viewport: (f32, f32),
         insets: Insets,
         stale: Option<&[Range<usize>]>,
@@ -451,7 +504,7 @@ impl Layout {
             }
             let kids = || child_indices(ends, i).map(|c| nodes[c]);
             let leaf = ends[i] == i + 1;
-            let (id, key) = (ids[i], w.measure_key());
+            let (id, key) = (ids[i], crate::idmap::hash((w.measure_key(), types.get(i))));
             nodes[i] = match self.entries.get_mut(&id) {
                 // taffy keeps the absolute boxes a node was the containing
                 // block of once it turns into a leaf, and still visits them
@@ -553,6 +606,7 @@ impl Layout {
                         })[id],
                     };
                     let w = *found[i].get_or_insert_with(|| widgets(&[i])[0]);
+                    text.use_type(types.get(i));
                     w.measure(known, available, text)
                 },
             )
@@ -630,6 +684,7 @@ impl Layout {
             &kinds,
             &mut widgets,
             text,
+            &TypeMap::default(),
             viewport,
             [0.0; 4],
             None,

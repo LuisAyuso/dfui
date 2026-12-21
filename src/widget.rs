@@ -7,9 +7,10 @@ use web_time::Instant;
 use taffy::{AvailableSpace, Size, Style};
 
 use crate::path::{Path, Quad, Shape};
-use crate::render::{Bitmap, Color, Rect, Scene, Shadow};
+use crate::render::{Bitmap, Color, Rect, Scene};
 use crate::runtime::task::Task;
 use crate::text::{Font, Text, TextLayout};
+use crate::theme::{Elevation, Rounding, TextSize};
 
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
@@ -61,8 +62,8 @@ pub enum Event {
 /// How a widget takes keyboard focus; see [`Widget::focus`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Focus {
-    /// Corner radius the focus ring follows; a large value makes a pill.
-    pub radius: f32,
+    /// Corners the focus ring follows; a large radius makes a pill.
+    pub radius: Rounding,
     /// The soft keyboard to show while focused, for text fields.
     pub keyboard: Option<Keyboard>,
 }
@@ -430,6 +431,11 @@ pub struct PaintCx<'a> {
 }
 
 impl PaintCx<'_> {
+    /// `size` in logical px, in this widget's theme.
+    pub fn px(&self, size: impl Into<TextSize>) -> f32 {
+        self.theme.text.style(size.into()).size
+    }
+
     /// Physical pixels per logical px on the display painted to: the window's
     /// scale factor times [`App::zoom`](crate::App::zoom); 1 off screen. For
     /// widgets that render their own bitmaps at full resolution, e.g. a page
@@ -547,7 +553,8 @@ impl PaintCx<'_> {
         self.text.glyph_path(font, c, size)
     }
 
-    pub fn fill(&mut self, r: Rect, radius: f32, color: Color) {
+    pub fn fill(&mut self, r: Rect, radius: impl Into<Rounding>, color: Color) {
+        let radius = self.theme.round(radius);
         self.scene
             .shape(r, radius, color, 0.0, Color::TRANSPARENT, self.clip);
     }
@@ -555,21 +562,28 @@ impl PaintCx<'_> {
     pub fn fill_bordered(
         &mut self,
         r: Rect,
-        radius: f32,
+        radius: impl Into<Rounding>,
         color: Color,
         border: f32,
         border_color: Color,
     ) {
+        let radius = self.theme.round(radius);
         self.scene
             .shape(r, radius, color, border, border_color, self.clip);
     }
 
-    pub fn shadow(&mut self, r: Rect, radius: f32, s: Shadow) {
+    pub fn shadow(&mut self, r: Rect, radius: impl Into<Rounding>, s: impl Into<Elevation>) {
+        let s = self.theme.elevate(s);
+        if s.color.a <= 0.0 {
+            return;
+        }
+        let radius = self.theme.round(radius);
         self.scene.shadow(r, radius, s, self.clip);
     }
 
     /// `bitmap` stretched over `r`, multiplied by `tint` ([`Color::WHITE`] keeps it as is).
-    pub fn image(&mut self, r: Rect, bitmap: &Bitmap, radius: f32, tint: Color) {
+    pub fn image(&mut self, r: Rect, bitmap: &Bitmap, radius: impl Into<Rounding>, tint: Color) {
+        let radius = self.theme.round(radius);
         self.scene.image(r, bitmap, radius, tint, self.clip);
     }
 
@@ -587,7 +601,7 @@ impl PaintCx<'_> {
         &self,
         s: &'s str,
         font: Font,
-        size: f32,
+        size: impl Into<TextSize>,
         max_width: f32,
         max_lines: usize,
     ) -> Cow<'s, str> {
@@ -599,7 +613,7 @@ impl PaintCx<'_> {
         &self,
         s: &str,
         font: Font,
-        size: f32,
+        size: impl Into<TextSize>,
         max_width: Option<f32>,
     ) -> Rc<TextLayout> {
         self.text.layout(s, font, size, max_width)
@@ -609,7 +623,7 @@ impl PaintCx<'_> {
         &mut self,
         s: &str,
         font: Font,
-        size: f32,
+        size: impl Into<TextSize>,
         color: Color,
         max_width: Option<f32>,
         origin: (f32, f32),

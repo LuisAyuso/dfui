@@ -11,8 +11,8 @@ use winit::keyboard::{Key as WKey, ModifiersState, NamedKey};
 
 use crate::App;
 use crate::layout::{
-    Insets, Kind, Layout, Measured, Node, Placed, flatten, flatten_at, links, order, place,
-    subtree_bounds, walk, walk_some, walk_to,
+    Insets, Kind, Layout, Measured, Node, Placed, TypeMap, flatten, flatten_at, links, order,
+    place, subtree_bounds, walk, walk_some, walk_to,
 };
 use crate::render::{Color, Outcome, Rect, Renderer, Scene, Spans, damage};
 use crate::text::Text;
@@ -137,6 +137,7 @@ pub(crate) struct Runtime<A: App> {
     layout: Layout,
     /// Taffy's last result; reused until the tree or viewport changes.
     measured: Vec<Measured>,
+    types: TypeMap,
     placed: Vec<Placed>,
     captured: Option<u64>,
     /// Nodes (index, id) under the last pointer event and under the press
@@ -280,6 +281,7 @@ impl<A: App> Runtime<A> {
             text: Text::default(),
             layout: Layout::default(),
             measured: Vec::new(),
+            types: TypeMap::default(),
             placed: Vec::new(),
             captured: None,
             hovered: Vec::new(),
@@ -533,6 +535,7 @@ impl<A: App> Runtime<A> {
     }
 
     fn relayout(&mut self) {
+        crate::anim::set_motion(self.app.theme().motion);
         if WINDOW.replace(self.viewport) != self.viewport && WINDOW_READ.replace(false) {
             self.rebuild();
         }
@@ -543,12 +546,17 @@ impl<A: App> Runtime<A> {
             ranges.map(|i| i..self.ends[i]).collect::<Vec<_>>()
         });
         let (root, ends, links) = (&self.root, &self.ends, &self.links);
+        let theme = self.app.theme();
+        // New app fonts or text sizes reach every node, not only the rebuilt ones.
+        let stale = stale.filter(|_| (theme.fonts, theme.text) == self.types.base());
+        self.types = TypeMap::new(&theme, ends, &self.kinds, |at| walk_to(root, links, at));
         self.measured = self.layout.measure(
             &self.ids,
             ends,
             &self.kinds,
             &mut |at| walk_to(root, links, at),
             &self.text,
+            &self.types,
             self.viewport,
             self.insets,
             stale.as_deref(),
@@ -737,6 +745,7 @@ impl<A: App> Runtime<A> {
         let widget = |i: usize| widgets[sorted.binary_search(&i).unwrap()];
         let mut send = |i: usize, ev: &Event, states: &mut IdMap<State>| {
             let (id, p) = (self.ids[i], self.placed[i]);
+            self.text.use_type(self.types.get(i));
             let mut cx = EventCx {
                 now,
                 rect: p.rect,
@@ -1087,6 +1096,7 @@ impl<A: App> Runtime<A> {
     }
 
     fn scene(&mut self, frame: &mut bool) -> (Scene, Spans) {
+        crate::anim::set_motion(self.app.theme().motion);
         let scale = self.scale();
         let now = self.now();
         if std::mem::take(&mut self.place) && self.ids.len() == self.measured.len() {
@@ -1127,17 +1137,22 @@ impl<A: App> Runtime<A> {
         self.text.begin_frame();
         let mut spans = Vec::with_capacity(nodes.len());
         let app_theme = self.app.theme();
-        let mut themes: Vec<&crate::Theme> = Vec::with_capacity(nodes.len());
+        // The app's theme and each one made below it, and which a node uses.
+        let mut sets = vec![app_theme];
+        let mut themes: Vec<usize> = Vec::with_capacity(nodes.len());
         let mut alphas: Vec<f32> = Vec::with_capacity(nodes.len());
         for n in &nodes {
             let Some(n) = n else {
-                themes.push(&app_theme);
+                themes.push(0);
                 alphas.push(1.0);
                 continue;
             };
-            let inherited = n.parent.map_or(&app_theme, |p| themes[p]);
-            let provided = n.w.provide().and_then(|v| v.downcast_ref());
-            themes.push(provided.unwrap_or(inherited));
+            let mut set = n.parent.map_or(0, |p| themes[p]);
+            if let Some(t) = n.w.provide().and_then(|v| sets[set].with(v)) {
+                set = sets.len();
+                sets.push(t);
+            }
+            themes.push(set);
             let above = n.parent.map_or(1.0, |p| alphas[p]);
             let own = n.w.opacity(self.states.entry(n.id).or_default(), now);
             if own.is_some_and(|o| o.1) {
@@ -1175,12 +1190,13 @@ impl<A: App> Runtime<A> {
                 }
             }
             let mut rebuild = false;
+            self.text.use_type(self.types.get(i));
             n.w.paint(&mut PaintCx {
                 now,
                 rect: p.rect,
                 clip: p.clip,
                 focused: self.focused == Some(n.id),
-                theme: themes[i],
+                theme: &sets[themes[i]],
                 state: self.states.entry(n.id).or_default(),
                 scene: &mut scene,
                 text: &mut self.text,
@@ -1201,14 +1217,14 @@ impl<A: App> Runtime<A> {
         let to = self.focused.filter(|_| self.focus_visible).and_then(|id| {
             let i = self.ids.iter().position(|&n| n == id)?;
             let f = nodes[i].as_ref()?.w.focus()?;
-            let p = &self.placed[i];
+            let (p, theme) = (&self.placed[i], &sets[themes[i]]);
             Some((
                 focus::Outline {
                     rect: p.rect,
-                    radius: f.radius,
+                    radius: theme.round(f.radius),
                 },
                 p.clip,
-                themes[i].accent,
+                theme.accent,
             ))
         });
         let start = scene.len();

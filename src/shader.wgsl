@@ -27,12 +27,13 @@ struct Instance {
     @location(1) uv: vec4<f32>,
     @location(2) color: vec4<f32>,
     @location(3) border_color: vec4<f32>,
-    // shape: radius, border width, blur, kind 0
+    // shape: _, border width, blur, kind 0
     // glyph: band header, horizontal bands, vertical bands, kind 1; border_color is
     // the mask's (header, horizontal bands, vertical bands, 1), or 0 for none
-    // image: radius, _, _, kind 2
+    // image: _, _, _, kind 2
     // uv: glyph em-space quad corners; shadow: hole (x0, y0, x1, y1) left undrawn;
-    // image: texture coordinates of the rect's corners
+    // shape and image: corner radii, clockwise from the top left
+    // border_color of a shadow: its corner radii
     @location(4) params: vec4<f32>,
     @location(5) clip: vec4<f32>,
 }
@@ -66,7 +67,7 @@ fn vs(@builtin(vertex_index) vi: u32, inst: Instance) -> VsOut {
     // 24 vertices: one quad, or for a shadow with a hole four strips around
     // it. Unused strips collapse to nothing.
     let hole = inst.uv;
-    if inst.params.w < 0.5 && hole.z > hole.x && hole.w > hole.y {
+    if inst.params.w < 0.5 && inst.params.z > 0.0 && hole.z > hole.x && hole.w > hole.y {
         let h0 = clamp(hole.xy, lo, hi);
         let h1 = clamp(hole.zw, lo, hi);
         switch strip {
@@ -88,7 +89,8 @@ fn vs(@builtin(vertex_index) vi: u32, inst: Instance) -> VsOut {
     out.pos = vec4(world / g.viewport * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 0.0, 1.0);
     out.local = world - (inst.rect.xy + inst.rect.zw * 0.5);
     // Extrapolates past the uv rect into the padding.
-    out.uv = inst.uv.xy + (world - inst.rect.xy) / inst.rect.zw * (inst.uv.zw - inst.uv.xy);
+    let uv = select(inst.uv, vec4(0.0, 0.0, 1.0, 1.0), inst.params.w > 1.5);
+    out.uv = uv.xy + (world - inst.rect.xy) / inst.rect.zw * (uv.zw - uv.xy);
     out.uv_rect = inst.uv;
     out.rect = inst.rect;
     out.color = inst.color;
@@ -100,6 +102,12 @@ fn vs(@builtin(vertex_index) vi: u32, inst: Instance) -> VsOut {
 fn sd_round_box(p: vec2<f32>, half: vec2<f32>, r: f32) -> f32 {
     let q = abs(p) - half + r;
     return length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+// The radius of the corner nearest `p`, from the box's center, y down.
+fn corner(p: vec2<f32>, half: vec2<f32>, radii: vec4<f32>) -> f32 {
+    let side = select(radii.xw, radii.yz, p.x > 0.0);
+    return min(select(side.x, side.y, p.y > 0.0), min(half.x, half.y));
 }
 
 // Antialiased winding along a ray toward +x from `p`, using the band containing
@@ -159,8 +167,8 @@ fn fs(in: VsOut) -> @location(0) vec4<f32> {
     if in.params.w > 1.5 {
         // Explicit level: no mips, and sampling isn't in uniform control flow.
         let s = textureSampleLevel(image, image_sampler, in.uv, 0.0);
-        let radius = min(in.params.x, min(in.rect.z, in.rect.w) * 0.5);
-        let d = sd_round_box(in.local, in.rect.zw * 0.5, radius);
+        let half = in.rect.zw * 0.5;
+        let d = sd_round_box(in.local, half, corner(in.local, half, in.uv_rect));
         let aa = max(length(vec2(dpdx(d), dpdy(d))), 1e-4);
         let coverage = clamp(0.5 - d / aa, 0.0, 1.0);
         return s * vec4(in.color.rgb * in.color.a, in.color.a) * coverage;
@@ -184,9 +192,10 @@ fn fs(in: VsOut) -> @location(0) vec4<f32> {
         }
         color = vec4(in.color.rgb, in.color.a * cov);
     } else {
-        let radius = min(in.params.x, min(in.rect.z, in.rect.w) * 0.5);
-        let d = sd_round_box(in.local, in.rect.zw * 0.5, radius);
         let blur = in.params.z;
+        let half = in.rect.zw * 0.5;
+        let radii = select(in.uv_rect, in.border_color, blur > 0.0);
+        let d = sd_round_box(in.local, half, corner(in.local, half, radii));
         if blur > 0.0 {
             color = vec4(in.color.rgb, in.color.a * (1.0 - smoothstep(-blur, blur, d)));
         } else {

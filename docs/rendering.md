@@ -9,9 +9,9 @@ One render pass and one pipeline per frame; one instanced draw unless the
 scene has images (see Images):
 
 - Widgets paint into a `Scene`: a flat `Vec<Instance>` in painter's order
-  (logical px). Each instance is a rect + params: rounded box (radius,
+  (logical px). Each instance is a rect + params: rounded box (four radii,
   border, colors), shadow (box with blur), glyph (band header, em-space
-  quad), or image (radius, tint).
+  quad), or image (four radii, tint).
 - The whole list is uploaded each frame. Without images it's drawn as
   `draw(0..24, 0..n)`; images split it into runs, each its own draw. The
   vertex shader expands each instance to a quad, padded by blur + 1px so AA

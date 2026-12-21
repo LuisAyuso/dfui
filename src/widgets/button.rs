@@ -1,3 +1,5 @@
+use crate::theme::Elevation;
+use crate::theme::Rounding;
 use crate::tokens;
 use std::any::Any;
 use std::time::Duration;
@@ -9,7 +11,7 @@ use taffy::{
 use super::Styled;
 use super::label::Emphasis;
 use crate::anim::{Animated, Lerp, ease};
-use crate::render::{Color, Shadow};
+use crate::render::Color;
 use crate::theme::{Ink, Role};
 use crate::widget::{Element, Event, EventCx, Focus, Key, PaintCx, Widget};
 
@@ -171,7 +173,7 @@ pub struct Button {
     on_click: Option<Handler>,
     style: Style,
     color: Ink,
-    radius: f32,
+    radius: Rounding,
     flat: bool,
     enabled: bool,
     /// Labels inside turn bold with the press.
@@ -201,7 +203,7 @@ pub fn button(child: impl Into<Element>) -> Button {
             ..Style::default()
         },
         color: Role::Accent.into(),
-        radius: tokens::radius::MEDIUM,
+        radius: Rounding::Medium,
         flat: false,
         enabled: true,
         emphasis: Emphasis(
@@ -226,9 +228,10 @@ impl Button {
         self.emphasis.2 = on(self.color);
         self
     }
-    /// Corner radius, logical px; 8 by default.
-    pub fn radius(mut self, r: f32) -> Self {
-        self.radius = r;
+    /// Corners, as [`Container::radius`](super::Container::radius) takes
+    /// them; [`Rounding::Medium`] by default.
+    pub fn radius(mut self, r: impl Into<Rounding>) -> Self {
+        self.radius = r.into();
         self
     }
     /// No drop shadow; it keeps the accent fill and centres its child. For
@@ -262,6 +265,7 @@ impl Button {
 fn on(fill: Ink) -> Ink {
     match fill {
         Ink::Role(Role::Accent) => Role::OnAccent.into(),
+        Ink::Role(Role::Danger) => Role::OnDanger.into(),
         Ink::Role(Role::Inverse | Role::Ink | Role::Muted) => Role::OnInverse.into(),
         Ink::Role(_) | Ink::Content => Role::Ink.into(),
         Ink::Fixed(c) => {
@@ -338,11 +342,8 @@ impl Widget for Button {
             ..c.lerp(layer, k)
         };
         if press < 1.0 && !self.flat && self.enabled {
-            let sh = Shadow {
-                color: Color::BLACK.alpha(0.25 * (1.0 - press)),
-                offset: (0.0, 2.0),
-                blur: 4.0,
-            };
+            let mut sh = cx.theme.elevate(Elevation::Low);
+            sh.color.a *= 1.0 - press;
             cx.shadow(cx.rect, self.radius, sh);
         }
         cx.fill(cx.rect, self.radius, fill);
@@ -371,6 +372,8 @@ mod tests {
     fn content_reads_on_the_fill() {
         let ink = |b: Button| b.emphasis.2;
         assert_eq!(ink(button(text("x"))), Role::OnAccent.into());
+        let delete = button(text("x")).color(Role::Danger);
+        assert_eq!(ink(delete), Role::OnDanger.into());
         assert_eq!(
             ink(button(text("x")).color(Role::Surface)),
             Role::Ink.into()

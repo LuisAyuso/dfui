@@ -1,3 +1,4 @@
+use crate::theme::TextSize;
 use crate::tokens;
 use taffy::{AlignItems, LengthPercentageAuto, Position};
 
@@ -12,7 +13,7 @@ const HEIGHT: f32 = 24.0;
 /// A small rounded label; restyle with `.bg` and `.content`.
 #[doc = example!("chip")]
 pub fn chip(label: impl Into<String>) -> Container {
-    container(text(label).size(tokens::text::LABEL))
+    container(text(label).size(TextSize::Label))
         .bg(Role::Track)
         .content(Role::Ink)
         .radius(tokens::radius::PILL)
@@ -26,7 +27,7 @@ pub fn choice_chip(label: impl Into<String>, selected: bool) -> Button {
         true => (Role::Accent, Role::OnAccent),
         false => (Role::Track, Role::Ink),
     };
-    button(text(label).size(tokens::text::LABEL).color(ink))
+    button(text(label).size(TextSize::Label).color(ink))
         .color(fill)
         .radius(tokens::radius::PILL)
         .flat()
@@ -38,7 +39,7 @@ pub fn choice_chip(label: impl Into<String>, selected: bool) -> Button {
 /// no layout space. In a column it stretches like any child, so the corner
 /// is the column's.
 pub fn badge(child: impl Into<Element>, label: impl Into<String>) -> Container {
-    let mut mark = container(text(label).size(tokens::text::SMALL))
+    let mut mark = container(text(label).size(TextSize::Small))
         .bg(Role::Inverse)
         .content(Role::OnInverse)
         .radius(tokens::radius::PILL)

@@ -1,3 +1,4 @@
+use crate::theme::Elevation;
 use crate::tokens;
 use std::ops::RangeInclusive;
 use std::time::Duration;
@@ -6,7 +7,7 @@ use taffy::{AvailableSpace, Size, Style};
 
 use super::Styled;
 use crate::anim::{Animated, ease};
-use crate::render::{Color, Rect, Shadow};
+use crate::render::Rect;
 use crate::text::Text;
 use crate::theme::{Ink, Role};
 use crate::widget::{Element, Event, EventCx, Focus, Key, OnChange, PaintCx, Widget};
@@ -87,7 +88,7 @@ impl Widget for Slider {
     fn focus(&self) -> Option<Focus> {
         let keyboard = None;
         self.on_change.is_some().then_some(Focus {
-            radius: tokens::radius::PILL,
+            radius: tokens::radius::PILL.into(),
             keyboard,
         })
     }
@@ -119,12 +120,7 @@ impl Widget for Slider {
             cx.color(self.accent),
         );
         let thumb = Rect::new(x - d / 2.0, cy - d / 2.0, d, d);
-        let sh = Shadow {
-            color: Color::BLACK.alpha(0.25),
-            offset: (0.0, 1.0),
-            blur: 3.0,
-        };
-        cx.shadow(thumb, d / 2.0, sh);
+        cx.shadow(thumb, d / 2.0, Elevation::Low);
         cx.fill_bordered(thumb, d / 2.0, cx.theme.surface, 1.0, cx.theme.outline);
     }
     fn event(&self, ev: &Event, cx: &mut EventCx) {

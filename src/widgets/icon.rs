@@ -111,7 +111,7 @@ impl Widget for Icon {
     fn focus(&self) -> Option<Focus> {
         let tappable = self.enabled && self.on_click.is_some();
         tappable.then_some(Focus {
-            radius: tokens::radius::PILL,
+            radius: tokens::radius::PILL.into(),
             keyboard: None,
         })
     }

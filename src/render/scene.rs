@@ -44,8 +44,8 @@ impl Scene {
     pub(crate) fn fade(&mut self, range: Range<usize>, a: f32) {
         for i in &mut self.instances[range] {
             i.color[3] *= a;
-            // A shape's border color; glyphs and images keep other data there.
-            if i.params[3] == 0.0 {
+            // A shape's border color; others keep other data there.
+            if i.params[3] == 0.0 && i.params[2] == 0.0 {
                 i.border_color[3] *= a;
             }
         }
@@ -75,12 +75,13 @@ impl Scene {
     pub fn shape(
         &mut self,
         r: Rect,
-        radius: f32,
+        radius: impl Into<Radius>,
         fill: Color,
         border: f32,
         border_color: Color,
         clip: Rect,
     ) {
+        let radii = radius.into().array();
         // An opaque shape right over a shadow (a card on its own shadow)
         // hides what's under it; the shadow is drawn as a ring around that.
         let opaque = fill.a >= 1.0 && (border <= 0.0 || border_color.a >= 1.0);
@@ -90,7 +91,12 @@ impl Scene {
             && prev.params[2] > 0.0
         {
             // Inscribed in the rounded corners, minus 1px of edge antialiasing.
-            let k = radius.min(r.w.min(r.h) * 0.5) * (1.0 - FRAC_1_SQRT_2) + 1.0;
+            let k = radii
+                .into_iter()
+                .fold(0.0, f32::max)
+                .min(r.w.min(r.h) * 0.5)
+                * (1.0 - FRAC_1_SQRT_2)
+                + 1.0;
             prev.uv = [
                 (r.x + k).max(clip.x),
                 (r.y + k).max(clip.y),
@@ -100,21 +106,21 @@ impl Scene {
         }
         self.instances.push(Instance {
             rect: [r.x, r.y, r.w, r.h],
-            uv: [0.0; 4],
+            uv: radii,
             color: fill.rgba(),
             border_color: border_color.rgba(),
-            params: [radius, border, 0.0, 0.0],
+            params: [0.0, border, 0.0, 0.0],
             clip: [clip.x, clip.y, clip.w, clip.h],
         });
     }
 
-    pub fn shadow(&mut self, r: Rect, radius: f32, s: Shadow, clip: Rect) {
+    pub fn shadow(&mut self, r: Rect, radius: impl Into<Radius>, s: Shadow, clip: Rect) {
         self.instances.push(Instance {
             rect: [r.x + s.offset.0, r.y + s.offset.1, r.w, r.h],
             uv: [0.0; 4],
             color: s.color.rgba(),
-            border_color: [0.0; 4],
-            params: [radius, 0.0, s.blur.max(0.01), 0.0],
+            border_color: radius.into().array(),
+            params: [0.0, 0.0, s.blur.max(0.01), 0.0],
             clip: [clip.x, clip.y, clip.w, clip.h],
         });
     }
@@ -139,15 +145,22 @@ impl Scene {
     }
 
     /// `bitmap` stretched over `r`, with rounded corners, multiplied by `tint`.
-    pub fn image(&mut self, r: Rect, bitmap: &Bitmap, radius: f32, tint: Color, clip: Rect) {
+    pub fn image(
+        &mut self,
+        r: Rect,
+        bitmap: &Bitmap,
+        radius: impl Into<Radius>,
+        tint: Color,
+        clip: Rect,
+    ) {
         self.bitmaps.push((self.instances.len(), bitmap.clone()));
         self.instances.push(Instance {
             rect: [r.x, r.y, r.w, r.h],
-            uv: [0.0, 0.0, 1.0, 1.0],
+            uv: radius.into().array(),
             color: tint.rgba(),
             // Only for the damage diff: a different bitmap means different bytes.
             border_color: [f32::from_bits(bitmap.0.id), 0.0, 0.0, 0.0],
-            params: [radius, 0.0, 0.0, 2.0],
+            params: [0.0, 0.0, 0.0, 2.0],
             clip: [clip.x, clip.y, clip.w, clip.h],
         });
     }

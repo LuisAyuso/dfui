@@ -1,5 +1,6 @@
 //! Time-based transitions for values drawn in `paint`.
 
+use std::cell::Cell;
 use std::time::Duration;
 
 use web_time::Instant;
@@ -53,6 +54,30 @@ pub mod ease {
     }
 }
 
+thread_local!(static MOTION: Cell<f32> = const { Cell::new(1.0) });
+
+/// Sets [`Theme::motion`](crate::Theme::motion) for what is animated from here on.
+pub(crate) fn set_motion(k: f32) {
+    MOTION.set(if k > 0.0 { k.min(100.0) } else { 0.0 });
+}
+
+/// `d` at the theme's pace.
+pub(crate) fn paced(d: Duration) -> Duration {
+    d.mul_f64(MOTION.get() as f64)
+}
+
+/// How far an animation of normal length `d` begun at `since` is, 0 to 1.
+pub(crate) fn progress(since: Instant, now: Instant, d: Duration) -> f32 {
+    share(since, now, paced(d))
+}
+
+fn share(since: Instant, now: Instant, d: Duration) -> f32 {
+    if d.is_zero() {
+        return 1.0;
+    }
+    (now.saturating_duration_since(since).as_secs_f32() / d.as_secs_f32()).min(1.0)
+}
+
 /// A value easing toward a target. Keep it in widget state, call `to` with
 /// the target each paint, read `get`, and `request_frame` while `running`.
 #[derive(Clone, Copy)]
@@ -80,8 +105,8 @@ impl<T: Lerp + Default> Default for Animated<T> {
 }
 
 impl<T: Lerp + PartialEq> Animated<T> {
-    /// Eases from the current value to `to` over `duration`, starting at
-    /// `now`. A new target mid-flight starts from where the value is.
+    /// Eases from the current value to `to` over `duration`, times
+    /// [`Theme::motion`](crate::Theme::motion), starting at `now`. A new target mid-flight starts from where the value is.
     pub fn to(&mut self, to: T, now: Instant, duration: Duration, ease: fn(f32) -> f32) {
         if self.fresh {
             (self.from, self.to, self.fresh) = (to, to, false);
@@ -90,7 +115,7 @@ impl<T: Lerp + PartialEq> Animated<T> {
                 from: self.get(now),
                 to,
                 start: now,
-                duration,
+                duration: paced(duration),
                 ease,
                 fresh: false,
             };
@@ -108,11 +133,7 @@ impl<T: Lerp + PartialEq> Animated<T> {
     }
 
     fn progress(&self, now: Instant) -> f32 {
-        if self.duration.is_zero() {
-            return 1.0;
-        }
-        let t = now.saturating_duration_since(self.start).as_secs_f32();
-        (t / self.duration.as_secs_f32()).min(1.0)
+        share(self.start, now, self.duration)
     }
 }
 

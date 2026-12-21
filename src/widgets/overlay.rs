@@ -1,3 +1,4 @@
+use crate::theme::{Elevation, Rounding, TextSize};
 use crate::tokens;
 use std::rc::Rc;
 use std::time::Duration;
@@ -11,8 +12,8 @@ use super::{
     Container, Snapshot, Stateful, Styled, button, column, container, future_builder, row, scroll,
     stateful, text,
 };
-use crate::anim::{Animated, ease};
-use crate::render::{Color, Shadow};
+use crate::anim::{self, Animated, ease};
+use crate::render::Color;
 use crate::runtime::task::{self, sleep};
 use crate::theme::Role;
 use crate::widget::{
@@ -35,11 +36,6 @@ const LINGER: Duration = Duration::from_millis(1500);
 const MENU_MAX_HEIGHT: f32 = 320.0;
 
 const SCRIM: Color = Color::BLACK.alpha(0.4);
-const SHADOW: Shadow = Shadow {
-    color: Color::BLACK.alpha(0.25),
-    offset: (0.0, 4.0),
-    blur: 16.0,
-};
 
 #[derive(Clone, Copy)]
 enum Show {
@@ -375,9 +371,9 @@ fn card(child: impl Into<Element>) -> Container {
     container(child)
         .bg(Role::Surface)
         .content(Role::Ink)
-        .radius(tokens::radius::LARGE)
+        .radius(Rounding::Large)
         .padding(24.0)
-        .shadow(SHADOW)
+        .shadow(Elevation::High)
 }
 
 /// Modal card centered over the dimmed window.
@@ -435,11 +431,8 @@ pub fn side_panel(child: impl Into<Element>, width: f32) -> Overlay {
 /// Modal panel along the bottom edge, full width.
 #[doc = example!("bottom_sheet")]
 pub fn bottom_sheet(child: impl Into<Element>) -> Overlay {
-    // Runs a radius past the window's bottom edge, whose clip squares off
-    // the bottom corners.
     let mut panel = card(child);
-    panel.style_mut().padding.bottom = taffy::LengthPercentage::length(24.0 + 16.0);
-    panel.style_mut().margin.bottom = LengthPercentageAuto::length(-16.0);
+    panel.square_bottom = true;
     let mut o = overlay(panel)
         .modal(SCRIM)
         .justify(JustifyContent::FLEX_END);
@@ -474,11 +467,11 @@ pub fn snackbar_action(
 }
 
 fn snack_text(s: impl Into<String>) -> super::Label {
-    text(s).size(tokens::text::LABEL).color(Role::OnInverse)
+    text(s).size(TextSize::Label).color(Role::OnInverse)
 }
 
 fn snack(bar: Container) -> Overlay {
-    let bar = bar.bg(Role::Inverse).radius(tokens::radius::MEDIUM);
+    let bar = bar.bg(Role::Inverse).radius(Rounding::Medium);
     let mut o = overlay(bar)
         .align(AlignItems::CENTER)
         .justify(JustifyContent::FLEX_END)
@@ -523,7 +516,7 @@ impl Shown {
                 return;
             };
             e.closing = true;
-            e.until = Some(now + MOTION);
+            e.until = Some(now + anim::paced(MOTION));
             if e.from.is_some_and(|f| f > now) {
                 (e.from, e.until) = (Some(now), Some(now));
             }
@@ -561,7 +554,7 @@ impl Handle<Overlays> {
                 Show::For(d) => {
                     let last = o.entries.iter().filter(|e| e.from.is_some());
                     let from = last.filter_map(|e| e.until).fold(now, Instant::max);
-                    (Some(from), Some(from + d + MOTION))
+                    (Some(from), Some(from + d + anim::paced(MOTION)))
                 }
                 _ => (None, None),
             };
@@ -593,9 +586,9 @@ impl Handle<Overlays> {
             let on_ok = on_ok.clone();
             dialog(
                 column([
-                    text(title.clone()).size(tokens::text::TITLE).into(),
+                    text(title.clone()).size(TextSize::Title).into(),
                     text(body.clone())
-                        .size(tokens::text::LABEL)
+                        .size(TextSize::Label)
                         .color(Role::Muted)
                         .into(),
                     row([
@@ -737,9 +730,9 @@ impl Widget for OnKey {
 /// Shows `tip` above `child` while the pointer is over it.
 #[doc = example!("tooltip")]
 pub fn tooltip(child: impl Into<Element>, tip: impl Into<String>) -> Container {
-    let tip = container(text(tip).size(tokens::text::SMALL).color(Role::OnInverse))
+    let tip = container(text(tip).size(TextSize::Small).color(Role::OnInverse))
         .bg(Role::Inverse)
-        .radius(tokens::radius::SMALL)
+        .radius(Rounding::Small)
         .padding_xy(8.0, 4.0);
     let mut p = layer(Layer::Parent, Style::default(), beside(true), tip.into());
     p.show = Show::Hover;
@@ -825,8 +818,7 @@ impl From<Dropdown> for Element {
                     button(text(l).color(Role::Ink).emphasized(i == selected))
                         .color(bg)
                         .flat()
-                        // Concentric with the menu: its radius less its padding.
-                        .radius(tokens::radius::MEDIUM - 4.0)
+                        .radius(Rounding::Small)
                         .justify(JustifyContent::FLEX_START)
                         .on_click(move |cx| {
                             cx.update(h, |o: &mut bool| *o = false);
@@ -844,9 +836,9 @@ impl From<Dropdown> for Element {
                 let list = column([options.into()])
                     .min_width(width.unwrap_or(0.0))
                     .bg(Role::Surface)
-                    .radius(tokens::radius::MEDIUM)
+                    .radius(Rounding::Medium)
                     .padding(4.0)
-                    .shadow(SHADOW);
+                    .shadow(Elevation::High);
                 // Kept while closed, so it can slide shut.
                 let mut menu = popup(list).on_dismiss(set(false));
                 menu.closing = !open;

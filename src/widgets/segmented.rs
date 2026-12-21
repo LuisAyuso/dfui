@@ -1,3 +1,5 @@
+use crate::theme::Elevation;
+use crate::theme::{Rounding, TextSize};
 use crate::tokens;
 use std::hash::Hash;
 use std::time::Duration;
@@ -8,23 +10,23 @@ use taffy::{AvailableSpace, LengthPercentage, Size, Style};
 use super::Styled;
 use super::label::weight;
 use crate::anim::{Animated, Lerp, ease};
-use crate::render::{Color, Rect, Shadow};
+use crate::render::Rect;
 use crate::text::{Font, Text};
 use crate::theme::{Ink, Role};
 use crate::widget::{Element, Event, EventCx, Focus, Key, OnChange, PaintCx, Widget};
 
+const WEIGHTS: (Font, Font) = (Font::DEFAULT, Font::BOLD);
 const SLIDE: Duration = tokens::motion::MEDIUM;
 /// Regular to bold and back, for tab labels.
 const WEIGHT: Duration = tokens::motion::MEDIUM;
 /// Like Material's and Fluent's tabs: six labels fit across a phone.
-const SIZE: f32 = tokens::text::LABEL;
+const SIZE: TextSize = TextSize::Label;
 /// Room on each side of a tab's regular label, enough for it to turn bold
 /// (DejaVu Sans Bold is up to ~8 px wider at this size); spare width is
 /// shared out on top.
 const TAB_PAD: f32 = 5.0;
 /// Space between the segmented track and the selected option's indicator.
 const PAD: f32 = 4.0;
-const TRACK_RADIUS: f32 = tokens::radius::MEDIUM;
 
 #[derive(Clone, Copy, PartialEq, Hash)]
 enum Look {
@@ -170,7 +172,7 @@ impl Segmented {
     /// A tab's label at weight `t`, centered in its slot.
     fn tab_label(&self, cx: &mut PaintCx, l: &str, t: f32, slot: (f32, f32), y: f32) {
         let c = cx.theme.muted.lerp(cx.color(self.accent), t);
-        weight(cx, l, SIZE, c, t, slot, y, true);
+        weight(cx, l, WEIGHTS, SIZE, c, t, slot, y, true);
     }
 }
 
@@ -189,8 +191,8 @@ impl Styled for Segmented {
 impl Widget for Segmented {
     fn focus(&self) -> Option<Focus> {
         let radius = match self.look {
-            Look::Segmented => tokens::radius::PILL,
-            Look::Tabs => tokens::radius::SMALL,
+            Look::Segmented => tokens::radius::PILL.into(),
+            Look::Tabs => Rounding::Small,
         };
         self.on_change.is_some().then_some(Focus {
             radius,
@@ -247,16 +249,11 @@ impl Widget for Segmented {
         let (x, w) = (ax.lerp(bx, f), aw.lerp(bw, f));
         match self.look {
             Look::Segmented => {
-                cx.fill(r, TRACK_RADIUS, cx.theme.track);
+                cx.fill(r, Rounding::Medium, cx.theme.track);
                 let ind = Rect::new(x, c.y, w, c.h);
-                let sh = Shadow {
-                    color: Color::BLACK.alpha(0.15),
-                    offset: (0.0, 1.0),
-                    blur: 3.0,
-                };
                 // Concentric with the track: its radius less its padding.
-                let radius = TRACK_RADIUS - PAD;
-                cx.shadow(ind, radius, sh);
+                let radius = cx.theme.round(Rounding::Medium).inset(PAD);
+                cx.shadow(ind, radius, Elevation::Low);
                 cx.fill(ind, radius, cx.theme.surface);
             }
             Look::Tabs => {
@@ -277,7 +274,7 @@ impl Widget for Segmented {
             for ((l, &slot), t) in self.labels.iter().zip(&slots).zip(weights) {
                 match self.look {
                     Look::Tabs => self.tab_label(cx, l, t, slot, y),
-                    Look::Segmented => weight(cx, l, SIZE, cx.theme.ink, t, slot, y, true),
+                    Look::Segmented => weight(cx, l, WEIGHTS, SIZE, cx.theme.ink, t, slot, y, true),
                 }
             }
         });

@@ -300,6 +300,7 @@ impl Scheme {
             divider: near(&n, base + 1, 7.0).color,
             inverse: ink,
             on_inverse: background,
+            ..Theme::from_colors(background, surface, ink, tones[0].strong.color)
         };
         (theme, tones)
     }

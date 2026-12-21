@@ -6,4 +6,6 @@ leftover room.
 
 The `Styled` modifiers set padding, gap, size, grow and shrink, alignment
 and wrapping. Containers also draw a background, rounded corners, a border
-and a soft shadow, all as distance fields.
+and a soft shadow, all as distance fields. `radius` takes one number, four
+(clockwise from the top left), or a step of the theme such as
+`Rounding::Medium`.

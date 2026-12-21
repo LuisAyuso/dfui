@@ -113,9 +113,14 @@ match screen {
 | Long lists and tables | `list` (virtualized, items `Keyed`), `table`, `tree_view` |
 | Scrolling | `scroll`; `list` scrolls by itself; `revealed(i == current, row)` on each row keeps the current one in view |
 | Boxes, colors, borders | `container(..).bg(..).radius(..).border(..)`, `chip`, `badge` |
-| Sizes that match dfui's | `tokens::text`, `tokens::radius`, `tokens::motion`, `tokens::CONTROL_HEIGHT` |
+| Sizes that match dfui's | `.size(TextSize::Label)`, `.radius(Rounding::Medium)`, set by `Theme::text` and `Theme::radius`; `tokens::motion`, `tokens::CONTROL_HEIGHT` |
+| A raised card or panel | `.shadow(Elevation::Low)` or `Elevation::High`, set by `Theme::shadow` |
+| Errors and Delete buttons | `text(..).color(Role::Danger)`, `button(..).color(Role::Danger)` |
+| Faster or no animations | `motion: 0.0` in `App::theme` |
+| Corners that differ | `.radius([12.0, 12.0, 0.0, 0.0])`, clockwise from the top left, or `Radius::top(12.0)` |
 | A pulsing marker | `container(..).pulse(period)` |
 | A see-through subtree, or one fading in | `opacity(a, child)`; `.ease(d)` animates changes, `.from(0.0)` fades in on first show |
+| Your own typeface | `fonts: Fonts::new(REGULAR, BOLD)` in `App::theme`; `provide(Fonts::new(..), child)` for a subtree |
 | Screens with a header and Back | `page`, `on_back` |
 | A layout that depends on the window, e.g. two pages in landscape | `let (w, h) = dfui::window_size();` in `view`: reading it rebuilds the app on resize |
 | Tabs or pages that keep their state while hidden | `column([offstage(tab != 0, a).fill().into(), offstage(tab != 1, b).fill().into()])` |

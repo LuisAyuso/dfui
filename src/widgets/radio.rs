@@ -1,3 +1,4 @@
+use crate::theme::Rounding;
 use crate::tokens;
 use std::any::Any;
 use std::time::Duration;
@@ -93,7 +94,7 @@ impl Widget for Radio {
     fn focus(&self) -> Option<Focus> {
         let keyboard = None;
         self.on_select.is_some().then_some(Focus {
-            radius: tokens::radius::MEDIUM,
+            radius: Rounding::Medium,
             keyboard,
         })
     }

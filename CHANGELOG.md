@@ -3,6 +3,47 @@
 What changed in each release, breaking changes first. Releases before 0.4
 are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 
+## Unreleased
+
+### Breaking
+
+- `Theme` has new fields: `danger`, `on_danger`, `fonts`, `text`, `radius`,
+  `shadow` and `motion`. A theme that lists every field needs
+  `..Theme::default()`, or `..Theme::from_colors(..)` if it is dark, for a
+  red that reads on it.
+- `Focus::radius` is a `Rounding`: write `8.0.into()` for `8.0`.
+- `radius` and `size` setters and the methods of `PaintCx` and `Text` that
+  take a radius or a text size take `impl Into<..>`: a number of another
+  type, such as an `f64`, or a bare `x.into()` no longer compiles there.
+- Buttons, toggles, sliders and segmented controls share one shadow,
+  `Shadows::low`, so theirs change slightly.
+- dfui's widgets draw their sizes and corners from the theme, whose defaults
+  are `tokens::text` and `tokens::radius`.
+- A pressed label that wraps stays regular instead of turning bold.
+
+### Added
+
+- `Theme::fonts`: the typeface behind `Font::DEFAULT` and `Font::BOLD`, for
+  the whole app or, with `provide(Fonts::new(..), child)`, a subtree.
+- `Theme::danger` and `on_danger`, with `Role::Danger` and `OnDanger`: a red
+  for errors and for buttons that delete. `Theme::from_colors` picks one that
+  reads on its grounds.
+- `Theme::text` and `Theme::radius`: the text sizes and corner radii of
+  dfui's widgets, for the app or, with `provide`, a subtree. Name one with
+  `.size(TextSize::Label)` and `.radius(Rounding::Medium)`.
+- A line height per text size: `body: (16.0, 24.0).into()` in `TextSizes`; a
+  single number keeps the font's own.
+- `PaintCx` and `Text` methods take a `TextSize` where they took px, so a
+  custom widget follows the theme's sizes and line heights.
+- `Theme::motion`: how long animations take, 0 for none. Every `Animated`
+  value follows it.
+- `Radius`: a radius per corner, `.radius([12.0, 12.0, 0.0, 0.0])` or
+  `Radius::top(12.0)`, on boxes, buttons, images and shadows.
+- `Theme::shadow`: the shadows of dfui's widgets, used as
+  `.shadow(Elevation::Low)` or `Elevation::High`.
+- `Font::ITALIC` and `Font::BOLD_ITALIC`, slanted from the upright fonts
+  unless the theme has its own.
+
 ## 0.4.2 (2026-12-20)
 
 ### Performance

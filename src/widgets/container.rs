@@ -1,3 +1,5 @@
+use crate::render::Radius;
+use crate::theme::Rounding;
 use std::any::Any;
 use std::time::Duration;
 use web_time::Instant;
@@ -6,7 +8,8 @@ use taffy::{Display, FlexDirection, Style};
 
 use super::Styled;
 use super::label::Emphasis;
-use crate::render::{Color, Shadow};
+use crate::render::Color;
+use crate::theme::Elevation;
 use crate::theme::Ink;
 use crate::widget::{Element, PaintCx, Widget};
 
@@ -16,11 +19,13 @@ pub struct Container {
     style: Style,
     children: Vec<Element>,
     bg: Ink,
-    radius: f32,
+    radius: Rounding,
     border: (f32, Ink),
-    shadow: Option<Shadow>,
+    shadow: Option<Elevation>,
     emphasis: Option<Emphasis>,
     pulse: Option<Duration>,
+    /// Squares the bottom corners, for a panel on the window's edge.
+    pub(super) square_bottom: bool,
 }
 
 /// Lays `children` out left to right. A child that may be absent can be an
@@ -33,11 +38,12 @@ pub fn row(children: impl IntoIterator<Item = Element>) -> Container {
         },
         children: children.into_iter().collect(),
         bg: Color::TRANSPARENT.into(),
-        radius: 0.0,
+        radius: Rounding::Fixed(Radius::all(0.0)),
         border: (0.0, Color::TRANSPARENT.into()),
         shadow: None,
         emphasis: None,
         pulse: None,
+        square_bottom: false,
     }
 }
 
@@ -79,9 +85,10 @@ impl Container {
         ));
         self
     }
-    /// Corner radius of the background and border, logical px.
-    pub fn radius(mut self, r: f32) -> Self {
-        self.radius = r;
+    /// Corners of the background and border: px for all four, four numbers
+    /// clockwise from the top left, or a [`Rounding`] of the theme.
+    pub fn radius(mut self, r: impl Into<Rounding>) -> Self {
+        self.radius = r.into();
         self
     }
     /// Fades the background and border 1 → 0.3 → 1 once every `period`, for
@@ -96,9 +103,10 @@ impl Container {
         self.border = (width, c.into());
         self
     }
-    /// Drop shadow under the background, following its `radius`.
-    pub fn shadow(mut self, s: Shadow) -> Self {
-        self.shadow = Some(s);
+    /// Drop shadow under the background, following its `radius`: a [`Shadow`](crate::Shadow)
+    /// or an [`Elevation`] of the theme.
+    pub fn shadow(mut self, s: impl Into<Elevation>) -> Self {
+        self.shadow = Some(s.into());
         self
     }
 }
@@ -144,8 +152,12 @@ impl Widget for Container {
         self.emphasis.as_ref().map(|e| e as &dyn Any)
     }
     fn paint(&self, cx: &mut PaintCx) {
+        let mut radius = cx.theme.round(self.radius);
+        if self.square_bottom {
+            (radius.bottom_left, radius.bottom_right) = (0.0, 0.0);
+        }
         if let Some(s) = self.shadow {
-            cx.shadow(cx.rect, self.radius, s);
+            cx.shadow(cx.rect, radius, s);
         }
         let mut bg = cx.color(self.bg);
         let mut border = cx.color(self.border.1);
@@ -158,7 +170,7 @@ impl Widget for Container {
             cx.request_frame();
         }
         if bg.a > 0.0 || self.border.0 > 0.0 {
-            cx.fill_bordered(cx.rect, self.radius, bg, self.border.0, border);
+            cx.fill_bordered(cx.rect, radius, bg, self.border.0, border);
         }
     }
 }

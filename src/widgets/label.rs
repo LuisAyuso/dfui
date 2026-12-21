@@ -1,3 +1,4 @@
+use crate::theme::TextSize;
 use crate::tokens;
 use std::borrow::Cow;
 use std::cell::Cell;
@@ -35,7 +36,7 @@ const MORPH: Duration = tokens::motion::MEDIUM;
 pub struct Label {
     text: String,
     font: Font,
-    size: f32,
+    size: TextSize,
     color: Ink,
     max_lines: Option<usize>,
     emphasized: bool,
@@ -54,7 +55,7 @@ pub fn text(s: impl Into<String>) -> Label {
     Label {
         text: s.into(),
         font: Font::DEFAULT,
-        size: tokens::text::BODY,
+        size: TextSize::Body,
         color: Ink::Content,
         max_lines: None,
         emphasized: false,
@@ -69,9 +70,9 @@ impl Label {
         self.font = f;
         self
     }
-    /// Font size, logical px; 16 by default.
-    pub fn size(mut self, s: f32) -> Self {
-        self.size = s;
+    /// Font size, logical px or one of the theme's; [`TextSize::Body`] by default.
+    pub fn size(mut self, s: impl Into<TextSize>) -> Self {
+        self.size = s.into();
         self
     }
     /// Text color; by default the content color of the enclosing container or button.
@@ -80,7 +81,8 @@ impl Label {
         self
     }
     /// Morphs the glyphs to bold while `on`, e.g. for the focused item. Takes
-    /// a one-line label in [`Font::DEFAULT`]; others switch font halfway.
+    /// a one-line label in [`Font::DEFAULT`] or [`Font::ITALIC`]; one that
+    /// wraps switches font halfway.
     pub fn emphasized(mut self, on: bool) -> Self {
         self.emphasized = on;
         self
@@ -142,7 +144,7 @@ impl Widget for Label {
         }
     }
     fn measure_key(&self) -> u64 {
-        crate::idmap::hash((&self.text, self.font, self.size.to_bits(), self.max_lines))
+        crate::idmap::hash((&self.text, self.font, self.size, self.max_lines))
     }
     fn expand(&self, cx: &mut BuildCx) {
         cx.state.get::<LabelState>().emphasis = cx.scope.get::<Emphasis>().cloned();
@@ -178,38 +180,42 @@ impl Widget for Label {
         };
         let c = cx.color(ink);
         let c = if dim { c.alpha(c.a * 0.5) } else { c };
-        let regular = std::ptr::eq(self.font.0, Font::DEFAULT.0);
         let max = Some(r.w + 1.0);
+        let bold = self.font.bolder().filter(|_| t > 0.0);
+        // Bold could break its lines elsewhere, so a press leaves it be.
+        let wraps = bold.is_some() && {
+            let lh = cx.text.line_height(self.font, s);
+            cx.text.layout(&self.text, self.font, s, max).height > 1.5 * lh
+        };
+        let bold = bold.filter(|_| !wraps || own > 0.0);
         // A button centers its label; a list item's and an emphasized one keep
         // their start.
         let center = self.center || pressed > 0.0 && centered;
-        if t > 0.0 && regular && !self.text.contains('\n') {
+        if let (Some(b), false) = (bold, wraps) {
             let fits = match self.max_lines {
                 None => true,
-                Some(_) => cx.text.layout(&self.text, Font::BOLD, s, None).width <= r.w + 1.0,
+                Some(_) => cx.text.layout(&self.text, b, s, None).width <= r.w + 1.0,
             };
             if fits {
-                return weight(cx, &self.text, s, c, t, (r.x, r.w), r.y, center);
+                let fonts = (self.font, b);
+                return weight(cx, &self.text, fonts, s, c, t, (r.x, r.w), r.y, center);
             }
         }
-        let font = if regular && t >= 0.5 {
-            Font::BOLD
-        } else {
-            self.font
-        };
+        let font = bold.filter(|_| t >= 0.5).unwrap_or(self.font);
         let shown = self.shown(cx.text, font, max);
         cx.text(&shown, font, s, c, max, (r.x, r.y));
     }
 }
 
-/// One line of `s` between regular (`t` 0) and bold (`t` 1) in `x..x + w`,
+/// One line of `s` between the first font (`t` 0) and the second (`t` 1) in `x..x + w`,
 /// centered or from `x`, with its top at `y`. Between the two, each glyph's
 /// outline morphs and the glyphs slide between the two spacings.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn weight(
     cx: &mut PaintCx,
     s: &str,
-    size: f32,
+    (regular, bold): (Font, Font),
+    size: TextSize,
     color: Color,
     t: f32,
     (x, w): (f32, f32),
@@ -218,19 +224,20 @@ pub(crate) fn weight(
 ) {
     let start = |lw: f32| if center { x + (w - lw) / 2.0 } else { x };
     if t <= 0.0 || t >= 1.0 {
-        let font = if t >= 1.0 { Font::BOLD } else { Font::DEFAULT };
+        let font = if t >= 1.0 { bold } else { regular };
         let lw = cx.text.layout(s, font, size, None).width;
         cx.text(s, font, size, color, None, (start(lw), y));
         return;
     }
-    let a = cx.text.caret_stops(s, Font::DEFAULT, size);
-    let b = cx.text.caret_stops(s, Font::BOLD, size);
+    let px = cx.px(size);
+    let a = cx.text.caret_stops(s, regular, px);
+    let b = cx.text.caret_stops(s, bold, px);
     let lw = a[a.len() - 1].lerp(b[b.len() - 1], t);
-    let (x0, base) = (start(lw), y + cx.text.ascent(Font::DEFAULT, size));
+    let (x0, base) = (start(lw), y + cx.text.ascent(regular, size));
     for (i, ch) in s.chars().enumerate() {
-        let regular = cx.glyph_path(Font::DEFAULT, ch, size);
-        let bold = cx.glyph_path(Font::BOLD, ch, size);
-        if let (Some(p), Some(q)) = (regular, bold) {
+        let from = cx.glyph_path(regular, ch, px);
+        let to = cx.glyph_path(bold, ch, px);
+        if let (Some(p), Some(q)) = (from, to) {
             let glyph = Morph::new(&p, &q)
                 .at(t)
                 .offset(x0 + a[i].lerp(b[i], t), base);

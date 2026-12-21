@@ -24,7 +24,7 @@ pub use anim::Animated;
 pub use path::{Path, Shape};
 #[cfg(not(target_arch = "wasm32"))]
 pub use render::gpu;
-pub use render::{Bitmap, Color, Pixels, Placer, Rect, Shadow, hdr};
+pub use render::{Bitmap, Color, Pixels, Placer, Radius, Rect, Shadow, hdr};
 #[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
 pub use runtime::Embedded;
 pub use runtime::quit;
@@ -38,8 +38,10 @@ pub use wgpu;
 pub use runtime::{Bench, GpuBench, insets, snapshot, window_size};
 /// Layout styles. Its version is part of dfui's: a taffy upgrade is a breaking change.
 pub use taffy;
-pub use text::{Font, Text, TextLayout};
-pub use theme::{Ink, Role, Theme};
+pub use text::{Font, Fonts, Text, TextLayout};
+pub use theme::{
+    Elevation, Ink, Radii, Role, Rounding, Shadows, TextSize, TextSizes, TextStyle, Theme,
+};
 pub use web_time::Instant;
 pub use widget::{
     BuildCx, Element, Event, EventCx, Focus, Handle, Key, Keyboard, Layer, OnChange, OneOf2,

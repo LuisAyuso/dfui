@@ -9,7 +9,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `trait Lerp: Copy`: Values [`Animated`] can blend between.
 - `Lerp::lerp(self, to: Self, t: f32) -> Self`: `self` at `t` 0, `to` at `t` 1, exact at both ends.
 - `struct Animated<T>`: A value easing toward a target.
-- `Animated::to(&mut self, to: T, now: Instant, duration: Duration, ease: fn(f32) -> f32)`: Eases from the current value to `to` over `duration`, starting at `now`.
+- `Animated::to(&mut self, to: T, now: Instant, duration: Duration, ease: fn(f32) -> f32)`: Eases from the current value to `to` over `duration`, times [`Theme::motion`](crate::Theme::motion), starting at `now`.
 - `Animated::get(&self, now: Instant) -> T`: The value at `now`.
 - `Animated::running(&self, now: Instant) -> bool`: Still moving at `now`: keep requesting frames while it is.
 - `struct Morph`: Morph between two [`Path`]s, e.g. two glyphs.
@@ -39,6 +39,9 @@ Every public function, method and type, with the first sentence of its docs. Sea
 ### src/layout.rs
 
 - `Kind::of(w: &dyn Widget) -> Self`
+- `TypeMap::new<'a>(app: &Theme, ends: &[usize], kinds: &[Kind], widgets: impl FnOnce(&[usize]) -> Vec<&'a dyn Widget>) -> Self`
+- `TypeMap::get(&self, i: usize) -> Type`
+- `TypeMap::base(&self) -> Type`: The app theme's.
 
 ### src/lib.rs
 
@@ -122,6 +125,12 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Placer::place(&mut self, spots: impl IntoIterator<Item = Rect>) -> Option<Rect>`: The first of `spots` that overlaps nothing placed yet, now taken; `None` leaves everything as it was.
 - `Placer::is_free(&self, r: &Rect) -> bool`: Whether `r` overlaps nothing placed, without taking it; e.g. to skip a dot that a placed label would cover.
 - `struct Pixels`: A rendered frame: sRGB RGBA8, row-major.
+- `struct Radius`: The radius of each corner of a box, logical px.
+- `Radius::all(r: f32) -> Radius`: The same radius at every corner.
+- `Radius::new(top_left: f32, top_right: f32, bottom_right: f32, bottom_left: f32) -> Radius`: Clockwise from the top left, as in CSS.
+- `Radius::top(r: f32) -> Radius`: Only the top corners round, e.g. a sheet on the bottom edge.
+- `Radius::bottom(r: f32) -> Radius`: Only the bottom corners round.
+- `Radius::inset(self, by: f32) -> Radius`: The corners of a box `by` px inside this one, so the two curves run parallel; negative for one outside.
 
 ### src/runtime/android.rs
 
@@ -184,21 +193,34 @@ Every public function, method and type, with the first sentence of its docs. Sea
 ### src/text.rs
 
 - `struct Font(pub &'static [u8])`: TrueType/OpenType font data.
+- `struct Fonts`: The typeface behind [`Font::DEFAULT`], [`Font::BOLD`] and the italics.
+- `Fonts::new(regular: Font, bold: Font) -> Fonts`: A family without its own italics: they are slanted from these two.
 - `struct TextLayout`
 - `struct Text`: Fonts plus lazily-built glyph outlines, rendered analytically on the GPU.
-- `Text::line_height(&self, font: Font, size: f32) -> f32`
-- `Text::truncate<'a>(&self, s: &'a str, font: Font, size: f32, max_width: f32, max_lines: usize) -> Cow<'a, str>`
-- `Text::layout(&self, s: &str, font: Font, size: f32, max_width: Option<f32>) -> Rc<TextLayout>`: Greedy word wrap at spaces and explicit newlines; each word is shaped on its own.
+- `Text::px(&self, size: TextSize) -> f32`: `size` in logical px, by the theme of the widget being measured, painted or sent an event.
+- `Text::line_height(&self, font: Font, size: impl Into<TextSize>) -> f32`: Height of one line, logical px.
+- `Text::truncate<'a>(&self, s: &'a str, font: Font, size: impl Into<TextSize>, max_width: f32, max_lines: usize) -> Cow<'a, str>`
+- `Text::layout(&self, s: &str, font: Font, size: impl Into<TextSize>, max_width: Option<f32>) -> Rc<TextLayout>`: Greedy word wrap at spaces and explicit newlines; each word is shaped on its own.
 - `Text::glyph_path(&self, font: Font, c: char, size: f32) -> Option<Path>`: Outline of `c` at `size` px (no shaping), pen at the origin on the baseline, y down.
 - `Text::glyph_paths(&self, s: &str, font: Font, size: f32) -> Vec<Path>`: `s` shaped like [`Text::layout`] without wrapping, as one outline per glyph placed in the layout's box (top left at the origin, y down): for text drawn along a curve or packed into other geometry.
 - `Text::end_frame(&self)`: Drops cached layouts not used since the last call; the runtime calls this once per frame.
 
 ### src/theme.rs
 
-- `struct Theme`: The colors widgets draw with.
+- `struct Theme`: The colors, type and corners widgets draw with.
 - `Theme::dark() -> Theme`: A dark counterpart to the default light theme.
 - `Theme::from_colors(background: Color, surface: Color, ink: Color, accent: Color) -> Theme`: A theme from its four main colors, light or dark, with the rest worked out from them so text and control edges stay readable on both grounds.
+- `struct TextStyle`: A text size with its line height.
+- `struct TextSizes`: The text sizes of a theme; [`tokens::text`] by default.
+- `TextSizes::style(&self, size: TextSize) -> TextStyle`: The font size and line height of `size`.
+- `enum TextSize`: How large text is: a fixed size or one of the theme's.
+- `struct Radii`: The corner radii of a theme; [`tokens::radius`] by default.
+- `enum Rounding`: How round a box's corners are: a fixed [`Radius`] or one of the theme's.
+- `struct Shadows`: The shadows of a theme.
+- `enum Elevation`: How far a box seems to float: one of the theme's shadows or a fixed one.
 - `enum Role`: A [`Theme`] color by name, resolved where the widget is painted.
+- `Theme::round(&self, r: impl Into<Rounding>) -> Radius`: The corners this theme gives `r`.
+- `Theme::elevate(&self, e: impl Into<Elevation>) -> Shadow`: The shadow this theme gives `e`.
 - `Theme::color(&self, role: Role) -> Color`: The color this theme gives `role`.
 - `enum Ink`: What a widget paints with: a fixed color, a theme role, or whatever contrasts with the button or surface around it.
 
@@ -243,6 +265,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Scope::get<T: 'static>(&self) -> Option<&'a T>`: The nearest ancestor-provided `T`.
 - `struct BuildCx<'a>`
 - `struct PaintCx<'a>`
+- `PaintCx::px(&self, size: impl Into<TextSize>) -> f32`: `size` in logical px, in this widget's theme.
 - `PaintCx::scale(&self) -> f32`: Physical pixels per logical px on the display painted to: the window's scale factor times [`App::zoom`](crate::App::zoom); 1 off screen.
 - `PaintCx::with_state<T: Default + 'static, R>(&mut self, f: impl FnOnce(&mut T, &mut Self) -> R) -> R`: `f` with this widget's state and the context together, which `cx.state.get()` can't give: its borrow blocks every `cx` method.
 - `PaintCx::color(&self, ink: impl Into<crate::Ink>) -> Color`: `ink` in this widget's theme.
@@ -254,14 +277,14 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `PaintCx::path_masked(&mut self, path: &Path, mask: &Path, color: Color)`: Fills `path` only where `mask` covers it: the edges stay `path`'s, and `mask` just decides how much shows, e.g. to reveal a shape progressively.
 - `PaintCx::shape(&mut self, shape: &Shape, r: Rect, color: Color)`: `shape` with its view box mapped onto `r`; stored once, so drawing it at any size or every frame is cheap.
 - `PaintCx::glyph_path(&self, font: Font, c: char, size: f32) -> Option<Path>`: Outline of `c` at `size` px, pen at the origin on the baseline.
-- `PaintCx::fill(&mut self, r: Rect, radius: f32, color: Color)`
-- `PaintCx::fill_bordered(&mut self, r: Rect, radius: f32, color: Color, border: f32, border_color: Color)`
-- `PaintCx::shadow(&mut self, r: Rect, radius: f32, s: Shadow)`
-- `PaintCx::image(&mut self, r: Rect, bitmap: &Bitmap, radius: f32, tint: Color)`: `bitmap` stretched over `r`, multiplied by `tint` ([`Color::WHITE`] keeps it as is).
+- `PaintCx::fill(&mut self, r: Rect, radius: impl Into<Rounding>, color: Color)`
+- `PaintCx::fill_bordered(&mut self, r: Rect, radius: impl Into<Rounding>, color: Color, border: f32, border_color: Color)`
+- `PaintCx::shadow(&mut self, r: Rect, radius: impl Into<Rounding>, s: impl Into<Elevation>)`
+- `PaintCx::image(&mut self, r: Rect, bitmap: &Bitmap, radius: impl Into<Rounding>, tint: Color)`: `bitmap` stretched over `r`, multiplied by `tint` ([`Color::WHITE`] keeps it as is).
 - `PaintCx::with_clip<R>(&mut self, r: Rect, f: impl FnOnce(&mut Self) -> R) -> R`: Paints what `f` paints clipped to `r` as well.
-- `PaintCx::truncate<'s>(&self, s: &'s str, font: Font, size: f32, max_width: f32, max_lines: usize) -> Cow<'s, str>`: `s` cut to fit `max_lines` lines of `max_width`, ending in "…" when cut.
-- `PaintCx::measure(&self, s: &str, font: Font, size: f32, max_width: Option<f32>) -> Rc<TextLayout>`: `s` laid out as `text` would draw it, for its `width` and `height`.
-- `PaintCx::text(&mut self, s: &str, font: Font, size: f32, color: Color, max_width: Option<f32>, origin: (f32, f32))`
+- `PaintCx::truncate<'s>(&self, s: &'s str, font: Font, size: impl Into<TextSize>, max_width: f32, max_lines: usize) -> Cow<'s, str>`: `s` cut to fit `max_lines` lines of `max_width`, ending in "…" when cut.
+- `PaintCx::measure(&self, s: &str, font: Font, size: impl Into<TextSize>, max_width: Option<f32>) -> Rc<TextLayout>`: `s` laid out as `text` would draw it, for its `width` and `height`.
+- `PaintCx::text(&mut self, s: &str, font: Font, size: impl Into<TextSize>, color: Color, max_width: Option<f32>, origin: (f32, f32))`
 - `struct EventCx<'a>`
 - `EventCx::with_state<T: Default + 'static, R>(&mut self, f: impl FnOnce(&mut T, &mut Self) -> R) -> R`: `f` with this widget's state and the context together, e.g. to update a drag and `capture` the pointer; `cx.state.get()` can't, as its borrow blocks every `cx` method.
 - `EventCx::hit(&self, x: f32, y: f32) -> bool`
@@ -300,7 +323,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `fn button(child: impl Into<Element>) -> Button`: Tappable box around `child`; `on_click` runs on a release inside it.
 - `Button::on_click(self, f: impl Fn(&mut EventCx) + 'static) -> Self`: Runs on release inside the button, e.g. to `update` local state.
 - `Button::color(self, c: impl Into<Ink>) -> Self`: Background color; [`Role::Accent`] by default.
-- `Button::radius(self, r: f32) -> Self`: Corner radius, logical px; 8 by default.
+- `Button::radius(self, r: impl Into<Rounding>) -> Self`: Corners, as [`Container::radius`](super::Container::radius) takes them; [`Rounding::Medium`] by default.
 - `Button::flat(self) -> Self`: No drop shadow; it keeps the accent fill and centres its child.
 - `Button::list_item(self) -> Self`: A row of a list: no shadow, the surface color so only hover and press show, ink-colored text, as wide as its parent with the child stretched across it, e.g. `button(row([name.grow(1.0), value])).list_item()`.
 - `Button::enabled(self, on: bool) -> Self`: When false the button is dimmed and ignores input; it keeps its size.
@@ -321,10 +344,10 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Container::child(self, c: impl Into<Element>) -> Self`: Appends `c` after the existing children.
 - `Container::bg(self, c: impl Into<Ink>) -> Self`: Background fill; transparent by default.
 - `Container::content(self, c: impl Into<Ink>) -> Self`: Default color of the text and icons inside, to contrast with `bg`.
-- `Container::radius(self, r: f32) -> Self`: Corner radius of the background and border, logical px.
+- `Container::radius(self, r: impl Into<Rounding>) -> Self`: Corners of the background and border: px for all four, four numbers clockwise from the top left, or a [`Rounding`] of the theme.
 - `Container::pulse(self, period: Duration) -> Self`: Fades the background and border 1 → 0.3 → 1 once every `period`, for as long as the box is shown, e.g. a status dot that needs attention.
 - `Container::border(self, width: f32, c: impl Into<Ink>) -> Self`: Border `width` logical px wide, drawn inside the box.
-- `Container::shadow(self, s: Shadow) -> Self`: Drop shadow under the background, following its `radius`.
+- `Container::shadow(self, s: impl Into<Elevation>) -> Self`: Drop shadow under the background, following its `radius`: a [`Shadow`](crate::Shadow) or an [`Elevation`] of the theme.
 
 ### src/widgets/icon.rs
 
@@ -341,7 +364,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 
 - `struct Image`: A bitmap built by [`image`]; see there.
 - `fn image(bitmap: Bitmap) -> Image`: `bitmap` stretched over the widget's box.
-- `Image::radius(self, r: f32) -> Self`: Rounds the image's corners, logical px.
+- `Image::radius(self, r: impl Into<Rounding>) -> Self`: Rounds the image's corners, all alike or each its own.
 - `Image::tint(self, c: Color) -> Self`: Multiplies every pixel; `Color::WHITE.alpha(a)` fades the image.
 
 ### src/widgets/label.rs
@@ -349,7 +372,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `struct Label`: A run of text built by [`text`]; see there.
 - `fn text(s: impl Into<String>) -> Label`: A run of text, wrapped at spaces to the available width unless held to a few lines by [`Label::max_lines`] (one for a table cell).
 - `Label::font(self, f: Font) -> Self`: [`Font::DEFAULT`] unless set.
-- `Label::size(self, s: f32) -> Self`: Font size, logical px; 16 by default.
+- `Label::size(self, s: impl Into<TextSize>) -> Self`: Font size, logical px or one of the theme's; [`TextSize::Body`] by default.
 - `Label::color(self, c: impl Into<Ink>) -> Self`: Text color; by default the content color of the enclosing container or button.
 - `Label::emphasized(self, on: bool) -> Self`: Morphs the glyphs to bold while `on`, e.g. for the focused item.
 - `Label::center(self) -> Self`: Keeps a one-line label centered on its box while [`Label::emphasized`] widens it, e.g. in a centered tab; by default it keeps its start.
@@ -542,7 +565,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `TextInput::on_submit(self, f: impl Fn(&mut EventCx) + 'static) -> Self`: Called on Enter while the field is focused.
 - `TextInput::placeholder(self, s: impl Into<String>) -> Self`: Hint shown in [`Role::Muted`] while the value is empty.
 - `TextInput::font(self, f: Font) -> Self`: [`Font::DEFAULT`] unless set.
-- `TextInput::size(self, s: f32) -> Self`: Font size, logical px; 16 by default.
+- `TextInput::size(self, s: impl Into<TextSize>) -> Self`: Font size, logical px or one of the theme's; [`TextSize::Body`] by default.
 - `TextInput::color(self, c: impl Into<Ink>) -> Self`: Text color; [`Role::Ink`] by default.
 - `TextInput::accent(self, c: impl Into<Ink>) -> Self`: Color of the caret, selection and focused border; [`Role::Accent`] by default.
 - `TextInput::password(self) -> Self`: Shows a dot per char and doesn't copy.

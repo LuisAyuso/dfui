@@ -13,7 +13,7 @@ use web_time::Instant;
 
 use super::scroll::{ScrollState, drag_scroll};
 use super::{Styled, column};
-use crate::anim::ease;
+use crate::anim::{self, ease};
 use crate::model::ListModel;
 use crate::runtime::task;
 use crate::widget::{BuildCx, Element, Event, EventCx, PaintCx, Placement, State, Widget};
@@ -100,14 +100,12 @@ struct Anim {
 
 impl Anim {
     fn at(&self, now: Instant) -> (f32, f32) {
-        let t = (now.saturating_duration_since(self.since).as_secs_f32() / MOTION.as_secs_f32())
-            .min(1.0);
-        let e = ease::in_out_cubic(t);
+        let e = ease::in_out_cubic(anim::progress(self.since, now, MOTION));
         let mix = |a: f32, b: f32| a + (b - a) * e;
         (mix(self.from.0, self.to.0), mix(self.from.1, self.to.1))
     }
     fn running(&self, now: Instant) -> bool {
-        now < self.since + MOTION
+        anim::progress(self.since, now, MOTION) < 1.0
     }
 }
 
@@ -261,7 +259,7 @@ impl List {
         }
         s.anims.retain(|_, a| a.running(now));
         s.ghosts
-            .retain(|g| now < g.since + MOTION && !index.contains_key(&g.key));
+            .retain(|g| anim::progress(g.since, now, MOTION) < 1.0 && !index.contains_key(&g.key));
         let ghosts: IdSet = s.ghosts.iter().map(|g| g.key).collect();
         s.heights
             .borrow_mut()
@@ -526,7 +524,10 @@ impl Widget for List {
         let n = self.rows.len();
         let short =
             (s.built.start > 0 && top > -vh / 2.0) || (s.built.end < n && bottom < 1.5 * vh);
-        let expired = s.ghosts.iter().any(|g| now >= g.since + MOTION);
+        let expired = s
+            .ghosts
+            .iter()
+            .any(|g| anim::progress(g.since, now, MOTION) >= 1.0);
         let flinging = s.scroll.drag.flinging();
         if short || expired {
             cx.request_rebuild();

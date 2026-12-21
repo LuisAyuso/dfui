@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use web_time::Instant;
 
-use crate::anim::ease;
-use crate::render::{Color, Rect, Scene};
+use crate::anim::{self, ease};
+use crate::render::{Color, Radius, Rect, Scene};
 
 /// Stroke width, logical px.
 const WIDTH: f32 = 2.5;
@@ -18,11 +18,11 @@ const EASE: fn(f32) -> f32 = ease::out_cubic;
 /// Opacity at rest; the ring fades in from 0 when focus first appears.
 const ALPHA: f32 = 1.0;
 
-/// A box and its corner radius.
+/// A box and its corners.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Outline {
     pub rect: Rect,
-    pub radius: f32,
+    pub radius: Radius,
 }
 
 impl Outline {
@@ -35,7 +35,7 @@ impl Outline {
                 l(a.rect.w, b.rect.w),
                 l(a.rect.h, b.rect.h),
             ),
-            radius: l(a.radius, b.radius),
+            radius: std::array::from_fn(|i| l(a.radius.array()[i], b.radius.array()[i])).into(),
         }
     }
 
@@ -43,7 +43,9 @@ impl Outline {
     fn round(self) -> Outline {
         let max = self.rect.w.min(self.rect.h) / 2.0;
         Outline {
-            radius: self.radius.clamp(0.0, max.max(0.0)),
+            radius: (self.radius.array())
+                .map(|r| r.clamp(0.0, max.max(0.0)))
+                .into(),
             ..self
         }
     }
@@ -80,12 +82,7 @@ impl Ring {
             self.shown = None;
             return false;
         };
-        let t = self
-            .start
-            .map_or(1.0, |s| {
-                now.saturating_duration_since(s).as_secs_f32() / GLIDE.as_secs_f32()
-            })
-            .min(1.0);
+        let t = (self.start).map_or(1.0, |s| anim::progress(s, now, GLIDE));
         let e = EASE(t);
         let (at, alpha) = match self.from {
             Some(from) => (Outline::lerp(from, to, e), ALPHA),
@@ -96,7 +93,7 @@ impl Ring {
         let r = at.rect;
         scene.shape(
             Rect::new(r.x - out, r.y - out, r.w + 2.0 * out, r.h + 2.0 * out),
-            at.radius + out,
+            at.radius.inset(-out),
             Color::TRANSPARENT,
             WIDTH,
             color.alpha(alpha),
@@ -113,7 +110,7 @@ mod tests {
     fn outline(x: f32) -> Outline {
         Outline {
             rect: Rect::new(x, 0.0, 10.0, 10.0),
-            radius: 2.0,
+            radius: 2.0.into(),
         }
     }
 

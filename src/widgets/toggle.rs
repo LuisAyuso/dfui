@@ -1,3 +1,5 @@
+use crate::theme::Elevation;
+use crate::theme::Rounding;
 use crate::tokens;
 use std::time::Duration;
 
@@ -7,7 +9,7 @@ use super::Styled;
 use super::button::Tap;
 use crate::anim::{Animated, Lerp, ease};
 use crate::icons;
-use crate::render::{Color, Rect, Shadow};
+use crate::render::Rect;
 use crate::theme::{Ink, Role};
 use crate::widget::{Element, Event, EventCx, Focus, OnChange, PaintCx, Widget};
 
@@ -75,7 +77,7 @@ impl Widget for Toggle {
     fn focus(&self) -> Option<Focus> {
         let keyboard = None;
         self.on_change.is_some().then_some(Focus {
-            radius: tokens::radius::PILL,
+            radius: tokens::radius::PILL.into(),
             keyboard,
         })
     }
@@ -98,12 +100,7 @@ impl Widget for Toggle {
         );
         let d = r.h - 6.0;
         let thumb = Rect::new(r.x + 3.0 + t * (r.w - d - 6.0), r.y + 3.0, d, d);
-        let sh = Shadow {
-            color: Color::BLACK.alpha(0.2),
-            offset: (0.0, 1.0),
-            blur: 2.0,
-        };
-        cx.shadow(thumb, d / 2.0, sh);
+        cx.shadow(thumb, d / 2.0, Elevation::Low);
         cx.fill(thumb, d / 2.0, cx.theme.surface);
     }
     fn event(&self, ev: &Event, cx: &mut EventCx) {
@@ -181,7 +178,7 @@ impl Styled for Checkbox {
 impl Widget for Checkbox {
     fn focus(&self) -> Option<Focus> {
         self.on_change.is_some().then_some(Focus {
-            radius: tokens::radius::SMALL,
+            radius: Rounding::Small,
             keyboard: None,
         })
     }
@@ -206,13 +203,7 @@ impl Widget for Checkbox {
         }
         let accent = cx.color(self.accent);
         let border = cx.theme.outline.lerp(accent, t);
-        cx.fill_bordered(
-            r,
-            tokens::radius::SMALL,
-            accent.alpha(accent.a * t),
-            2.0,
-            border,
-        );
+        cx.fill_bordered(r, Rounding::Small, accent.alpha(accent.a * t), 2.0, border);
         if t > 0.0 {
             let ink = cx.color(Role::OnAccent);
             let inset = Rect::new(r.x + 2.0, r.y + 2.0, r.w - 4.0, r.h - 4.0);

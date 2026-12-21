@@ -185,6 +185,75 @@ pub struct Pixels {
     pub rgba: Vec<u8>,
 }
 
+/// The radius of each corner of a box, logical px. One number rounds all four
+/// alike: `Radius::all(8.0)`, or `8.0` where a widget takes a radius. Drawn
+/// at most half the box's shorter side.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Radius {
+    /// Top left.
+    pub top_left: f32,
+    /// Top right.
+    pub top_right: f32,
+    /// Bottom right.
+    pub bottom_right: f32,
+    /// Bottom left.
+    pub bottom_left: f32,
+}
+
+impl Radius {
+    /// The same radius at every corner.
+    pub const fn all(r: f32) -> Radius {
+        Radius::new(r, r, r, r)
+    }
+
+    /// Clockwise from the top left, as in CSS.
+    pub const fn new(top_left: f32, top_right: f32, bottom_right: f32, bottom_left: f32) -> Radius {
+        Radius {
+            top_left,
+            top_right,
+            bottom_right,
+            bottom_left,
+        }
+    }
+
+    /// Only the top corners round, e.g. a sheet on the bottom edge.
+    pub const fn top(r: f32) -> Radius {
+        Radius::new(r, r, 0.0, 0.0)
+    }
+
+    /// Only the bottom corners round.
+    pub const fn bottom(r: f32) -> Radius {
+        Radius::new(0.0, 0.0, r, r)
+    }
+
+    /// The corners of a box `by` px inside this one, so the two curves run
+    /// parallel; negative for one outside.
+    pub fn inset(self, by: f32) -> Radius {
+        self.array().map(|r| (r - by).max(0.0)).into()
+    }
+
+    pub(crate) fn array(self) -> [f32; 4] {
+        [
+            self.top_left,
+            self.top_right,
+            self.bottom_right,
+            self.bottom_left,
+        ]
+    }
+}
+
+impl From<f32> for Radius {
+    fn from(r: f32) -> Self {
+        Radius::all(r)
+    }
+}
+
+impl From<[f32; 4]> for Radius {
+    fn from([a, b, c, d]: [f32; 4]) -> Self {
+        Radius::new(a, b, c, d)
+    }
+}
+
 #[cfg(test)]
 impl Pixels {
     pub(super) fn pixel(&self, x: u32, y: u32) -> [u8; 4] {
@@ -279,7 +348,7 @@ impl Bitmap {
 }
 
 /// A soft shadow: the shape's box moved by `offset`, its edge faded over `blur`.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Shadow {
     /// Color at the shadow's darkest, inside the box.
     pub color: Color,

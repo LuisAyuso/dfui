@@ -1,4 +1,4 @@
-use crate::tokens;
+use crate::theme::{Rounding, TextSize};
 use std::borrow::Cow;
 use std::ops::Range;
 use std::time::Duration;
@@ -37,7 +37,7 @@ pub struct TextInput {
     value: String,
     placeholder: String,
     font: Font,
-    size: f32,
+    size: TextSize,
     color: Ink,
     accent: Ink,
     keyboard: Keyboard,
@@ -53,7 +53,7 @@ pub fn text_input(value: impl Into<String>) -> TextInput {
         value: value.into(),
         placeholder: String::new(),
         font: Font::DEFAULT,
-        size: tokens::text::BODY,
+        size: TextSize::Body,
         color: Role::Ink.into(),
         accent: Role::Accent.into(),
         keyboard: Keyboard::Text,
@@ -96,9 +96,9 @@ impl TextInput {
         self.font = f;
         self
     }
-    /// Font size, logical px; 16 by default.
-    pub fn size(mut self, s: f32) -> Self {
-        self.size = s;
+    /// Font size, logical px or one of the theme's; [`TextSize::Body`] by default.
+    pub fn size(mut self, s: impl Into<TextSize>) -> Self {
+        self.size = s.into();
         self
     }
     /// Text color; [`Role::Ink`] by default.
@@ -150,7 +150,7 @@ impl TextInput {
 
     /// Caret stops and the horizontal shift that keeps the caret in view.
     fn stops(&self, text: &Text, caret: usize, width: f32) -> (Vec<f32>, f32) {
-        let stops = text.caret_stops(&self.shown(), self.font, self.size);
+        let stops = text.caret_stops(&self.shown(), self.font, text.px(self.size));
         let shift = (stops[caret] + 2.0 - width).max(0.0);
         (stops, shift)
     }
@@ -213,7 +213,7 @@ impl Widget for TextInput {
     fn focus(&self) -> Option<Focus> {
         let keyboard = Some(self.keyboard);
         self.on_change.is_some().then_some(Focus {
-            radius: tokens::radius::MEDIUM,
+            radius: Rounding::Medium,
             keyboard,
         })
     }
@@ -221,7 +221,7 @@ impl Widget for TextInput {
         self.style.clone()
     }
     fn measure_key(&self) -> u64 {
-        crate::idmap::hash((self.font, self.size.to_bits()))
+        crate::idmap::hash((self.font, self.size))
     }
     fn measure(
         &self,
@@ -244,7 +244,7 @@ impl Widget for TextInput {
         } else {
             (1.0, cx.theme.outline)
         };
-        cx.fill_bordered(r, tokens::radius::MEDIUM, cx.theme.surface, bw, bc);
+        cx.fill_bordered(r, Rounding::Medium, cx.theme.surface, bw, bc);
 
         let c = self.content(r);
         let (caret, anchor) = self.caret(cx.state.get::<Caret>());

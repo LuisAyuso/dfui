@@ -27,13 +27,14 @@ additive.
       `tap(x, y)` with device-like insets, a way to save `Pixels` as PNG,
       and a clock widgets can read (a long-press test sleeps in real time).
 - [ ] Images: fit modes (`image(..).fit(..)`: contain, cover, fit width or
-      height each needed a custom widget), a placeholder, mipmaps (apps
-      downscale covers themselves), a decode thread pool.
+      height each needed a custom widget). Decoding stays out of core: a
+      crate in `libs/` could decode on a thread pool, show a placeholder and
+      make mipmaps (apps downscale covers themselves).
 - [ ] Numeric input: `Keyboard::Number` shows digits but doesn't filter or
       cap length. `number_input` follow-ups: clamp on blur too (only Enter
       now), step with Up/Down or drag like egui's `DragValue`, decimals.
-- [ ] `tabs`/`segmented`: label font and size are fixed; tab bars can't
-      scroll when their labels don't fit (`segmented.rs`).
+- [ ] `tabs`: a tab bar can't scroll when its labels don't fit
+      (`segmented.rs`).
 - [ ] List row: title, subtitle, trailing actions.
 - [ ] Striped grid of plain rows: `table` needs a `Keyed` model; a
       `grid(rows)` with column widths and a highlighted row would do for
@@ -44,9 +45,9 @@ additive.
 - [ ] An animated offset/translate for a widget: a side panel slides by
       returning its offset from `Widget::scroll` and calling
       `request_placement`.
-- [ ] Text metrics from `PaintCx`: it has `glyph_path` but no way to the
-      shared `Text` (an app kept its own `Text::default()` for
-      `glyph_paths` and `line_height`), and no font ascent.
+- [ ] Text metrics from `PaintCx`: sizes and line heights follow the theme
+      (`cx.text(.., TextSize::Body, ..)`), but there is no font ascent and no
+      `glyph_paths` (an app kept its own `Text::default()` for it).
 - [ ] Word positions of a wrapped layout: `TextLayout::glyphs` is private, so
       an app re-implemented the greedy wrap, measuring at 1000 px because
       `layout` rounds widths up to whole px.
@@ -108,8 +109,6 @@ Not planned for a release yet, by topic.
 
 - [ ] Text input: desktop IME composition, multi-line, keyboard-aware insets
       on Android, Android system clipboard and touch selection handles.
-- [ ] `Label::emphasized` morphs only the bundled DejaVu; other regular/bold
-      pairs switch font halfway (an app morphed Noto Serif itself with `Morph`).
 - [ ] Bidi (unicode-bidi): mixed-direction lines come out in logical order.
 - [ ] Fallback chains beyond the default font (emoji, CJK), system fonts.
 - [ ] Line breaking beyond spaces (long words/URLs).
@@ -146,10 +145,11 @@ From `docs/design-rules.md`, measured with `cargo test -p dfui audit --
 - [ ] No control but `icon_button` reaches 44 (HIG) and none reaches
       Material's 48. A density setting would give touch platforms larger
       targets than pointer ones.
-- [ ] Follow the system's reduce-motion setting, scaling `tokens::motion`
+- [ ] Follow the system's reduce-motion setting with `Theme::motion`
       (Android `ANIMATOR_DURATION_SCALE`, `prefers-reduced-motion` on web).
-- [ ] Line heights per text size in `tokens::text`, and apps' own text on the
-      scale (the demo still uses literal sizes).
+- [ ] Default line heights on the 4 px grid (`TextSizes` can hold them; the
+      defaults keep the font's), and apps' own text on the scale (the demo
+      still uses literal sizes).
 - [ ] The audit asserts target size, control height, tokens and
       containment; contrast and type rules join it as they are fixed.
 
@@ -164,9 +164,6 @@ From `docs/design-rules.md`, measured with `cargo test -p dfui audit --
 
 ## Android and platform
 
-- [ ] A writable app directory: two apps took
-      `AndroidApp::internal_data_path` and an XDG fallback or the working
-      directory on the desktop by hand. A `dfui::data_dir()`.
 - [ ] Android app scaffold: each app copies the `cdylib` crate type,
       `android_main` with `android_logger`, the INTERNET permission and the
       icon resources, and has to know cargo-apk needs `--lib` next to a
@@ -322,6 +319,8 @@ Kept so they aren't redone.
       `.max_lines(1)` (`text_in_a_short_row` golden).
 - [x] dfui stays free of an SVG parser: `tools/svg2path` converts icons,
       strokes included, into assets `Shape::from_bytes` loads.
+- [x] Rejected: a `dfui::data_dir()`. dfui is a UI library, not an app
+      framework; where an app keeps its files is the app's business.
 - [x] `Event`, `Key` and `Keyboard` are `#[non_exhaustive]`; `taffy` stays
       re-exported (`Widget` speaks its `Style`), so a `taffy` upgrade is a
       dfui breaking change.

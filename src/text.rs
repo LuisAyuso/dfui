@@ -13,12 +13,20 @@ use unicode_segmentation::UnicodeSegmentation;
 use crate::outline::{Block, Outlines};
 use crate::path::{Path, Point, Quad, Shape};
 use crate::render::{Color, Rect, Scene};
+use crate::theme::{TextSize, TextSizes, TextStyle};
+
+/// The part of a theme that text is measured with.
+pub(crate) type Type = (Fonts, TextSizes);
 
 /// TrueType/OpenType font data. Fonts are told apart by address, so keep each
 /// one in a `static`; it is parsed on first use, and data that doesn't parse
 /// draws in the default font.
 #[derive(Clone, Copy)]
 pub struct Font(pub &'static [u8]);
+
+// Names without font data of their own: [`Fonts`] says what they draw.
+static ITALIC: [u8; 1] = *b"i";
+static BOLD_ITALIC: [u8; 1] = *b"I";
 
 // The bytes themselves are statics: only a reference to a static item has
 // one address in every crate; a const's data is copied per crate using it.
@@ -28,10 +36,83 @@ static DEJAVU_BOLD: [u8; include_bytes!("../assets/DejaVuSans-Bold.ttf").len()] 
     *include_bytes!("../assets/DejaVuSans-Bold.ttf");
 
 impl Font {
-    /// Bundled DejaVu Sans; also the fallback for chars a font lacks.
+    /// The theme's regular font, bundled DejaVu Sans unless its [`Fonts`] say
+    /// otherwise. DejaVu is also the fallback for chars a font lacks.
     pub const DEFAULT: Font = Font(&DEJAVU);
-    /// Bundled DejaVu Sans Bold.
+    /// The theme's bold font, bundled DejaVu Sans Bold by default.
     pub const BOLD: Font = Font(&DEJAVU_BOLD);
+    /// The theme's italic; its regular font slanted by default.
+    pub const ITALIC: Font = Font(&ITALIC);
+    /// The theme's bold italic; its bold font slanted by default.
+    pub const BOLD_ITALIC: Font = Font(&BOLD_ITALIC);
+
+    /// The heavier one of the same style, for the fonts a theme names.
+    pub(crate) fn bolder(self) -> Option<Font> {
+        [
+            (Font::DEFAULT, Font::BOLD),
+            (Font::ITALIC, Font::BOLD_ITALIC),
+        ]
+        .into_iter()
+        .find_map(|(f, b)| (f == self).then_some(b))
+    }
+}
+
+impl PartialEq for Font {
+    fn eq(&self, o: &Font) -> bool {
+        std::ptr::eq(self.0.as_ptr(), o.0.as_ptr())
+    }
+}
+
+impl Eq for Font {}
+
+impl std::fmt::Debug for Font {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Font({:p})", self.0.as_ptr())
+    }
+}
+
+/// The typeface behind [`Font::DEFAULT`], [`Font::BOLD`] and the italics.
+/// Set it in [`Theme::fonts`](crate::Theme::fonts), or `provide` one to give
+/// a subtree its own and keep its colors.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Fonts {
+    /// [`Font::DEFAULT`].
+    pub regular: Font,
+    /// [`Font::BOLD`], best of the same family: pressed labels, tabs and
+    /// `wait_text` morph between the two.
+    pub bold: Font,
+    /// [`Font::ITALIC`]; `None` slants `regular`.
+    pub italic: Option<Font>,
+    /// [`Font::BOLD_ITALIC`]; `None` slants `bold`.
+    pub bold_italic: Option<Font>,
+}
+
+impl Fonts {
+    /// A family without its own italics: they are slanted from these two.
+    pub const fn new(regular: Font, bold: Font) -> Fonts {
+        Fonts {
+            regular,
+            bold,
+            italic: None,
+            bold_italic: None,
+        }
+    }
+}
+
+impl Default for Fonts {
+    fn default() -> Self {
+        Fonts::new(Font::DEFAULT, Font::BOLD)
+    }
+}
+
+/// Rightward lean of a slanted font per unit of height, about 11°.
+const SLANT: f32 = 0.2;
+
+/// A parsed font, upright or slanted.
+struct Loaded {
+    data: *const u8,
+    slant: f32,
+    face: Face,
 }
 
 impl Hash for Font {
@@ -105,9 +186,13 @@ struct Cached {
 
 /// Fonts plus lazily-built glyph outlines, rendered analytically on the GPU.
 pub struct Text {
-    /// Parsed fonts by first use, keyed by data address; index 0 is
-    /// [`Font::DEFAULT`].
-    faces: RefCell<Vec<(*const u8, Face)>>,
+    /// Parsed fonts by first use; index 0 is bundled DejaVu Sans.
+    faces: RefCell<Vec<Loaded>>,
+    /// The fonts of the node being measured, painted or sent an event, and
+    /// their faces: regular, bold, italic, bold italic.
+    fonts: Cell<(Fonts, [FaceId; 4])>,
+    /// The sizes of that node's theme.
+    sizes: Cell<TextSizes>,
     /// Shape plans are costly to build; one per font, script and direction.
     plans: RefCell<Vec<(FaceId, Rc<ShapePlan>)>>,
     buffer: RefCell<Option<Buffer>>,
@@ -129,6 +214,8 @@ impl Default for Text {
     fn default() -> Self {
         let t = Text {
             faces: RefCell::default(),
+            fonts: Cell::new((Fonts::default(), [0; 4])),
+            sizes: Cell::default(),
             plans: RefCell::default(),
             buffer: RefCell::default(),
             words: RefCell::default(),
@@ -138,7 +225,7 @@ impl Default for Text {
             layouts: RefCell::default(),
             outlines: Outlines::default(),
         };
-        t.face_id(Font::DEFAULT);
+        t.resolve(Fonts::default());
         t
     }
 }
@@ -177,30 +264,80 @@ impl Text {
         });
     }
 
-    fn face_id(&self, font: Font) -> FaceId {
-        let ptr = font.0.as_ptr();
+    /// `size` in logical px, by the theme of the widget being measured,
+    /// painted or sent an event.
+    pub fn px(&self, size: TextSize) -> f32 {
+        self.sizes.get().style(size).size
+    }
+
+    /// What the named fonts and sizes mean from here on.
+    pub(crate) fn use_type(&self, (fonts, sizes): Type) {
+        self.sizes.set(sizes);
+        self.use_fonts(fonts);
+    }
+
+    fn use_fonts(&self, f: Fonts) {
+        if self.fonts.get().0 != f {
+            self.resolve(f);
+        }
+    }
+
+    fn resolve(&self, f: Fonts) {
+        let slanted = |own: Option<Font>, from: Font| match own {
+            Some(f) => self.load(f, 0.0),
+            None => self.load(from, SLANT),
+        };
+        let faces = [
+            self.load(f.regular, 0.0),
+            self.load(f.bold, 0.0),
+            slanted(f.italic, f.regular),
+            slanted(f.bold_italic, f.bold),
+        ];
+        self.fonts.set((f, faces));
+    }
+
+    pub(crate) fn face_id(&self, font: Font) -> FaceId {
+        let named = [Font::DEFAULT, Font::BOLD, Font::ITALIC, Font::BOLD_ITALIC];
+        match named.iter().position(|&n| n == font) {
+            Some(i) => self.fonts.get().1[i],
+            None => self.load(font, 0.0),
+        }
+    }
+
+    fn load(&self, font: Font, slant: f32) -> FaceId {
+        let data = font.0.as_ptr();
         let mut faces = self.faces.borrow_mut();
-        if let Some(i) = faces.iter().position(|(p, _)| *p == ptr) {
+        if let Some(i) = (faces.iter()).position(|f| f.data == data && f.slant == slant) {
             return i;
         }
         let face = Face::new(font.0, 0).unwrap_or_else(|| {
             log::warn!("invalid font data, using the default font");
-            faces[0].1.clone()
+            faces[0].face.clone()
         });
-        faces.push((ptr, face));
+        faces.push(Loaded { data, slant, face });
         faces.len() - 1
     }
 
     /// Baseline below the top of a line.
-    pub(crate) fn ascent(&self, font: Font, size: f32) -> f32 {
-        let id = self.face_id(font);
-        line_box(&self.faces.borrow()[id].1, size).0
+    pub(crate) fn ascent(&self, font: Font, size: impl Into<TextSize>) -> f32 {
+        self.line(self.face_id(font), self.style(size)).0
     }
 
-    pub fn line_height(&self, font: Font, size: f32) -> f32 {
-        let id = self.face_id(font);
-        let (a, d, g) = line_box(&self.faces.borrow()[id].1, size);
-        a + d + g
+    /// Height of one line, logical px.
+    pub fn line_height(&self, font: Font, size: impl Into<TextSize>) -> f32 {
+        self.line(self.face_id(font), self.style(size)).1
+    }
+
+    fn style(&self, size: impl Into<TextSize>) -> TextStyle {
+        self.sizes.get().style(size.into())
+    }
+
+    /// Baseline below the top of a line, and the line's height.
+    fn line(&self, face: FaceId, style: TextStyle) -> (f32, f32) {
+        let (a, d, g) = line_box(&self.faces.borrow()[face].face, style.size);
+        let own = a + d + g;
+        let height = style.line.unwrap_or(own);
+        (a + (height - own) / 2.0, height)
     }
 
     /// `s` cut to fit `max_lines` lines of `max_width`, ending in "…" when
@@ -210,10 +347,11 @@ impl Text {
         &self,
         s: &'a str,
         font: Font,
-        size: f32,
+        size: impl Into<TextSize>,
         max_width: f32,
         max_lines: usize,
     ) -> Cow<'a, str> {
+        let size = size.into();
         // Layout heights are whole lines, rounded up.
         let max_height = self.line_height(font, size) * max_lines as f32 + 1.0;
         let fits = |t: &str| {
@@ -231,7 +369,7 @@ impl Text {
     }
 
     fn space(&self, face: FaceId, size: f32) -> f32 {
-        let f = &self.faces.borrow()[face].1;
+        let f = &self.faces.borrow()[face].face;
         let g = f.charmap().map_unicode(' ').unwrap_or_default();
         f.glyph_metrics().h_advance(g) * size / f.units_per_em() as f32
     }
@@ -284,7 +422,7 @@ impl Text {
         let pick = |c: char| {
             [face, 0]
                 .into_iter()
-                .find(|&f| faces[f].1.charmap().map_unicode(c).is_some())
+                .find(|&f| faces[f].face.charmap().map_unicode(c).is_some())
                 .unwrap_or(face)
         };
         let mut runs: Vec<(FaceId, usize, usize)> = Vec::new();
@@ -298,7 +436,7 @@ impl Text {
         let mut buf = self.buffer.borrow_mut();
         let mut x = 0.0;
         for (f, start, end) in runs {
-            let font = &faces[f].1;
+            let font = &faces[f].face;
             let mut b = buf.take().unwrap_or_default();
             b.push_str(&word[start..end]);
             b.guess_segment_properties();
@@ -347,16 +485,22 @@ impl Text {
 
     /// Greedy word wrap at spaces and explicit newlines; each word is shaped
     /// on its own. No bidi. Cached until a frame passes without it being used.
-    pub fn layout(&self, s: &str, font: Font, size: f32, max_width: Option<f32>) -> Rc<TextLayout> {
-        let face = self.face_id(font);
-        let key = crate::idmap::hash((s, face, size.to_bits(), max_width.map(f32::to_bits)));
+    pub fn layout(
+        &self,
+        s: &str,
+        font: Font,
+        size: impl Into<TextSize>,
+        max_width: Option<f32>,
+    ) -> Rc<TextLayout> {
+        let (face, style) = (self.face_id(font), self.style(size));
+        let key = crate::idmap::hash((s, face, style, max_width.map(f32::to_bits)));
         if let Some(c) = self.layouts.borrow().get(&key)
             && c.text == s
         {
             c.used.set(true);
             return c.layout.clone();
         }
-        let layout = Rc::new(self.shape(s, face, size, max_width));
+        let layout = Rc::new(self.shape(s, face, style, max_width));
         self.layouts.borrow_mut().insert(
             key,
             Cached {
@@ -375,9 +519,9 @@ impl Text {
         let faces = self.faces.borrow();
         let (f, id) = [face, 0]
             .into_iter()
-            .find_map(|f| Some((f, faces[f].1.charmap().map_unicode(c)?)))?;
+            .find_map(|f| Some((f, faces[f].face.charmap().map_unicode(c)?)))?;
         Some(scaled(
-            crate::outline::contours(&faces[f].1, id)?,
+            crate::outline::contours(&faces[f].face, id, faces[f].slant)?,
             size,
             [0.0; 2],
         ))
@@ -390,7 +534,10 @@ impl Text {
     pub fn glyph_paths(&self, s: &str, font: Font, size: f32) -> Vec<Path> {
         let layout = self.layout(s, font, size, None);
         let faces = self.faces.borrow();
-        let outline = |g: &PositionedGlyph| crate::outline::contours(&faces[g.face].1, g.id);
+        let outline = |g: &PositionedGlyph| {
+            let f = &faces[g.face];
+            crate::outline::contours(&f.face, g.id, f.slant)
+        };
         (layout.glyphs.iter())
             .filter_map(|g| Some(scaled(outline(g)?, size, [g.x, g.y])))
             .collect()
@@ -404,9 +551,8 @@ impl Text {
             .retain(|_, c| c.used.replace(false));
     }
 
-    fn shape(&self, s: &str, face: FaceId, size: f32, max_width: Option<f32>) -> TextLayout {
-        let (ascent, descent, gap) = line_box(&self.faces.borrow()[face].1, size);
-        let lh = ascent + descent + gap;
+    fn shape(&self, s: &str, face: FaceId, style: TextStyle, max_width: Option<f32>) -> TextLayout {
+        let ((ascent, lh), size) = (self.line(face, style), style.size);
         let space = self.space(face, size);
         let max = max_width.unwrap_or(f32::INFINITY);
         let (mut glyphs, mut clusters) = (Vec::new(), Vec::new());
@@ -474,22 +620,24 @@ impl Text {
         &mut self,
         s: &str,
         font: Font,
-        size: f32,
+        size: impl Into<TextSize>,
         max_width: Option<f32>,
         origin: (f32, f32),
         color: Color,
         clip: Rect,
         scene: &mut Scene,
     ) {
+        let size = size.into();
+        let px = self.px(size);
         for g in &self.layout(s, font, size, max_width).glyphs {
             let Some(gl) = self.glyph(g.face, g.id) else {
                 continue;
             };
             let r = Rect::new(
-                origin.0 + g.x + gl.plane.x * size,
-                origin.1 + g.y + gl.plane.y * size,
-                gl.plane.w * size,
-                gl.plane.h * size,
+                origin.0 + g.x + gl.plane.x * px,
+                origin.1 + g.y + gl.plane.y * px,
+                gl.plane.w * px,
+                gl.plane.h * px,
             );
             scene.glyph(r, gl.em, color, clip, gl.bands, None);
         }
@@ -548,17 +696,15 @@ impl Text {
         if let Some(g) = self.glyphs.get(&(face, id)) {
             return *g;
         }
-        let g = self
-            .outlines
-            .add(&self.faces.get_mut()[face].1, id)
-            .map(|g| {
-                let [x0, y0, x1, y1] = g.bbox;
-                Glyph {
-                    em: [x0, y1, x1, y0],
-                    plane: Rect::new(x0, -y1, x1 - x0, y1 - y0),
-                    bands: [g.header as f32, g.bands_h as f32, g.bands_v as f32],
-                }
-            });
+        let f = &self.faces.get_mut()[face];
+        let g = self.outlines.add(&f.face, id, f.slant).map(|g| {
+            let [x0, y0, x1, y1] = g.bbox;
+            Glyph {
+                em: [x0, y1, x1, y0],
+                plane: Rect::new(x0, -y1, x1 - x0, y1 - y0),
+                bands: [g.header as f32, g.bands_h as f32, g.bands_v as f32],
+            }
+        });
         self.glyphs.insert((face, id), g);
         g
     }
@@ -573,9 +719,10 @@ mod tests {
         static BAD: [u8; 3] = *b"bad";
         let t = Text::default();
         let expected = t.line_height(Font::DEFAULT, 16.0);
+        let before = t.faces.borrow().len();
         assert_eq!(t.line_height(Font(&BAD), 16.0), expected);
         t.line_height(Font(&BAD), 16.0);
-        assert_eq!(t.faces.borrow().len(), 2, "parsed once");
+        assert_eq!(t.faces.borrow().len(), before + 1, "parsed once");
     }
 
     #[test]
@@ -761,6 +908,46 @@ mod tests {
     }
 
     #[test]
+    fn named_fonts_follow_the_fonts_in_use() {
+        let t = Text::default();
+        let width = |f| t.layout("Widths", f, 100.0, None).width;
+        let (regular, bold) = (width(Font::DEFAULT), width(Font::BOLD));
+        assert!(regular < bold);
+        t.use_fonts(Fonts::new(Font::BOLD, Font::DEFAULT));
+        assert_eq!((width(Font::DEFAULT), width(Font::BOLD)), (bold, regular));
+        t.use_fonts(Fonts::default());
+        assert_eq!(width(Font::DEFAULT), regular);
+    }
+
+    #[test]
+    fn a_missing_italic_is_the_regular_one_slanted() {
+        let t = Text::default();
+        let ends = |f| {
+            let p = t.glyph_path(f, 'l', 100.0).unwrap();
+            let pts: Vec<_> = p.contours.into_iter().flatten().map(|q| q[0]).collect();
+            let y = |a: f32, b: f32| a.total_cmp(&b);
+            let top = *pts.iter().min_by(|a, b| y(a[1], b[1])).unwrap();
+            let foot = *pts.iter().max_by(|a, b| y(a[1], b[1])).unwrap();
+            (top, foot)
+        };
+        let ((up, _), (lean, foot)) = (ends(Font::DEFAULT), ends(Font::ITALIC));
+        assert_eq!(up[1], lean[1]);
+        assert!(lean[0] - foot[0] > 10.0, "{lean:?} {foot:?}");
+        let width = |f| t.layout("l", f, 100.0, None).width;
+        assert_eq!(width(Font::DEFAULT), width(Font::ITALIC));
+        for c in t.glyph_path(Font::ITALIC, 'i', 100.0).unwrap().contours {
+            for (i, q) in c.iter().enumerate() {
+                assert_eq!(q[2], c[(i + 1) % c.len()][0], "a gap in the outline");
+            }
+            let top = |q: &Quad| (q[0][1] - q[2][1]).abs() < 1e-3;
+            let leans = |q: &Quad| (q[2][0] - q[0][0]) / (q[0][1] - q[2][1]);
+            for q in c.iter().filter(|q| !top(q)) {
+                assert!((leans(q) - SLANT).abs() < 1e-3, "{q:?}");
+            }
+        }
+    }
+
+    #[test]
     fn missing_chars_fall_back_to_default_font() {
         const BOLD: Font = Font::BOLD;
         let t = Text::default();
@@ -850,5 +1037,29 @@ mod tests {
         assert_eq!(m.at(0.0).contours[0], o.contours[0]);
         let hole = &m.at(1.0).contours[0];
         assert!(hole.iter().flatten().all(|p| p == &hole[0][0]));
+    }
+
+    #[test]
+    fn a_line_height_spaces_lines_and_centers_the_text() {
+        let t = Text::default();
+        let own = t.layout("a\nb", Font::DEFAULT, 16.0, None);
+        t.use_type((
+            Fonts::default(),
+            TextSizes {
+                body: (16.0, 30.0).into(),
+                ..TextSizes::default()
+            },
+        ));
+        let set = t.layout("a\nb", Font::DEFAULT, TextSize::Body, None);
+        assert_eq!((set.width, set.height), (own.width, 60.0));
+        assert!((set.glyphs[1].y - set.glyphs[0].y - 30.0).abs() < 1e-3);
+        let lead = (30.0 - t.line_height(Font::DEFAULT, 16.0)) / 2.0;
+        assert!((set.glyphs[0].y - own.glyphs[0].y - lead).abs() < 1e-3);
+        let cut = t.truncate("a b c", Font::DEFAULT, TextSize::Body, 12.0, 2);
+        assert!(
+            t.layout(&cut, Font::DEFAULT, TextSize::Body, Some(12.0))
+                .height
+                <= 60.0
+        );
     }
 }

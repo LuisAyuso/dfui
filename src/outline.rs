@@ -106,8 +106,8 @@ impl Default for Outlines {
 }
 
 impl Outlines {
-    pub fn add(&mut self, font: &Font, id: GlyphId) -> Option<OutlineGlyph> {
-        let quads = contours(font, id)?.into_iter().flatten().collect();
+    pub fn add(&mut self, font: &Font, id: GlyphId, slant: f32) -> Option<OutlineGlyph> {
+        let quads = contours(font, id, slant)?.into_iter().flatten().collect();
         self.insert(quads, 0.0, false)
     }
 
@@ -292,10 +292,12 @@ fn build(quads: &[Quad], pad: f32, first: u32, header: u32) -> (OutlineGlyph, Ve
     (glyph, bands)
 }
 
-/// A glyph's closed contours in em units, y up.
-pub(crate) fn contours(font: &Font, id: GlyphId) -> Option<Vec<Vec<Quad>>> {
+/// A glyph's closed contours in em units, y up, leaning right by `slant` per
+/// unit of height.
+pub(crate) fn contours(font: &Font, id: GlyphId, slant: f32) -> Option<Vec<Vec<Quad>>> {
     let mut b = Builder {
         em: font.units_per_em() as f32,
+        slant,
         start: [0.0; 2],
         cur: [0.0; 2],
         contours: Vec::new(),
@@ -311,6 +313,7 @@ pub(crate) fn contours(font: &Font, id: GlyphId) -> Option<Vec<Vec<Quad>>> {
 
 struct Builder {
     em: f32,
+    slant: f32,
     start: P,
     cur: P,
     contours: Vec<Vec<Quad>>,
@@ -318,7 +321,7 @@ struct Builder {
 
 impl Builder {
     fn p(&self, x: f32, y: f32) -> P {
-        [x / self.em, y / self.em]
+        [(x + y * self.slant) / self.em, y / self.em]
     }
 
     fn push(&mut self, q: Quad) {
@@ -380,7 +383,8 @@ impl PathSink for Builder {
 
     fn close(&mut self) {
         if self.cur != self.start {
-            self.line_to(self.start[0] * self.em, self.start[1] * self.em);
+            self.push(line(self.cur, self.start));
+            self.cur = self.start;
         }
     }
 }
@@ -469,7 +473,7 @@ mod tests {
         let font = Font::new(&include_bytes!("../assets/DejaVuSans.ttf")[..], 0).unwrap();
         let mut o = Outlines::default();
         let id = font.charmap().map_unicode('O').unwrap();
-        let g = o.add(&font, id).unwrap();
+        let g = o.add(&font, id, 0.0).unwrap();
         let [x0, y0, x1, y1] = g.bbox;
         let (cx, cy) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
         assert_eq!(winding(&o, &g, [cx, cy]), 0, "center of O is the hole");
@@ -510,7 +514,7 @@ mod tests {
             o.transient(quads.clone(), 1.0).unwrap();
         }
         let g = o
-            .add(&font, font.charmap().map_unicode('O').unwrap())
+            .add(&font, font.charmap().map_unicode('O').unwrap(), 0.0)
             .unwrap();
         o.begin_frame();
         let [x0, y0, _, y1] = g.bbox;

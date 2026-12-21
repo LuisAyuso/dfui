@@ -1,3 +1,5 @@
+use crate::render::Radius;
+use crate::theme::Rounding;
 use taffy::{AvailableSpace, Size, Style};
 
 use super::Styled;
@@ -8,7 +10,7 @@ use crate::widget::{Element, PaintCx, Widget};
 /// A bitmap built by [`image`]; see there.
 pub struct Image {
     bitmap: Bitmap,
-    radius: f32,
+    radius: Rounding,
     tint: Color,
     style: Style,
 }
@@ -20,7 +22,7 @@ pub fn image(bitmap: Bitmap) -> Image {
     let aspect = bitmap.width() as f32 / bitmap.height().max(1) as f32;
     Image {
         bitmap,
-        radius: 0.0,
+        radius: Rounding::Fixed(Radius::all(0.0)),
         tint: Color::WHITE,
         style: Style {
             aspect_ratio: Some(aspect),
@@ -30,9 +32,9 @@ pub fn image(bitmap: Bitmap) -> Image {
 }
 
 impl Image {
-    /// Rounds the image's corners, logical px.
-    pub fn radius(mut self, r: f32) -> Self {
-        self.radius = r;
+    /// Rounds the image's corners, all alike or each its own.
+    pub fn radius(mut self, r: impl Into<Rounding>) -> Self {
+        self.radius = r.into();
         self
     }
     /// Multiplies every pixel; `Color::WHITE.alpha(a)` fades the image.
