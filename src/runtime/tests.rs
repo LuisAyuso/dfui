@@ -135,6 +135,58 @@ fn number_input_keeps_out_of_range_drafts_until_valid() {
 }
 
 #[test]
+fn leaving_a_number_input_clamps_the_draft() {
+    let year = |rt: &mut Runtime<Year>| *root::<f64, _>(rt);
+    let mut rt = Runtime::new(Year);
+    rt.viewport = (200.0, 200.0);
+    rt.relayout();
+    let enter = |rt: &mut Runtime<Year>, typed: &str| {
+        rt.dispatch(Event::PointerDown { x: 10.0, y: 10.0 });
+        rt.dispatch(Event::PointerUp { x: 10.0, y: 10.0 });
+        rt.dispatch(Event::Key(Key::SelectAll));
+        rt.dispatch(Event::Text(typed.into()));
+    };
+    let leave = |rt: &mut Runtime<Year>| {
+        rt.dispatch(Event::PointerDown { x: 10.0, y: 190.0 });
+        rt.dispatch(Event::PointerUp { x: 10.0, y: 190.0 });
+    };
+    enter(&mut rt, "3000");
+    assert_eq!(year(&mut rt), 2021.0, "still typing");
+    // Another tap in the field doesn't leave it.
+    rt.dispatch(Event::PointerDown { x: 12.0, y: 10.0 });
+    assert_eq!(year(&mut rt), 2021.0);
+    leave(&mut rt);
+    assert_eq!(year(&mut rt), 2100.0);
+    enter(&mut rt, "x");
+    leave(&mut rt);
+    assert_eq!(year(&mut rt), 2100.0, "no number: back to the last value");
+    enter(&mut rt, "2050");
+    leave(&mut rt);
+    assert_eq!(year(&mut rt), 2050.0);
+}
+
+#[test]
+fn tab_blurs_the_field_it_leaves() {
+    struct Two(Rc<Cell<u32>>);
+    impl App for Two {
+        fn view(&self) -> Element {
+            let n = self.0.clone();
+            let a = text_input("a").on_change(|_, _| {});
+            let b = text_input("b").on_change(|_, _| {});
+            column([a.on_blur(move |_| n.set(n.get() + 1)).into(), b.into()]).into()
+        }
+    }
+    let n = Rc::new(Cell::new(0));
+    let mut rt = Runtime::new(Two(n.clone()));
+    rt.viewport = (200.0, 200.0);
+    rt.relayout();
+    for (step, want) in [0, 1, 1, 2].into_iter().enumerate() {
+        rt.tab(true);
+        assert_eq!(n.get(), want, "after tab {step}");
+    }
+}
+
+#[test]
 fn text_input_types_at_the_end_of_text_it_did_not_write() {
     let mut rt = Runtime::new(Screens);
     rt.viewport = (200.0, 200.0);

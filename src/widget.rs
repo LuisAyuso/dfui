@@ -58,6 +58,9 @@ pub enum Event {
     /// A time this widget asked for with [`EventCx::wake_at`] has come; sent
     /// to that widget only, e.g. to fire a long press.
     Timer,
+    /// Keyboard focus moved off this widget, by a tap elsewhere or Tab; sent
+    /// to that widget only. One that is hidden or removed doesn't get it.
+    Blur,
 }
 
 /// How a widget takes keyboard focus; see [`Widget::focus`].

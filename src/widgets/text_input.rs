@@ -43,6 +43,7 @@ pub struct TextInput {
     keyboard: Keyboard,
     on_change: Option<OnChange<String>>,
     on_submit: Option<Handler>,
+    on_blur: Option<Handler>,
     style: Style,
 }
 
@@ -59,6 +60,7 @@ pub fn text_input(value: impl Into<String>) -> TextInput {
         keyboard: Keyboard::Text,
         on_change: None,
         on_submit: None,
+        on_blur: None,
         style: Style {
             padding: taffy::Rect {
                 left: LengthPercentage::length(12.0),
@@ -84,6 +86,11 @@ impl TextInput {
     /// Called on Enter while the field is focused.
     pub fn on_submit(mut self, f: impl Fn(&mut EventCx) + 'static) -> Self {
         self.on_submit = Some(Box::new(f));
+        self
+    }
+    /// Called when the focus leaves the field, by a tap elsewhere or Tab.
+    pub fn on_blur(mut self, f: impl Fn(&mut EventCx) + 'static) -> Self {
+        self.on_blur = Some(Box::new(f));
         self
     }
     /// Hint shown in [`Role::Muted`] while the value is empty.
@@ -371,6 +378,11 @@ impl Widget for TextInput {
             }
             Event::Key(Key::Enter) => {
                 if let Some(f) = &self.on_submit {
+                    f(cx);
+                }
+            }
+            Event::Blur => {
+                if let Some(f) = &self.on_blur {
                     f(cx);
                 }
             }

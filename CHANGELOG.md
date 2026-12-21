@@ -22,6 +22,10 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 - `spinner` is a filled shape morphing between a circle, a triangle and a
   pentagon instead of a spiral. Its size and color setters are the same.
 - A pressed label that wraps stays regular instead of turning bold.
+- `number_input` clamps a draft out of range when the field is left, not only
+  on Enter, and shows one in the theme's `danger`.
+- `Handle<Overlays>::confirm` draws its `ok` button in `danger`. For a
+  question that destroys nothing, show a `dialog` of your own.
 
 ### Added
 
@@ -52,6 +56,7 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 - `App::fullscreen` is followed as it changes, so an app can switch between
   fullscreen and a window while it runs.
 - `Overlay::fade_in` for overlays that don't slide.
+- `Event::Blur` and `TextInput::on_blur`: the focus left the widget.
 - `wait_text`: a line like "Loading…" with a bold wave running through it.
 
 ## 0.4.2 (2026-12-20)

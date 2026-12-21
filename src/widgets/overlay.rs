@@ -584,7 +584,8 @@ impl Handle<Overlays> {
 }
 
 impl Handle<Overlays> {
-    /// Asks before an action: a dialog with `title`, `body`, Cancel and `ok`.
+    /// Asks before deleting or the like: a dialog with `title`, `body`, Cancel
+    /// and `ok` in [`Role::Danger`].
     /// `on_ok` runs as the dialog closes.
     pub fn confirm(
         self,
@@ -612,6 +613,7 @@ impl Handle<Overlays> {
                             .on_click(move |cx| me.close(cx))
                             .into(),
                         button(text(ok.clone()))
+                            .color(Role::Danger)
                             .flat()
                             .on_click(move |cx| {
                                 me.close(cx);

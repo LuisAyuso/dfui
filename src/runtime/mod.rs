@@ -159,8 +159,8 @@ pub(crate) struct Runtime<A: App> {
     heroes: crate::hero::Heroes,
     /// Times widgets asked for with `wake_at`, by node id.
     timers: Vec<(Instant, u64)>,
-    /// The node an `Event::Timer` being dispatched is for.
-    timer_for: Option<u64>,
+    /// The node an `Event::Timer` or `Event::Blur` being dispatched is for.
+    sole: Option<u64>,
     /// A widget asked for placement to rerun before the next paint.
     place: bool,
     /// The whole tree rebuilds after the next paint.
@@ -296,7 +296,7 @@ impl<A: App> Runtime<A> {
             event_wake: None,
             heroes: Default::default(),
             timers: Vec::new(),
-            timer_for: None,
+            sole: None,
             place: false,
             rebuild_due: false,
             dirty: Vec::new(),
@@ -662,10 +662,15 @@ impl<A: App> Runtime<A> {
     fn fire_timers(&mut self) {
         let now = self.now();
         while let Some(k) = self.timers.iter().position(|t| t.0 <= now) {
-            self.timer_for = Some(self.timers.swap_remove(k).1);
-            self.dispatch(Event::Timer);
+            let id = self.timers.swap_remove(k).1;
+            self.send_to(id, Event::Timer);
         }
-        self.timer_for = None;
+    }
+
+    fn send_to(&mut self, id: u64, ev: Event) {
+        self.sole = Some(id);
+        self.dispatch(ev);
+        self.sole = None;
     }
 
     fn dispatch(&mut self, ev: Event) -> bool {
@@ -683,7 +688,9 @@ impl<A: App> Runtime<A> {
         let captured = self.captured.filter(|_| !matches!(ev, Event::Back));
         let find = |id: u64| self.ids.iter().position(|&n| n == id);
         let targets: Vec<usize> = match (keyboard, captured) {
-            _ if ev == Event::Timer => self.timer_for.and_then(find).into_iter().collect(),
+            _ if matches!(ev, Event::Timer | Event::Blur) => {
+                self.sole.and_then(find).into_iter().collect()
+            }
             // Keys go to the focused widget, then to everyone topmost first until one stops them.
             (true, _) if matches!(ev, Event::Key(_)) => {
                 let focused = self.focused.and_then(find);
@@ -830,8 +837,10 @@ impl<A: App> Runtime<A> {
         }
         self.timers.extend(timers);
         // A tap that no widget claims for focus blurs the focused one.
+        let mut blurred = None;
         if matches!(ev, Event::PointerDown { .. }) {
             self.focus_visible = false;
+            blurred = self.focused;
             redraw |= self.set_focus(focus.map(|(id, k)| (id, Some(k))));
         }
 
@@ -848,6 +857,9 @@ impl<A: App> Runtime<A> {
             self.redraw();
         } else if redraw {
             self.reposition();
+        }
+        if let Some(id) = blurred.filter(|&id| self.focused != Some(id)) {
+            self.send_to(id, Event::Blur);
         }
         stopped
     }
@@ -941,8 +953,12 @@ impl<A: App> Runtime<A> {
             (None, false) => n - 1,
         };
         self.focus_visible = true;
+        let left = self.focused.filter(|&id| id != stops[next].0);
         self.set_focus(Some(stops[next]));
         self.reposition();
+        if let Some(id) = left {
+            self.send_to(id, Event::Blur);
+        }
     }
 
     /// A finger's touch, logical px. Two fingers move one pointer with their

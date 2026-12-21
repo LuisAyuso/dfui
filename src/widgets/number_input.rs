@@ -4,11 +4,8 @@ use std::rc::Rc;
 use taffy::{FlexDirection, Style};
 
 use super::{Styled, stateful, text_input};
-use crate::render::Color;
+use crate::theme::Role;
 use crate::widget::{Element, EventCx, Keyboard, OnChange};
-
-/// Text color of a draft that isn't a number in range.
-const INVALID: Color = Color::hex(0xd64545);
 
 /// A field for a number in `range`; see [`number_input`].
 pub struct NumberInput {
@@ -20,7 +17,8 @@ pub struct NumberInput {
 
 /// Text field for a number. What's typed stays as typed ("3.", "-", "2" on
 /// the way to "2026") and shows red while it isn't a number in range;
-/// `on_change` gets each value that is. Enter clamps the draft into range.
+/// `on_change` gets each value that is. Enter, or leaving the field, clamps
+/// the draft into range.
 #[doc = example!("number_input")]
 pub fn number_input(value: f64) -> NumberInput {
     NumberInput {
@@ -40,7 +38,8 @@ impl NumberInput {
         self.range = r;
         self
     }
-    /// Called with each valid value typed, and the clamped one on Enter.
+    /// Called with each valid value typed, and the clamped one on Enter or
+    /// when the field is left.
     pub fn on_change(mut self, f: impl Fn(&mut EventCx, f64) + 'static) -> Self {
         self.on_change = Some(Rc::new(Box::new(f)));
         self
@@ -75,7 +74,12 @@ impl From<NumberInput> for Element {
             };
             let valid = parse(&shown).is_some_and(|v| range.contains(&v));
             let (r, f) = (range.clone(), on_change.clone());
-            let (r2, f2, typed) = (range.clone(), on_change.clone(), shown.clone());
+            let (f2, f3) = (on_change.clone(), on_change.clone());
+            let clamped = parse(&shown)
+                .unwrap_or(value)
+                .max(*range.start())
+                .min(*range.end());
+            let edited = matches!(draft, Some((v, _)) if *v == value);
             let mut field = text_input(shown)
                 .keyboard(Keyboard::Number)
                 .on_change(move |cx, s| {
@@ -87,14 +91,22 @@ impl From<NumberInput> for Element {
                     cx.update(h, move |d: &mut Option<(f64, String)>| *d = Some((over, s)));
                 })
                 .on_submit(move |cx: &mut EventCx| {
-                    let v = parse(&typed).unwrap_or(value).clamp(*r2.start(), *r2.end());
                     if let Some(f) = &f2 {
-                        f(cx, v);
+                        f(cx, clamped);
+                    }
+                    cx.update(h, |d: &mut Option<(f64, String)>| *d = None);
+                })
+                .on_blur(move |cx: &mut EventCx| {
+                    if !edited {
+                        return;
+                    }
+                    if let Some(f) = f3.as_ref().filter(|_| clamped != value) {
+                        f(cx, clamped);
                     }
                     cx.update(h, |d: &mut Option<(f64, String)>| *d = None);
                 });
             if !valid {
-                field = field.color(INVALID);
+                field = field.color(Role::Danger);
             }
             field
         });

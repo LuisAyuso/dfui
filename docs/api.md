@@ -429,7 +429,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `struct NumberInput`: A field for a number in `range`; see [`number_input`].
 - `fn number_input(value: f64) -> NumberInput`: Text field for a number.
 - `NumberInput::range(self, r: RangeInclusive<f64>) -> Self`: Values `on_change` may report; any finite number by default.
-- `NumberInput::on_change(self, f: impl Fn(&mut EventCx, f64) + 'static) -> Self`: Called with each valid value typed, and the clamped one on Enter.
+- `NumberInput::on_change(self, f: impl Fn(&mut EventCx, f64) + 'static) -> Self`: Called with each valid value typed, and the clamped one on Enter or when the field is left.
 
 ### src/widgets/offstage.rs
 
@@ -464,7 +464,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `struct Shown`: One overlay shown through [`Overlays`], passed to its builder.
 - `Shown::close(self, cx: &mut EventCx)`: Animates it out, then removes it.
 - `Handle::show(self, cx: &mut EventCx, build: impl Fn(Shown) -> Overlay + 'static)`: Shows the overlay `build` returns, rebuilt with the rest of the tree.
-- `Handle::confirm(self, cx: &mut EventCx, title: impl Into<String>, body: impl Into<String>, ok: impl Into<String>, on_ok: impl Fn(&mut EventCx) + 'static)`: Asks before an action: a dialog with `title`, `body`, Cancel and `ok`.
+- `Handle::confirm(self, cx: &mut EventCx, title: impl Into<String>, body: impl Into<String>, ok: impl Into<String>, on_ok: impl Fn(&mut EventCx) + 'static)`: Asks before deleting or the like: a dialog with `title`, `body`, Cancel and `ok` in [`Role::Danger`].
 - `fn overlays<E: Into<Element>>(content: impl Fn(Handle<Overlays>) -> E + 'static) -> Stateful<Overlays>`: Hosts `content` and the overlays its handlers show through the handle.
 - `struct OnBack(Handler)`: Runs `f` on Escape or the Android back button, unless an overlay takes it first, and keeps the app open.
 - `fn on_back(f: impl Fn(&mut EventCx) + 'static) -> OnBack`: Handles Back for the screen it's placed in; see [`OnBack`].
@@ -575,6 +575,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `fn text_input(value: impl Into<String>) -> TextInput`: Single-line editable text showing `value`; edits arrive in `on_change`.
 - `TextInput::on_change(self, f: impl Fn(&mut EventCx, String) + 'static) -> Self`: Called with the edited value; without it the field is read-only.
 - `TextInput::on_submit(self, f: impl Fn(&mut EventCx) + 'static) -> Self`: Called on Enter while the field is focused.
+- `TextInput::on_blur(self, f: impl Fn(&mut EventCx) + 'static) -> Self`: Called when the focus leaves the field, by a tap elsewhere or Tab.
 - `TextInput::placeholder(self, s: impl Into<String>) -> Self`: Hint shown in [`Role::Muted`] while the value is empty.
 - `TextInput::font(self, f: Font) -> Self`: [`Font::DEFAULT`] unless set.
 - `TextInput::size(self, s: impl Into<TextSize>) -> Self`: Font size, logical px or one of the theme's; [`TextSize::Body`] by default.

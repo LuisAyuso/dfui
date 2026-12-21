@@ -9,7 +9,8 @@ layout, aren't clipped by scroll views, and get input first.
 modal one) slides it out and removes it once the animation ends. A
 snackbar closes itself after four seconds.
 
-`ov.confirm(cx, title, body, ok, on_ok)` asks before a destructive action.
+`ov.confirm(cx, title, body, ok, on_ok)` asks before a destructive action; its
+`ok` button is in the theme's danger color.
 
 A `dropdown` and a `tooltip` own their popup, so they need no host.
 `overlay(child)` (covers the window) and `popup(child)` (below its parent)
