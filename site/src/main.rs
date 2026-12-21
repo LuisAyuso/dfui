@@ -36,6 +36,7 @@ const WIDGETS: &[&str] = &[
     "watch",
     "store",
     "image",
+    "hero",
     "list",
     "table",
     "tree_view",

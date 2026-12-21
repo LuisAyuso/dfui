@@ -4,6 +4,7 @@
 #![recursion_limit = "256"]
 
 pub mod anim;
+mod hero;
 pub mod icons;
 mod idmap;
 pub mod kinetic;
@@ -21,6 +22,7 @@ mod widget;
 pub mod widgets;
 
 pub use anim::Animated;
+pub use hero::Flight;
 pub use path::{Path, Shape};
 #[cfg(not(target_arch = "wasm32"))]
 pub use render::gpu;

@@ -16,6 +16,10 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Morph::new(from: &Path, to: &Path) -> Self`: Pairs `from`'s contours and segments with `to`'s, as described above.
 - `Morph::at(&self, t: f32) -> Path`: The outline at progress `t` (0 = `from`, 1 = `to`).
 
+### src/hero.rs
+
+- `struct Flight`: Where a picture shared through [`PaintCx::hero`](crate::PaintCx::hero) is drawn this frame.
+
 ### src/icons.rs
 
 - `fn menu() -> Shape`: Three bars, for a button that opens a menu or drawer.
@@ -267,6 +271,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `struct BuildCx<'a>`
 - `struct PaintCx<'a>`
 - `PaintCx::px(&self, size: impl Into<TextSize>) -> f32`: `size` in logical px, in this widget's theme.
+- `PaintCx::hero(&mut self, tag: impl std::hash::Hash, rect: Rect, f: impl FnOnce(&mut Self, Flight))`: Paints a picture several widgets share under `tag`, e.g. a thumbnail and the photo it opens: `f` draws it in [`Flight::rect`].
 - `PaintCx::scale(&self) -> f32`: Physical pixels per logical px on the display painted to: the window's scale factor times [`App::zoom`](crate::App::zoom); 1 off screen.
 - `PaintCx::with_state<T: Default + 'static, R>(&mut self, f: impl FnOnce(&mut T, &mut Self) -> R) -> R`: `f` with this widget's state and the context together, which `cx.state.get()` can't give: its borrow blocks every `cx` method.
 - `PaintCx::color(&self, ink: impl Into<crate::Ink>) -> Color`: `ink` in this widget's theme.
@@ -367,6 +372,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `fn image(bitmap: Bitmap) -> Image`: `bitmap` stretched over the widget's box.
 - `Image::radius(self, r: impl Into<Rounding>) -> Self`: Rounds the image's corners, all alike or each its own.
 - `Image::tint(self, c: Color) -> Self`: Multiplies every pixel; `Color::WHITE.alpha(a)` fades the image.
+- `Image::hero(self, tag: impl std::hash::Hash) -> Self`: Shares the picture with other widgets under `tag`: it flies here from the one that showed it before; see [`PaintCx::hero`].
 
 ### src/widgets/label.rs
 
@@ -445,6 +451,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `fn backdrop(child: impl Into<Element>) -> Overlay`: Fills the whole screen with `child`, system bars included, under the layers that come after it, e.g. a map below translucent bars.
 - `fn popup(child: impl Into<Element>) -> Overlay`: Floats `child` just below its parent, at least as wide.
 - `Overlay::modal(self, scrim: Color) -> Self`: Dims everything under it and blocks its input.
+- `Overlay::fade_in(self) -> Self`: Fades it in with its scrim when first shown, for one that doesn't slide.
 - `Overlay::on_dismiss(self, f: impl Fn(&mut EventCx) + 'static) -> Self`: Runs on a press outside the content, which is consumed, and on Escape or Android back while it is the topmost overlay.
 - `Overlay::open(self, open: bool) -> Self`: Keeps the overlay in the tree and slides it in or out as `open` changes, e.g. from a `Store` a timer or worker updates.
 - `fn dialog(child: impl Into<Element>) -> Overlay`: Modal card centered over the dimmed window.

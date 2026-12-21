@@ -70,6 +70,7 @@ pub struct Overlay {
     /// `None` pops.
     slide: Option<(f32, f32)>,
     closing: bool,
+    fade: bool,
 }
 
 /// Stops pointer input that hits its content, so whatever reaches the
@@ -92,6 +93,7 @@ fn layer(layer: Layer, style: Style, sink: Style, child: Element) -> Overlay {
         show: Show::Always,
         slide: None,
         closing: false,
+        fade: false,
     }
 }
 
@@ -165,6 +167,13 @@ impl Overlay {
     /// Dims everything under it and blocks its input.
     pub fn modal(mut self, scrim: Color) -> Self {
         self.scrim = Some(scrim);
+        self
+    }
+    /// Fades it in with its scrim when first shown, for one that doesn't
+    /// slide. It still leaves at once, e.g. for a
+    /// [hero](crate::PaintCx::hero) to fly back.
+    pub fn fade_in(mut self) -> Self {
+        self.fade = true;
         self
     }
     /// Runs on a press outside the content, which is consumed, and on
@@ -264,6 +273,11 @@ impl Widget for Overlay {
         let w = reach(dx, c.x, c.x + c.w, r.x, r.x + r.w);
         let h = reach(dy, c.y, c.y + c.h, r.y, r.y + r.h);
         (k > 0.0).then_some((-dx * k * w, -dy * k * h))
+    }
+    fn opacity(&self, state: &mut State, now: Instant) -> Option<(f32, bool)> {
+        let since = state.get::<OverlayState>().since.filter(|_| self.fade)?;
+        let t = anim::progress(since, now, MOTION);
+        Some((ease::out_cubic(t), t < 1.0))
     }
     fn paint(&self, cx: &mut PaintCx) {
         let now = cx.now;

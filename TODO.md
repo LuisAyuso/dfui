@@ -98,11 +98,10 @@ Not planned for a release yet, by topic.
 
 ## Overlays and navigation
 
-- [ ] A shared-element (hero) transition: an app drew the flying title in a
-      `Layer::Parent` widget over the page while the in-flow slot stayed
-      empty, shared the slot's rect through an `Rc<Cell<_>>`, and asked one
-      frame past landing so the slot paints in place. Words that change
-      line between the two layouts need care.
+- [ ] Hero follow-ups: move an app's flying title onto `PaintCx::hero`
+      (its glyph morph stays in the app); any element as a hero needs its
+      painted instances scaled; no fade-out for an overlay that a picture
+      leaves, as its content goes at once.
 
 ## Text
 

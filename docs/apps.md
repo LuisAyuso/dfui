@@ -121,6 +121,7 @@ match screen {
 | Corners that differ | `.radius([12.0, 12.0, 0.0, 0.0])`, clockwise from the top left, or `Radius::top(12.0)` |
 | A pulsing marker | `container(..).pulse(period)` |
 | A see-through subtree, or one fading in | `opacity(a, child)`; `.ease(d)` animates changes, `.from(0.0)` fades in on first show |
+| A photo flying from a thumbnail to the page it opens | `image(b).hero(tag)` on both; `cx.hero` in a custom widget; `overlay(..).fade_in()` around it |
 | Your own typeface | `fonts: Fonts::new(REGULAR, BOLD)` in `App::theme`; `provide(Fonts::new(..), child)` for a subtree |
 | Screens with a header and Back | `page`, `on_back` |
 | A layout that depends on the window, e.g. two pages in landscape | `let (w, h) = dfui::window_size();` in `view`: reading it rebuilds the app on resize |

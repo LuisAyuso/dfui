@@ -45,8 +45,11 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
   `.shadow(Elevation::Low)` or `Elevation::High`.
 - `Font::ITALIC` and `Font::BOLD_ITALIC`, slanted from the upright fonts
   unless the theme has its own.
+- `image(..).hero(tag)` and `PaintCx::hero`: a picture two widgets share
+  flies between them, e.g. from a thumbnail to the photo it opens and back.
 - `App::fullscreen` is followed as it changes, so an app can switch between
   fullscreen and a window while it runs.
+- `Overlay::fade_in` for overlays that don't slide.
 
 ## 0.4.2 (2026-12-20)
 

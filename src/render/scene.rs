@@ -51,6 +51,14 @@ impl Scene {
         }
     }
 
+    /// Draws `over` after everything here.
+    pub(crate) fn append(&mut self, over: Scene) {
+        let n = self.instances.len();
+        self.instances.extend(over.instances);
+        self.bitmaps
+            .extend(over.bitmaps.into_iter().map(|(i, b)| (n + i, b)));
+    }
+
     pub fn len(&self) -> usize {
         self.instances.len()
     }

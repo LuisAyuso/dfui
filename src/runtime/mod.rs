@@ -156,6 +156,7 @@ pub(crate) struct Runtime<A: App> {
     wake: Option<Instant>,
     /// Frames asked for by events ([`EventCx::request_frame_at`]), kept until due.
     event_wake: Option<Instant>,
+    heroes: crate::hero::Heroes,
     /// Times widgets asked for with `wake_at`, by node id.
     timers: Vec<(Instant, u64)>,
     /// The node an `Event::Timer` being dispatched is for.
@@ -293,6 +294,7 @@ impl<A: App> Runtime<A> {
             next_frame: None,
             wake: None,
             event_wake: None,
+            heroes: Default::default(),
             timers: Vec::new(),
             timer_for: None,
             place: false,
@@ -1163,11 +1165,25 @@ impl<A: App> Runtime<A> {
             }
             alphas.push(above * own.map_or(1.0, |o| o.0));
         }
+        let placed = &self.placed;
+        self.heroes
+            .begin(nodes.iter().enumerate().filter_map(|(i, n)| {
+                let (n, p) = (n.as_ref()?, placed.get(i)?);
+                (!culled(p.rect, p.clip)).then_some(n.id)
+            }));
+        // Pictures in flight and what lies on them, drawn over the rest.
+        let mut top = Scene::default();
+        let mut top_spans: Spans = Vec::new();
+        // Whether each node lies on one in flight, and its opacity there.
+        let mut over: Vec<(bool, f32)> = vec![(false, 1.0); nodes.len()];
         for &i in &self.order {
             let (Some(n), p) = (&nodes[i], &self.placed[i]) else {
                 continue;
             };
+            let (in_top, lying) = n.parent.map_or((false, 1.0), |p| over[p]);
+            over[i] = (in_top, lying);
             let start = scene.len();
+            let top_start = top.len();
             if culled(p.rect, p.clip) {
                 spans.push((n.id, start..start));
                 continue;
@@ -1194,29 +1210,61 @@ impl<A: App> Runtime<A> {
             }
             let mut rebuild = false;
             self.text.use_type(self.types.get(i));
-            n.w.paint(&mut PaintCx {
+            let (own, other) = match in_top {
+                true => (&mut top, &mut scene),
+                false => (&mut scene, &mut top),
+            };
+            let mut cx = PaintCx {
                 now,
                 rect: p.rect,
                 clip: p.clip,
                 focused: self.focused == Some(n.id),
                 theme: &sets[themes[i]],
                 state: self.states.entry(n.id).or_default(),
-                scene: &mut scene,
+                scene: own,
                 text: &mut self.text,
                 frame: &mut *frame,
                 wake: &mut self.wake,
                 place: &mut self.place,
                 rebuild: &mut rebuild,
                 scale,
-            });
+                node: n.id,
+                heroes: &mut self.heroes,
+                top: other,
+                in_top,
+                window: all,
+                mark: None,
+            };
+            n.w.paint(&mut cx);
+            let mark = cx.mark;
             if rebuild {
                 self.dirty.push(n.id);
             }
-            if alphas[i] < 1.0 {
-                scene.fade(start..scene.len(), alphas[i]);
+            // Up to its hero a widget fades with its ancestors, a picture in
+            // flight not at all, and what comes after it also as it lands.
+            for (s, is_top, from) in [(&mut scene, false, start), (&mut top, true, top_start)] {
+                let end = s.len();
+                let mark = mark.filter(|m| m.top == is_top);
+                let a = alphas[i] * lying;
+                if a < 1.0 {
+                    s.fade(from..mark.map_or(end, |m| m.start), a);
+                }
+                if let Some(m) = mark {
+                    s.fade(m.end..end, a * m.over);
+                }
+            }
+            if let Some(m) = mark {
+                over[i] = (m.top, lying * m.over);
             }
             spans.push((n.id, start..scene.len()));
+            if top.len() > top_start {
+                top_spans.push((!n.id, top_start..top.len()));
+            }
         }
+        self.heroes.end();
+        let base = scene.len();
+        scene.append(top);
+        spans.extend((top_spans.into_iter()).map(|(id, r)| (id, base + r.start..base + r.end)));
         let to = self.focused.filter(|_| self.focus_visible).and_then(|id| {
             let i = self.ids.iter().position(|&n| n == id)?;
             let f = nodes[i].as_ref()?.w.focus()?;

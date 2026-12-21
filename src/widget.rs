@@ -6,6 +6,7 @@ use web_time::Instant;
 
 use taffy::{AvailableSpace, Size, Style};
 
+use crate::hero::{Flight, Heroes, Mark};
 use crate::path::{Path, Quad, Shape};
 use crate::render::{Bitmap, Color, Rect, Scene};
 use crate::runtime::task::Task;
@@ -428,12 +429,64 @@ pub struct PaintCx<'a> {
     pub(crate) place: &'a mut bool,
     pub(crate) rebuild: &'a mut bool,
     pub(crate) scale: f32,
+    pub(crate) node: u64,
+    pub(crate) heroes: &'a mut Heroes,
+    /// The scene drawn over everything, or the other one when `scene` is it.
+    pub(crate) top: &'a mut Scene,
+    pub(crate) in_top: bool,
+    pub(crate) window: Rect,
+    pub(crate) mark: Option<Mark>,
 }
 
 impl PaintCx<'_> {
     /// `size` in logical px, in this widget's theme.
     pub fn px(&self, size: impl Into<TextSize>) -> f32 {
         self.theme.text.style(size.into()).size
+    }
+
+    /// Paints a picture several widgets share under `tag`, e.g. a thumbnail
+    /// and the photo it opens: `f` draws it in [`Flight::rect`]. One widget
+    /// shows it at a time, the last to appear; as it moves to another it
+    /// flies there from where it was, over everything else. What this widget
+    /// paints after it, and its children, count as lying on the picture:
+    /// hidden while another widget shows it, faded in as it lands. Once per
+    /// widget.
+    pub fn hero(
+        &mut self,
+        tag: impl std::hash::Hash,
+        rect: Rect,
+        f: impl FnOnce(&mut Self, Flight),
+    ) {
+        let tag = crate::idmap::hash(tag);
+        let Some(flight) = self.heroes.claim(tag, self.node, rect, self.now) else {
+            let at = self.scene.len();
+            self.mark = Some(Mark {
+                top: self.in_top,
+                start: at,
+                end: at,
+                over: 0.0,
+            });
+            return;
+        };
+        if flight.t >= 1.0 {
+            f(self, flight);
+            return;
+        }
+        *self.frame = true;
+        if !self.in_top {
+            std::mem::swap(&mut self.scene, &mut self.top);
+            self.in_top = true;
+        }
+        let start = self.scene.len();
+        let clip = std::mem::replace(&mut self.clip, self.window);
+        f(self, flight);
+        self.clip = clip;
+        self.mark = Some(Mark {
+            top: true,
+            start,
+            end: self.scene.len(),
+            over: (2.0 * flight.t - 1.0).max(0.0),
+        });
     }
 
     /// Physical pixels per logical px on the display painted to: the window's

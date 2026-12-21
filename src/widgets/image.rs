@@ -12,6 +12,7 @@ pub struct Image {
     bitmap: Bitmap,
     radius: Rounding,
     tint: Color,
+    hero: Option<u64>,
     style: Style,
 }
 
@@ -24,6 +25,7 @@ pub fn image(bitmap: Bitmap) -> Image {
         bitmap,
         radius: Rounding::Fixed(Radius::all(0.0)),
         tint: Color::WHITE,
+        hero: None,
         style: Style {
             aspect_ratio: Some(aspect),
             ..Style::default()
@@ -40,6 +42,13 @@ impl Image {
     /// Multiplies every pixel; `Color::WHITE.alpha(a)` fades the image.
     pub fn tint(mut self, c: Color) -> Self {
         self.tint = c;
+        self
+    }
+    /// Shares the picture with other widgets under `tag`: it flies here from
+    /// the one that showed it before; see [`PaintCx::hero`].
+    #[doc = example!("hero")]
+    pub fn hero(mut self, tag: impl std::hash::Hash) -> Self {
+        self.hero = Some(crate::idmap::hash(tag));
         self
     }
 }
@@ -90,6 +99,10 @@ impl Widget for Image {
         (self.bitmap.width() as u64) << 32 | self.bitmap.height() as u64
     }
     fn paint(&self, cx: &mut PaintCx) {
-        cx.image(cx.rect, &self.bitmap, self.radius, self.tint);
+        let draw = |cx: &mut PaintCx, r| cx.image(r, &self.bitmap, self.radius, self.tint);
+        match self.hero {
+            Some(tag) => cx.hero(tag, cx.rect, |cx, f| draw(cx, f.rect)),
+            None => draw(cx, cx.rect),
+        }
     }
 }
