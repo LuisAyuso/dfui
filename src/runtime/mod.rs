@@ -133,6 +133,8 @@ pub(crate) struct Runtime<A: App> {
     /// Wakes the event loop when a task can progress; a no-op without one.
     waker: Waker,
     loop_waker: Option<Arc<LoopWaker>>,
+    /// What the window was last told; the user or desktop may change it since.
+    fullscreen: bool,
     text: Text,
     layout: Layout,
     /// Taffy's last result; reused until the tree or viewport changes.
@@ -278,6 +280,7 @@ impl<A: App> Runtime<A> {
             tasks,
             waker: Waker::noop().clone(),
             loop_waker: None,
+            fullscreen: false,
             text: Text::default(),
             layout: Layout::default(),
             measured: Vec::new(),

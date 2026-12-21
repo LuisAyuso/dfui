@@ -91,10 +91,17 @@ pub trait App: 'static {
     fn size(&self) -> Option<(f32, f32)> {
         None
     }
-    /// Opens the desktop window borderless fullscreen, e.g. for a TV.
+    /// Shows the desktop window borderless fullscreen. Follows this value as
+    /// it changes, so a button only has to flip a flag in the app.
     fn fullscreen(&self) -> bool {
         false
     }
+    /// The window is on screen again after being minimized, fully covered or
+    /// in the background, e.g. to refresh old data. Not called when it first
+    /// opens. Wake what shows the data with a [`Notifier`].
+    /// Wayland and Windows desktops don't report a hidden window, so there it
+    /// never runs.
+    fn resumed(&self) {}
     /// Gives the desktop window a title bar and border, read when it opens;
     /// false for a kiosk or a window that draws its own.
     fn decorations(&self) -> bool {

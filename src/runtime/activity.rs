@@ -77,6 +77,7 @@ pub(crate) fn run<A: App>(mut rt: Runtime<A>, app: AndroidApp) {
     let redraw = Rc::new(Cell::new(false));
     let mut light = None;
     let mut destroyed = false;
+    let mut opened = false;
     while !destroyed {
         let now = Instant::now();
         if rt.next_frame.is_some_and(|t| now >= t) {
@@ -91,6 +92,9 @@ pub(crate) fn run<A: App>(mut rt: Runtime<A>, app: AndroidApp) {
         };
         app.poll_events(timeout, |ev| match ev {
             PollEvent::Main(MainEvent::InitWindow { .. }) => {
+                if std::mem::replace(&mut opened, true) {
+                    rt.app.resumed();
+                }
                 if let Some(native) = app.native_window() {
                     let window = Window {
                         app: app.clone(),

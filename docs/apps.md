@@ -117,6 +117,7 @@ match screen {
 | A raised card or panel | `.shadow(Elevation::Low)` or `Elevation::High`, set by `Theme::shadow` |
 | Errors and Delete buttons | `text(..).color(Role::Danger)`, `button(..).color(Role::Danger)` |
 | Faster or no animations | `motion: 0.0` in `App::theme` |
+| Refresh when the app is reopened | `App::resumed` |
 | Corners that differ | `.radius([12.0, 12.0, 0.0, 0.0])`, clockwise from the top left, or `Radius::top(12.0)` |
 | A pulsing marker | `container(..).pulse(period)` |
 | A see-through subtree, or one fading in | `opacity(a, child)`; `.ease(d)` animates changes, `.from(0.0)` fades in on first show |

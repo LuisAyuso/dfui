@@ -6,7 +6,7 @@ use web_time::Instant;
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, Ime, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
-use winit::window::{Window, WindowId};
+use winit::window::{Fullscreen, Window, WindowId};
 
 use super::Runtime;
 use super::startup_failed;
@@ -56,19 +56,19 @@ impl Host for Arc<Window> {
     fn refresh_mhz(&self) -> Option<u32> {
         self.current_monitor()?.refresh_rate_millihertz()
     }
+    fn set_fullscreen(&self, on: bool) {
+        Window::set_fullscreen(self, on.then_some(Fullscreen::Borderless(None)));
+    }
 }
 
 impl<A: App> ApplicationHandler for Runtime<A> {
     fn resumed(&mut self, el: &ActiveEventLoop) {
+        self.fullscreen = self.app.fullscreen();
         #[allow(unused_mut)]
         let mut attrs = Window::default_attributes()
             .with_title(self.app.title())
             .with_decorations(self.app.decorations())
-            .with_fullscreen(
-                self.app
-                    .fullscreen()
-                    .then_some(winit::window::Fullscreen::Borderless(None)),
-            );
+            .with_fullscreen(self.fullscreen.then_some(Fullscreen::Borderless(None)));
         #[cfg(target_os = "linux")]
         {
             // Sets the Wayland app id; X11 reads the same name for WM_CLASS.
@@ -137,6 +137,13 @@ impl<A: App> ApplicationHandler for Runtime<A> {
         if self.loop_waker.as_ref().is_some_and(|w| w.pending()) {
             self.woken();
         }
+        let full = self.app.fullscreen();
+        if full != self.fullscreen
+            && let Some(r) = &self.renderer
+        {
+            r.window().set_fullscreen(full);
+            self.fullscreen = full;
+        }
         let now = Instant::now();
         if self.next_frame.is_some_and(|t| now >= t) {
             self.next_frame = None;
@@ -184,7 +191,9 @@ impl<A: App> ApplicationHandler for Runtime<A> {
             WindowEvent::Resized(size) => self.resized(size.width, size.height),
             WindowEvent::RedrawRequested => self.paint(),
             WindowEvent::Occluded(o) => {
-                self.occluded = o;
+                if std::mem::replace(&mut self.occluded, o) && !o {
+                    self.app.resumed();
+                }
                 if !o && let Some(r) = &self.renderer {
                     r.window().request_redraw();
                 }

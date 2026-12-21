@@ -77,9 +77,8 @@ Not planned for a release yet, by topic.
 - [ ] Async follow-ups: task modifier on `stateful` (results into its own
       state), async event handlers (`cx.spawn`), sync provider reads in
       `stateful` builds, Suspense-style boundaries.
-- [ ] Foreground events: an app left in the background and reopened is
-      never told, so a "refresh after 6 h" check ran on a thread every
-      15 min. An `App::resumed` (or a `Notifier` for it).
+- [ ] `App::resumed` on Wayland and Windows: winit 0.30 sends no `Occluded`
+      there (Wayland has the `suspended` toplevel state).
 - [ ] A dashboard that keeps all its UI state in one root `stateful`
       rebuilds the page for a menu toggle; worth a line in `docs/apps.md`
       on small `stateful`s for local flags.

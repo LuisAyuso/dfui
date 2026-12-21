@@ -37,12 +37,16 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
   custom widget follows the theme's sizes and line heights.
 - `Theme::motion`: how long animations take, 0 for none. Every `Animated`
   value follows it.
+- `App::resumed`: the window is on screen again after being hidden, on
+  Android, the web, macOS and X11.
 - `Radius`: a radius per corner, `.radius([12.0, 12.0, 0.0, 0.0])` or
   `Radius::top(12.0)`, on boxes, buttons, images and shadows.
 - `Theme::shadow`: the shadows of dfui's widgets, used as
   `.shadow(Elevation::Low)` or `Elevation::High`.
 - `Font::ITALIC` and `Font::BOLD_ITALIC`, slanted from the upright fonts
   unless the theme has its own.
+- `App::fullscreen` is followed as it changes, so an app can switch between
+  fullscreen and a window while it runs.
 
 ## 0.4.2 (2026-12-20)
 
