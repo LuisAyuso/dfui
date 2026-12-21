@@ -36,6 +36,15 @@ variables at a release keystore. Frame stats (`fps … cpu … gpu …`) are how
 baselines in `TODO.md` are measured; `scripts/android-bench.sh` runs the
 benches on the phone.
 
+On an x86_64 emulator, build for it rather than arm64, or the app crashes
+when you type in a text field:
+
+```sh
+rustup target add x86_64-linux-android
+cargo apk build -p dfui-demo --lib --release --target x86_64-linux-android
+adb install -r target/release/apk/dfui-demo.apk
+```
+
 ## The map and video examples
 
 Each embeds its data at build time:

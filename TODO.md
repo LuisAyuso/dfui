@@ -31,8 +31,8 @@ additive.
       crate in `libs/` could decode on a thread pool, show a placeholder and
       make mipmaps (apps downscale covers themselves).
 - [ ] Numeric input: `Keyboard::Number` shows digits but doesn't filter or
-      cap length. `number_input` follow-ups: clamp on blur too (only Enter
-      now), step with Up/Down or drag like egui's `DragValue`, decimals.
+      cap length. `number_input` follow-ups: step with Up/Down or drag like
+      egui's `DragValue`, decimals.
 - [ ] `tabs`: a tab bar can't scroll when its labels don't fit
       (`segmented.rs`).
 - [ ] List row: title, subtitle, trailing actions.
@@ -71,17 +71,11 @@ Not planned for a release yet, by topic.
 
 ## State and identity
 
-- [x] Hidden (`offstage`) and sliding-out subtrees get no input at all:
-      keys, text and Back skip them as pointer events did, and focus leaves
-      a node once it is hidden. The stress test hides and shows subtrees.
 - [ ] Async follow-ups: task modifier on `stateful` (results into its own
       state), async event handlers (`cx.spawn`), sync provider reads in
       `stateful` builds, Suspense-style boundaries.
 - [ ] `App::resumed` on Wayland and Windows: winit 0.30 sends no `Occluded`
       there (Wayland has the `suspended` toplevel state).
-- [ ] A dashboard that keeps all its UI state in one root `stateful`
-      rebuilds the page for a menu toggle; worth a line in `docs/apps.md`
-      on small `stateful`s for local flags.
 
 ## Widgets
 
@@ -173,22 +167,16 @@ From `docs/design-rules.md`, measured with `cargo test -p dfui audit --
       declared, so an app builds its APK by hand (javac, d8, aapt2,
       zipalign, apksigner). cargo-apk is also deprecated and capped at NDK
       platform 35; evaluate xbuild or cargo-ndk + Gradle.
-- [ ] Image picking needs app Java: an activity method that starts
-      `ACTION_GET_CONTENT`, copies the result to app storage and calls a
-      native method, which only resolves if the activity runs
-      `System.loadLibrary` in a static initializer. Offer
-      `dfui::android::pick_image` or document the pattern.
-- [ ] Location and permissions: an app asks for the permission and keeps
-      the providers updating through a `PendingIntent` nobody receives,
-      reading the newest fix once a second. A `dfui::android` helper.
-- [ ] `jni_str!`/`jni_sig!` expand to `::jni::…`, so `dfui::android::jni`
-      can't be used on its own. An `android::open_url` helper for the
-      common case (an `ACTION_VIEW` intent).
+- [ ] Undecided: a crate in `libs/` for Android extras. Android services
+      aren't dfui's job, but several apps wrote the same JNI by hand:
+      opening a URL (`ACTION_VIEW`), picking an image (`ACTION_GET_CONTENT`,
+      needs app Java whose activity runs `System.loadLibrary` in a static
+      initializer), location with its permission. `jni_str!`/`jni_sig!`
+      expand to `::jni::…`, so `dfui::android::jni` can't be used on its own.
 - [ ] arm64 builds crash on x86_64 emulators when typing: the `EditorView`
       natives are registered by raw pointer and, under Berberis
       translation, ART calls the arm64 code as x86 (SIGSEGV in
-      `commitText`). Investigate; at least tell apps in the README's Android
-      section to build `x86_64-linux-android` for the emulator.
+      `commitText`). `docs/android.md` says to build x86_64 instead.
 - [ ] Editor view: send the text and selection to the `InputConnection`
       (`getTextBeforeCursor` is empty, so predictions miss context);
       `deleteSurroundingText` ignores text after the caret; no
