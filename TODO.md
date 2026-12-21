@@ -154,7 +154,7 @@ Three layers, from cheapest to closest to a real app:
       offering more than the fork.
 - [x] Move both to dfui 0.4 once it's released.
 - [x] gui-bench rerun for 0.4.2; numbers in `docs/performance.md`.
-- [ ] Rerun uibench on 0.4.2.
+- [x] uibench rerun on 0.4.2, with Rune added; numbers in `docs/performance.md`.
 
 # Backlog
 

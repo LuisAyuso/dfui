@@ -19,7 +19,7 @@ Three layers, from cheapest to closest to a real app:
 | Layer | Answers | Run |
 | --- | --- | --- |
 | dfui's own benches (below) | Did this commit make a frame cheaper or dearer? | `cargo bench --bench cpu` / `gpu`, `scripts/android-bench.sh` |
-| [uibench](https://github.com/LuisAyuso/uibench) | What does one app cost in dfui against egui, iced and Slint: code, agent tokens, CPU? | `./measure.sh` there (headless sway) |
+| [uibench](https://github.com/LuisAyuso/uibench) | What does one app cost in dfui against egui, iced, Rune and Slint: code, agent tokens, CPU? | `./measure.sh` there (headless sway) |
 | [gui-bench](https://github.com/zortax/gui-bench), with dfui in [a fork](https://github.com/LuisAyuso/gui-bench) | How fast does dfui answer input as an app grows, against a dozen Rust GUIs? | `just` there (headless compositor) |
 
 Run the first on every performance change; rerun the other two before and
@@ -87,6 +87,45 @@ a partial frame is ~15× cheaper than a full one on the phone. The phone holds
 
 Boot: runtime and first layout without a window (`startup/cards_10`) 504 µs
 desktop, 450 µs phone.
+
+## uibench
+
+[uibench](https://github.com/LuisAyuso/uibench) has one coding agent per
+framework write the same app, a live list of 10,000 hosts, then measures the
+app and what it cost to write.
+
+Runtime, measured on 21 Dec 2026 with dfui 0.4.2, medians of three runs in a
+headless compositor at 60 Hz, on the desktop above with the CPU governor on
+performance. Live CPU is CPU time per second while the data updates (1000 ms/s
+= one core busy); lines and binary are the app's:
+
+| framework | live CPU | live fps | first frame | peak memory | lines | binary |
+|---|---|---|---|---|---|---|
+| dfui | 27 ms/s | 59 | 126 ms | 211 MB | 607 | 11.6 MB |
+| egui | 38 ms/s | 60 | 182 ms | 342 MB | 569 | 20.0 MB |
+| Rune | 48 ms/s | 60 | 25 ms (CPU-drawn, GPU at 213 ms) | 216 MB | 504 | 48.6 MB |
+| Slint | 59 ms/s | 59 | 123 ms | 281 MB | 447 | 23.0 MB |
+| iced | 997 ms/s | 27 | 210 ms | 462 MB | 557 | 15.5 MB |
+
+The dfui row is the 1st run's app; the other two use 26–27 ms/s.
+
+What building the app cost the agent, cheapest first:
+
+| framework | tokens | vs cheapest | time to build | tool calls | KB read |
+|---|---|---|---|---|---|
+| Slint | 96,164 | 1.00× | 10m 27s | 36 | 25 |
+| egui | 104,636 | 1.09× | 12m 40s | 36 | 32 |
+| dfui (3rd run, after the app guide) | 113,203 | 1.18× | 4m 44s | 25 | 97 |
+| iced | 115,734 | 1.20× | 7m 44s | 33 | 74 |
+| dfui (2nd run, after the app guide) | 120,625 | 1.25× | 5m 32s | 33 | 104 |
+| dfui (1st run) | 159,535 | 1.66× | 7m 49s | 40 | 175 |
+| Rune | 253,184 | 2.63× | 10m 12s | 42 | 368 |
+
+One attempt per row. The time is the agent's whole run, compiles and bench
+runs included. Slint, egui, iced and dfui's 1st run shared the machine, dfui's
+2nd and 3rd shared it with each other, and Rune ran alone, so tokens compare
+better than times. The 1st dfui run is the like-for-like one: the later two had
+the app guide (`docs/apps.md`) and widgets the first one lacked.
 
 ## gui-bench
 
