@@ -27,7 +27,7 @@ mod bench;
 mod clipboard;
 #[cfg(target_os = "android")]
 mod editor;
-#[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
+#[cfg(not(target_arch = "wasm32"))]
 mod embed;
 mod focus;
 // TIMERS is already const; clippy misfires on Android's thread_local expansion.
@@ -107,7 +107,7 @@ mod winit_app;
 
 pub use bench::{Bench, GpuBench, snapshot};
 use clipboard::Clipboard;
-#[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
+#[cfg(not(target_arch = "wasm32"))]
 pub use embed::Embedded;
 
 type PendingRenderer = Pin<Box<dyn Future<Output = Result<Renderer, String>>>>;

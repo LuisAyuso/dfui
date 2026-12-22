@@ -2,12 +2,14 @@
 
 use std::sync::Arc;
 
+use web_time::Instant;
+
 use winit::event::WindowEvent;
 
 use super::task::{self, LoopWaker};
 use super::{Runtime, pointer_at};
 use crate::App;
-use crate::render::{Embed, Spans};
+use crate::render::{Embed, Scene, Spans, damage};
 use crate::widget::Event;
 
 /// A dfui app drawn into the host's texture with the host's wgpu device: the
@@ -21,6 +23,14 @@ pub struct Embedded<A: App> {
     scale: f32,
     /// What each node painted last frame, in paint order.
     spans: Spans,
+    /// The last frame rendered, to tell whether the next one differs.
+    drawn: Option<Scene>,
+    /// Built by `update` and not rendered yet.
+    built: Option<(Scene, Spans)>,
+    /// Whether the built frame animates, so the next is due at once.
+    animating: bool,
+    /// The next timer of a task, a widget or a timed frame.
+    due: Option<Instant>,
 }
 
 impl<A: App> Embedded<A> {
@@ -46,6 +56,10 @@ impl<A: App> Embedded<A> {
             wake,
             scale,
             spans: Vec::new(),
+            drawn: None,
+            built: None,
+            animating: false,
+            due: None,
         }
     }
 
@@ -55,6 +69,7 @@ impl<A: App> Embedded<A> {
         self.gpu.resize(size);
         self.rt.viewport = (size.0 as f32 / scale, size.1 as f32 / scale);
         self.rt.relayout();
+        self.drawn = None;
     }
 
     /// Returns whether the UI took the event, so the host should ignore it:
@@ -108,19 +123,48 @@ impl<A: App> Embedded<A> {
         self.rt.relayout();
     }
 
-    /// Runs due timers and woken tasks, then records the frame into `enc`. The
-    /// target must have the size and format given earlier.
-    // ponytail: redraws every frame, as games do; skip on empty damage if the HUD shows in GPU profiles.
-    pub fn render(&mut self, enc: &mut wgpu::CommandEncoder, target: &wgpu::TextureView) {
-        task::fire_timers(task::now());
+    /// Runs due timers and woken tasks and builds the next frame; returns
+    /// whether it differs from the last one rendered. A host that draws only
+    /// on change calls this and skips [`render`](Self::render) when false.
+    pub fn update(&mut self) -> bool {
+        let timer = task::fire_timers(task::now());
         if self.wake.pending() {
             self.rt.woken();
         }
         self.rt.fire_timers();
-        let (scene, spans) = self.rt.scene(&mut false);
+        let mut animating = false;
+        let (scene, spans) = self.rt.scene(&mut animating);
         self.rt.rebuild_if_due();
+        let changed = self
+            .drawn
+            .as_ref()
+            .is_none_or(|old| damage(old, &self.spans, &scene, &spans).is_some());
+        self.animating = animating;
+        self.due = [timer, self.rt.wake].into_iter().flatten().min();
+        self.built = Some((scene, spans));
+        changed
+    }
+
+    /// When the app next needs [`update`](Self::update): now while it
+    /// animates, at a timer, or `None` until the next event.
+    pub fn next_frame(&self) -> Option<Instant> {
+        if self.animating {
+            return Some(Instant::now());
+        }
+        self.due
+    }
+
+    /// Records the frame [`update`](Self::update) built into `enc`, building
+    /// one first if it didn't. The target must have the size and format given
+    /// earlier.
+    pub fn render(&mut self, enc: &mut wgpu::CommandEncoder, target: &wgpu::TextureView) {
+        if self.built.is_none() {
+            self.update();
+        }
+        let (scene, spans) = self.built.take().expect("update builds a frame");
         self.gpu
             .render(enc, target, &scene, &mut self.rt.text, self.scale);
         self.spans = spans;
+        self.drawn = Some(scene);
     }
 }

@@ -27,7 +27,7 @@ pub use path::{Path, Shape};
 #[cfg(not(target_arch = "wasm32"))]
 pub use render::gpu;
 pub use render::{Bitmap, Color, Pixels, Placer, Radius, Rect, Shadow, hdr};
-#[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
+#[cfg(not(target_arch = "wasm32"))]
 pub use runtime::Embedded;
 pub use runtime::quit;
 pub use runtime::task::{Notifier, Sleep, sleep};

@@ -165,7 +165,9 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Embedded::window_event(&mut self, event: WindowEvent) -> bool`: Returns whether the UI took the event, so the host should ignore it: the pointer is over something the UI drew or captured by it, or a widget has keyboard focus.
 - `Embedded::event(&mut self, ev: Event) -> bool`: Sends an event in logical px; returns whether the UI took it, as [`window_event`](Self::window_event) does.
 - `Embedded::app(&mut self, f: impl FnOnce(&mut A))`: Changes the app, e.g. with new game state, and rebuilds the view.
-- `Embedded::render(&mut self, enc: &mut wgpu::CommandEncoder, target: &wgpu::TextureView)`
+- `Embedded::update(&mut self) -> bool`: Runs due timers and woken tasks and builds the next frame; returns whether it differs from the last one rendered.
+- `Embedded::next_frame(&self) -> Option<Instant>`: When the app next needs [`update`](Self::update): now while it animates, at a timer, or `None` until the next event.
+- `Embedded::render(&mut self, enc: &mut wgpu::CommandEncoder, target: &wgpu::TextureView)`: Records the frame [`update`](Self::update) built into `enc`, building one first if it didn't.
 
 ### src/runtime/mod.rs
 

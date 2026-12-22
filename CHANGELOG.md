@@ -29,6 +29,10 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 
 ### Added
 
+- `Embedded` on Android, for a dfui view in a surface the app owns (an
+  input method, say).
+- `Embedded::update` and `Embedded::next_frame`: a host can draw only when
+  the frame changed and sleep until the next is due.
 - `Theme::fonts`: the typeface behind `Font::DEFAULT` and `Font::BOLD`, for
   the whole app or, with `provide(Fonts::new(..), child)`, a subtree.
 - `Theme::danger` and `on_danger`, with `Role::Danger` and `OnDanger`: a red
