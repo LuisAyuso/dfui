@@ -11,7 +11,7 @@ use super::Styled;
 use super::label::weight;
 use crate::anim::{Animated, Lerp, ease};
 use crate::kinetic::Drag;
-use crate::render::Rect;
+use crate::render::{Radius, Rect};
 use crate::text::{Font, Text};
 use crate::theme::{Ink, Role};
 use crate::widget::{Element, Event, EventCx, Focus, Key, OnChange, PaintCx, Widget};
@@ -307,8 +307,19 @@ impl Widget for Segmented {
             Look::Segmented => {
                 cx.fill(r, Rounding::Medium, cx.theme.track);
                 let ind = Rect::new(x, c.y, w, c.h);
-                // Concentric with the track: its radius less its padding.
-                let radius = cx.theme.round(Rounding::Medium).inset(PAD);
+                // Concentric with the track: its radius less its padding. Only
+                // the sides on the track's ends round; a side facing another
+                // option is flat, easing between the two as it slides.
+                let r = cx.theme.round(Rounding::Medium).inset(PAD);
+                let last = slots.len().saturating_sub(1) as f32;
+                let left = (1.0 - at).clamp(0.0, 1.0);
+                let right = (at - last + 1.0).clamp(0.0, 1.0);
+                let radius = Radius::new(
+                    r.top_left * left,
+                    r.top_right * right,
+                    r.bottom_right * right,
+                    r.bottom_left * left,
+                );
                 cx.shadow(ind, radius, Elevation::Low);
                 cx.fill(ind, radius, cx.theme.surface);
             }

@@ -397,6 +397,23 @@ fn list_rows() {
 }
 
 #[test]
+fn segmented_corners_follow_the_slide() {
+    let v = || {
+        let s = stateful(|&i: &usize, h| {
+            segmented(["Day", "Week", "Month"], i).on_change(h.set(|ui, v| *ui = v))
+        });
+        padded(s)
+    };
+    let mut b = bench(v, (240.0, 60.0));
+    let mut frames = vec![b.image(SCALE)];
+    tap(&mut b, 200.0, 26.0);
+    frames.extend(film(&mut b, &[60, 120, 180]));
+    b.settle();
+    frames.push(b.image(SCALE));
+    check("segmented_slide", &strip(&frames));
+}
+
+#[test]
 fn text_inputs() {
     let v = || {
         column([

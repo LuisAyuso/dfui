@@ -118,6 +118,8 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 
 - Shadows on Mali GPUs (Pixel phones) no longer show a dark bar under the
   bottom-right corner of every box.
+- `segmented`'s indicator rounds only on the track's ends and is flat on
+  a side facing another option, easing between the two as it slides.
 - A dropdown's menu keeps its whole soft shadow while it unrolls, instead
   of a cut-off one that pops in at the end, and on closing its shadow slides
   away with it rather than lingering under the field; it fades in with the
