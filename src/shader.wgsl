@@ -70,11 +70,20 @@ fn vs(@builtin(vertex_index) vi: u32, inst: Instance) -> VsOut {
     if inst.params.w < 0.5 && inst.params.z > 0.0 && hole.z > hole.x && hole.w > hole.y {
         let h0 = clamp(hole.xy, lo, hi);
         let h1 = clamp(hole.zw, lo, hi);
-        switch strip {
-            case 0u: { hi.y = h0.y; }
-            case 1u: { lo.y = h1.y; }
-            case 2u: { lo.y = h0.y; hi.y = h1.y; hi.x = h0.x; }
-            default: { lo.y = h0.y; hi.y = h1.y; lo.x = h1.x; }
+        // An if chain, not a switch: Mali's Vulkan driver miscompiled the
+        // switch, drawing the right strip down over the bottom one.
+        if strip == 0u {
+            hi.y = h0.y;
+        } else if strip == 1u {
+            lo.y = h1.y;
+        } else {
+            lo.y = h0.y;
+            hi.y = h1.y;
+            if strip == 2u {
+                hi.x = h0.x;
+            } else {
+                lo.x = h1.x;
+            }
         }
     } else if strip > 0u {
         hi = lo;

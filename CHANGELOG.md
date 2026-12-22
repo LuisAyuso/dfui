@@ -116,6 +116,8 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 
 ### Other
 
+- Shadows on Mali GPUs (Pixel phones) no longer show a dark bar under the
+  bottom-right corner of every box.
 - A `Bitmap`'s pixels leave RAM once it is drawn: images no longer take
   their size twice. The GPU device is kept across an Android suspend, so
   they don't need re-uploading, and `gpu()` stays the same device.
