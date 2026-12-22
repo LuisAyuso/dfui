@@ -856,6 +856,9 @@ pub trait Host {
     fn set_fullscreen(&self, _on: bool) {}
     /// Shows the given soft keyboard, or hides it.
     fn set_ime(&self, _keyboard: Option<crate::widget::Keyboard>) {}
+    /// Where the focused text field's caret is, physical px, so an input
+    /// method's candidate window opens beside it.
+    fn set_ime_area(&self, _rect: Rect) {}
     /// Edges covered by system bars and cutouts, physical px: top, right, bottom, left.
     fn insets(&self) -> [i32; 4] {
         [0; 4]

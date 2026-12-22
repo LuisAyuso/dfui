@@ -47,8 +47,12 @@ Each hit by an app and decided on 2026-12-22; keep each additive.
 
 ## Text
 
-- [ ] Text input: desktop IME composition, multi-line, keyboard-aware insets
-      on Android, Android system clipboard and touch selection handles.
+- [x] Text input: desktop IME composition through winit.
+- [ ] Text input: multi-line, keyboard-aware insets on Android, Android
+      system clipboard and touch selection handles. The IME caret sits at
+      the end of a composition, not where the input method puts it.
+      Password fields only turn the IME off; `set_ime_purpose` is
+      Wayland-only in winit 0.30.
 - [ ] Bidi (unicode-bidi): mixed-direction lines come out in logical order.
 - [ ] Fallback chains beyond the default font (emoji, CJK), system fonts.
 - [ ] Line breaking beyond spaces (long words/URLs).
@@ -136,8 +140,9 @@ From `docs/design-rules.md`, measured with `cargo test -p dfui audit --
 
 - [ ] Each example is ~2.2 MB of wasm before `wasm-opt` (CI doesn't run it
       yet); the demo's job runner uses OS threads, so the demo isn't on the
-      web; system clipboard and IME on the web; write the site's
-      introduction and concepts pages.
+      web; write the site's introduction and concepts pages. No IME and an
+      in-page clipboard on the web, by choice: it isn't a target
+      (`docs/web.md`).
 
 ## dfui-image
 

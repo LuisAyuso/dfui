@@ -12,8 +12,8 @@ use super::Runtime;
 use super::startup_failed;
 use super::task::{self, LoopWaker};
 use crate::App;
-use crate::render::{Host, Renderer};
-use crate::widget::Event;
+use crate::render::{Host, Rect, Renderer};
+use crate::widget::{Event, Keyboard};
 
 impl<A: App> Runtime<A> {
     pub fn run(mut self, event_loop: EventLoop<()>) {
@@ -58,6 +58,14 @@ impl Host for Arc<Window> {
     }
     fn set_fullscreen(&self, on: bool) {
         Window::set_fullscreen(self, on.then_some(Fullscreen::Borderless(None)));
+    }
+    fn set_ime(&self, keyboard: Option<Keyboard>) {
+        // Not for passwords, which an input method shouldn't see or learn.
+        self.set_ime_allowed(keyboard.is_some_and(|k| k != Keyboard::Password));
+    }
+    fn set_ime_area(&self, r: Rect) {
+        use winit::dpi::{PhysicalPosition, PhysicalSize};
+        self.set_ime_cursor_area(PhysicalPosition::new(r.x, r.y), PhysicalSize::new(r.w, r.h));
     }
 }
 
@@ -247,6 +255,14 @@ impl<A: App> Runtime<A> {
             WindowEvent::Ime(Ime::Commit(t)) => {
                 self.dispatch(Event::Text(t));
                 self.focused.is_some()
+            }
+            WindowEvent::Ime(Ime::Preedit(t, _)) => {
+                self.dispatch(Event::Compose(t));
+                self.focused.is_some()
+            }
+            WindowEvent::Ime(Ime::Disabled) => {
+                self.dispatch(Event::Compose(String::new()));
+                false
             }
             WindowEvent::Touch(t) => {
                 self.touch(

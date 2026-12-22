@@ -326,6 +326,33 @@ fn tapping_the_focused_input_requests_the_keyboard_again() {
     assert_eq!(rt.ime_requests, [text, text, None]);
 }
 
+#[test]
+fn a_composition_shows_at_the_caret_until_committed() {
+    let mut rt = Runtime::new(Field);
+    rt.viewport = (200.0, 200.0);
+    rt.relayout();
+    rt.dispatch(Event::PointerDown { x: 10.0, y: 10.0 });
+    rt.dispatch(Event::Text("a".into()));
+    rt.scene(&mut false);
+    let before = rt.ime_area.expect("the focused field reports its caret");
+
+    rt.dispatch(Event::Compose("ni".into()));
+    rt.scene(&mut false);
+    assert_eq!(field(&mut rt), "a", "a composition isn't in the value");
+    assert!(
+        rt.ime_area.unwrap().x > before.x,
+        "the caret follows the composition"
+    );
+
+    rt.dispatch(Event::Compose(String::new()));
+    rt.dispatch(Event::Text("你".into()));
+    assert_eq!(field(&mut rt), "a你");
+
+    rt.dispatch(Event::PointerDown { x: 10.0, y: 190.0 });
+    rt.scene(&mut false);
+    assert_eq!(rt.ime_area, None, "nothing focused, no caret");
+}
+
 struct ScrollInOverlays;
 
 impl App for ScrollInOverlays {

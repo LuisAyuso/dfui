@@ -176,6 +176,10 @@ pub(crate) struct Runtime<A: App> {
     /// Focus came from the keyboard, so the ring shows.
     focus_visible: bool,
     ring: focus::Ring,
+    /// The focused text field's caret in the last frame, physical px, and
+    /// what the window was last told of it.
+    ime_area: Option<Rect>,
+    ime_shown: Option<Rect>,
     mods: ModifiersState,
     instance: Option<wgpu::Instance>,
     renderer: Option<Renderer>,
@@ -301,6 +305,8 @@ impl<A: App> Runtime<A> {
             typing: false,
             focus_visible: false,
             ring: focus::Ring::default(),
+            ime_area: None,
+            ime_shown: None,
             #[cfg(test)]
             ime_requests: Vec::new(),
             mods: ModifiersState::empty(),
@@ -672,7 +678,7 @@ impl<A: App> Runtime<A> {
         let mut timers = Vec::new();
         let now = self.now();
         let mut focus = None;
-        let keyboard = matches!(ev, Event::Text(_) | Event::Key(_));
+        let keyboard = matches!(ev, Event::Text(_) | Event::Compose(_) | Event::Key(_));
         let captured = self.captured.filter(|_| !matches!(ev, Event::Back));
         let find = |id: u64| self.ids.iter().position(|&n| n == id);
         let targets: Vec<usize> = match (keyboard, captured) {
@@ -1035,7 +1041,6 @@ impl<A: App> Runtime<A> {
         let changed = self.focused != id;
         self.focused = id;
         self.typing = keyboard.is_some();
-        // ponytail: IME only drives the Android soft keyboard; desktop composition (CJK) needs Ime::Preedit handling.
         // Tapping the focused input again brings back a keyboard the user dismissed.
         if changed || id.is_some() {
             #[cfg(test)]
@@ -1100,6 +1105,12 @@ impl<A: App> Runtime<A> {
             && let Some(t) = self.wake
         {
             self.next_frame = Some(t);
+        }
+        if self.ime_area != self.ime_shown
+            && let Some((r, a)) = self.renderer.as_ref().zip(self.ime_area)
+        {
+            r.window().set_ime_area(a);
+            self.ime_shown = self.ime_area;
         }
         self.prev = Some((scene, spans));
     }
@@ -1182,6 +1193,7 @@ impl<A: App> Runtime<A> {
             }));
         // Pictures in flight and what lies on them, drawn over the rest.
         let mut top = Scene::default();
+        let mut ime = None;
         let mut top_spans: Spans = Vec::new();
         // Whether each node lies on one in flight, and its opacity there.
         let mut over: Vec<(bool, f32)> = vec![(false, 1.0); nodes.len()];
@@ -1243,9 +1255,18 @@ impl<A: App> Runtime<A> {
                 in_top,
                 window: all,
                 mark: None,
+                ime: None,
             };
             n.w.paint(&mut cx);
             let mark = cx.mark;
+            if let Some(r) = cx.ime {
+                ime = Some(Rect::new(
+                    r.x * scale,
+                    r.y * scale,
+                    r.w * scale,
+                    r.h * scale,
+                ));
+            }
             if rebuild {
                 self.dirty.push(n.id);
             }
@@ -1299,6 +1320,7 @@ impl<A: App> Runtime<A> {
             .paint(self.focused, outline, accent, clip, now, &mut scene);
         // Its own id, so damage covers where the ring was and where it is.
         spans.push((u64::MAX, start..scene.len()));
+        self.ime_area = ime;
         self.text.end_frame();
         (scene, spans)
     }

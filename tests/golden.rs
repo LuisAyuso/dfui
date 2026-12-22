@@ -428,6 +428,19 @@ fn text_inputs() {
 }
 
 #[test]
+fn text_input_composing() {
+    let v = || {
+        let f = stateful(|v: &String, h| text_input(v.clone()).on_change(h.set(|ui, v| *ui = v)));
+        padded(f)
+    };
+    let mut b = bench(v, (220.0, 60.0));
+    tap(&mut b, 100.0, 26.0);
+    b.type_text("Typed ");
+    b.event(Event::Compose("komp".into()));
+    check("text_input_composing", &b.image(SCALE));
+}
+
+#[test]
 fn progress_bars() {
     let v = || {
         column([

@@ -5,6 +5,11 @@ Note: this framework is not intended for web development, but I like the idea of
 The framework builds for `wasm32-unknown-unknown` and draws with WebGPU
 (WebGL2 lacks the fragment-stage storage buffers the text shader reads).
 
+Text fields take typed keys only: there is no input method, so no
+composing Japanese or accents through one, and copy and paste use a
+clipboard inside the page rather than the system's. The web isn't a target,
+so this stays as it is.
+
 ## The docs site
 
 The [docs site](https://luisayuso.github.io/dfui/) in `site/` is static HTML,

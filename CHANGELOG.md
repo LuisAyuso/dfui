@@ -52,6 +52,10 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 
 ### Added
 
+- Input methods on Windows, macOS and Linux: a text field turns the IME on
+  while focused, opens its candidate window at the caret and shows a word
+  being composed underlined, as `Event::Compose`. Password fields keep it
+  off. `Host::set_ime_area` passes the caret to a backend.
 - `image(..)` takes `fit(Fit::Contain | Cover | Width | Height)`,
   `anchor(x, y)`, `crop(rect)` and `filter(Filter::Nearest)`; a crop doesn't
   bleed in the pixels around it. `PaintCx::image_region` and `Fit::place` do

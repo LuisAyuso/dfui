@@ -49,6 +49,10 @@ pub enum Event {
     Leave,
     /// Text typed while this widget has focus.
     Text(String),
+    /// Text an input method is composing at the caret, e.g. a word in
+    /// Japanese before it is chosen or an accent before its letter; it
+    /// arrives as [`Event::Text`] once committed, and empty when it ends.
+    Compose(String),
     /// Key pressed while this widget has focus; with nothing focused, offered
     /// to every widget topmost first (see [`on_key`](crate::widgets::on_key)).
     Key(Key),
@@ -445,6 +449,8 @@ pub struct PaintCx<'a> {
     pub(crate) in_top: bool,
     pub(crate) window: Rect,
     pub(crate) mark: Option<Mark>,
+    /// The focused text field's caret, for the input method's candidates.
+    pub(crate) ime: Option<Rect>,
 }
 
 impl PaintCx<'_> {
@@ -453,6 +459,14 @@ impl PaintCx<'_> {
     /// drawn as paths, without loading the fonts again.
     pub fn text_engine(&self) -> &Text {
         self.text
+    }
+
+    /// Where the focused text field's caret is, so an input method's
+    /// candidate window opens beside it.
+    pub(crate) fn ime_area(&mut self, r: Rect) {
+        if self.focused {
+            self.ime = Some(r);
+        }
     }
 
     /// `size` in logical px, in this widget's theme.

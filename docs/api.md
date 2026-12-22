@@ -116,6 +116,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Host::refresh_mhz(&self) -> Option<u32>`: The display's refresh rate, for pacing animation frames.
 - `Host::set_fullscreen(&self, _on: bool)`
 - `Host::set_ime(&self, _keyboard: Option<crate::widget::Keyboard>)`: Shows the given soft keyboard, or hides it.
+- `Host::set_ime_area(&self, _rect: Rect)`: Where the focused text field's caret is, physical px, so an input method's candidate window opens beside it.
 - `Host::insets(&self) -> [i32; 4]`: Edges covered by system bars and cutouts, physical px: top, right, bottom, left.
 
 ### src/render/primitives.rs

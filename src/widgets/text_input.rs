@@ -28,6 +28,8 @@ struct Caret {
     /// The value the caret was placed in. Another value, set by the app or
     /// shown by a different field in this slot, puts the caret at its end.
     seen: String,
+    /// What an input method is composing over the selection, not yet in the value.
+    compose: String,
 }
 
 const BLINK: Duration = Duration::from_millis(500);
@@ -172,9 +174,9 @@ impl TextInput {
         )
     }
 
-    /// Caret stops and the horizontal shift that keeps the caret in view.
-    fn stops(&self, text: &Text, caret: usize, width: f32) -> (Vec<f32>, f32) {
-        let stops = text.caret_stops(&self.shown(), self.font, text.px(self.size));
+    /// Caret stops in `shown` and the horizontal shift that keeps the caret in view.
+    fn stops(&self, text: &Text, shown: &str, caret: usize, width: f32) -> (Vec<f32>, f32) {
+        let stops = text.caret_stops(shown, self.font, text.px(self.size));
         let shift = (stops[caret] + 2.0 - width).max(0.0);
         (stops, shift)
     }
@@ -205,7 +207,7 @@ impl TextInput {
     /// Boundary nearest to `x`, with the field laid out for `caret`.
     fn index_at(&self, text: &Text, r: Rect, caret: usize, x: f32) -> usize {
         let c = self.content(r);
-        let (stops, shift) = self.stops(text, caret, c.w);
+        let (stops, shift) = self.stops(text, &self.shown(), caret, c.w);
         let at = x - c.x + shift;
         self.boundaries()
             .into_iter()
@@ -271,17 +273,39 @@ impl Widget for TextInput {
         cx.fill_bordered(r, Rounding::Medium, cx.theme.surface, bw, bc);
 
         let c = self.content(r);
-        let (caret, anchor) = self.caret(cx.state.get::<Caret>());
-        let (stops, shift) = self.stops(cx.text, caret, c.w);
+        let (mut caret, anchor) = self.caret(cx.state.get::<Caret>());
+        let compose = std::mem::take(&mut cx.state.get::<Caret>().compose);
+        let mut shown = self.shown();
+        // A composition shows in place of the selection, underlined, the caret after it.
+        let composing = (cx.focused && !compose.is_empty()).then(|| {
+            let (a, b) = (caret.min(anchor), caret.max(anchor));
+            let byte = |i| shown.char_indices().nth(i).map_or(shown.len(), |(b, _)| b);
+            shown = Cow::Owned(format!(
+                "{}{compose}{}",
+                &shown[..byte(a)],
+                &shown[byte(b)..]
+            ));
+            caret = a + compose.chars().count();
+            a..caret
+        });
+        cx.state.get::<Caret>().compose = compose;
+        let (stops, shift) = self.stops(cx.text, &shown, caret, c.w);
         let h = cx.text.line_height(self.font, self.size);
         let y = c.y + ((c.h - h) / 2.0).max(0.0);
         cx.with_clip(c, |cx| {
-            if cx.focused && caret != anchor {
+            if let Some(k) = &composing {
+                let (a, b) = (stops[k.start], stops[k.end]);
+                cx.fill(
+                    Rect::new(c.x + a - shift, y + h - 2.0, b - a, 1.5),
+                    0.0,
+                    color,
+                );
+            } else if cx.focused && caret != anchor {
                 let (a, b) = (stops[caret.min(anchor)], stops[caret.max(anchor)]);
                 let sel = Rect::new(c.x + a - shift, y, b - a, h);
                 cx.fill(sel, 0.0, accent.alpha(0.25));
             }
-            if self.value.is_empty() {
+            if shown.is_empty() {
                 let muted = cx.theme.muted;
                 cx.text(
                     &self.placeholder,
@@ -292,22 +316,16 @@ impl Widget for TextInput {
                     (c.x, y),
                 );
             } else {
-                cx.text(
-                    &self.shown(),
-                    self.font,
-                    self.size,
-                    color,
-                    None,
-                    (c.x - shift, y),
-                );
+                cx.text(&shown, self.font, self.size, color, None, (c.x - shift, y));
             }
             if cx.focused {
                 let now = cx.now;
                 let start = *cx.state.get::<Caret>().blink.get_or_insert(now);
                 let phase = now.saturating_duration_since(start).as_millis() / BLINK.as_millis();
+                let bar = Rect::new(c.x + stops[caret] - shift, y, 1.5, h);
+                cx.ime_area(bar);
                 if phase.is_multiple_of(2) {
-                    let x = c.x + stops[caret] - shift;
-                    cx.fill(Rect::new(x, y, 1.5, h), 0.0, accent);
+                    cx.fill(bar, 0.0, accent);
                 }
                 cx.request_frame_at(start + BLINK * (phase as u32 + 1));
             }
@@ -355,6 +373,11 @@ impl Widget for TextInput {
             }
         };
         match ev {
+            Event::Compose(t) => {
+                cx.state.get::<Caret>().compose = t.clone();
+                cx.state.get::<Caret>().blink = None;
+                cx.request_redraw();
+            }
             Event::PointerDown { x, y } if cx.hit(*x, *y) => {
                 let at = self.index_at(cx.text, cx.rect, caret, *x);
                 let keep = if cx.shift { anchor } else { at };
@@ -369,7 +392,10 @@ impl Widget for TextInput {
                 }
             }
             Event::PointerUp { .. } | Event::Cancel => cx.state.get::<Caret>().dragging = false,
-            Event::Text(t) => replace(cx, sel, t),
+            Event::Text(t) => {
+                cx.state.get::<Caret>().compose.clear();
+                replace(cx, sel, t)
+            }
             Event::Key(Key::Backspace | Key::Delete | Key::DeleteBefore(_)) if !sel.is_empty() => {
                 replace(cx, sel, "")
             }
@@ -407,6 +433,7 @@ impl Widget for TextInput {
                 }
             }
             Event::Blur => {
+                cx.state.get::<Caret>().compose.clear();
                 if let Some(f) = &self.on_blur {
                     f(cx);
                 }
