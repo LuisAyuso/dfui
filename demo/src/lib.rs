@@ -1047,7 +1047,7 @@ fn popups(ov: Handle<Overlays>) -> Element {
     };
     let panels = row([
         open("Dialog", |me| dialog(body("A dialog", me))),
-        open("Drawer", |me| drawer(body("A drawer", me))),
+        open("Drawer", |me| drawer(body("A drawer", me)).into()),
         open("Bottom sheet", |me| {
             bottom_sheet(body("A bottom sheet", me))
         }),

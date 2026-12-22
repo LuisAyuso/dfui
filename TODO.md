@@ -32,29 +32,6 @@ Each hit by an app and decided on 2026-12-22; keep each additive.
       icon buttons), `.on_click(..)` with the press highlight; title and
       subtitle truncate to one line so trailing stays on screen; 56/72 px
       minimum height. In `list` or a `column`.
-- [ ] `drawer`, decided: `.width(w)` (280 px today) and `.right()` for the
-      right edge; a docs example docking the drawer's content in a `row` on
-      wide windows.
-
-## Benchmarks
-
-Three layers, from cheapest to closest to a real app:
-
-1. **Local** (`cargo bench --bench cpu` / `gpu`, `scripts/android-bench.sh`):
-   dfui alone, per commit.
-2. **uibench** ([LuisAyuso/uibench](https://github.com/LuisAyuso/uibench)):
-   one app written by an agent per framework (dfui, egui, iced, Slint),
-   compared on code, tokens and CPU.
-3. **gui-bench** ([zortax/gui-bench](https://github.com/zortax/gui-bench)): a
-   dozen Rust GUI frameworks driven by a headless compositor; dfui's app is
-   in the fork [LuisAyuso/gui-bench](https://github.com/LuisAyuso/gui-bench).
-
-# Backlog
-
-Not planned for a release yet, by topic.
-
-## State and identity
-
 - [ ] Async follow-ups: task modifier on `stateful` (results into its own
       state), async event handlers (`cx.spawn`), sync provider reads in
       `stateful` builds, Suspense-style boundaries.

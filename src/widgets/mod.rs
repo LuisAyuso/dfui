@@ -66,8 +66,8 @@ pub use offset::{Offset, offset};
 pub use offstage::{Offstage, offstage};
 pub use opacity::{Opacity, opacity};
 pub use overlay::{
-    Dropdown, OnBack, OnKey, Overlay, Overlays, Shown, backdrop, bottom_sheet, dialog, drawer,
-    dropdown, on_back, on_key, overlay, overlays, popup, screen, side_panel, snackbar,
+    Drawer, Dropdown, OnBack, OnKey, Overlay, Overlays, Shown, backdrop, bottom_sheet, dialog,
+    drawer, dropdown, on_back, on_key, overlay, overlays, popup, screen, side_panel, snackbar,
     snackbar_action, tooltip,
 };
 pub use page::{Page, heading, page};

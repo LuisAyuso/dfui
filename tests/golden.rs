@@ -544,9 +544,21 @@ fn dialog_opens_and_closes() {
 #[test]
 fn drawer_opens_and_closes() {
     fn menu(_: Shown) -> Overlay {
-        drawer(column(["Inbox", "Sent", "Trash"].map(|l| text(l).into())).gap(16.0))
+        drawer(column(["Inbox", "Sent", "Trash"].map(|l| text(l).into())).gap(16.0)).into()
     }
     check("drawer", &open_close(|| host(menu), (310.0, 240.0)));
+}
+
+#[test]
+fn right_drawer_opens_and_closes() {
+    fn filters(_: Shown) -> Overlay {
+        drawer(column(["Open now", "Nearby"].map(|l| text(l).into())).gap(16.0))
+            .width(200.0)
+            .right()
+            .into()
+    }
+    // A tap on the scrim, left of the panel.
+    check("drawer_right", &open_close(|| host(filters), (40.0, 240.0)));
 }
 
 #[test]

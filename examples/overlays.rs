@@ -26,7 +26,7 @@ fn content(ov: Handle<Overlays>) -> Element {
         column([
             row([
                 open("Dialog", |me| dialog(panel("A dialog", me))),
-                open("Drawer", |me| drawer(panel("A drawer", me))),
+                open("Drawer", |me| drawer(panel("A drawer", me)).into()),
                 open("Sheet", |me| bottom_sheet(panel("A bottom sheet", me))),
                 button(text("Delete").color(Color::WHITE))
                     .on_click(move |cx| {

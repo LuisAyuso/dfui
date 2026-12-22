@@ -402,14 +402,73 @@ pub fn dialog(child: impl Into<Element>) -> Overlay {
     o
 }
 
-/// Modal full-height panel along the left edge.
+/// A drawer built by [`drawer`]; see there. It takes the [`Overlay`]
+/// methods too.
+pub struct Drawer {
+    child: Element,
+    width: f32,
+    right: bool,
+    then: Vec<Box<dyn FnOnce(Overlay) -> Overlay>>,
+}
+
+/// Modal full-height panel along the left edge, 280 px wide.
 #[doc = example!("drawer")]
-pub fn drawer(child: impl Into<Element>) -> Overlay {
-    let panel = card(child).radius(0.0).width(280.0).grow(1.0);
-    let mut o = overlay(panel).modal(SCRIM);
-    o.style.flex_direction = FlexDirection::Row;
-    o.slide = Some((-1.0, 0.0));
-    o
+pub fn drawer(child: impl Into<Element>) -> Drawer {
+    Drawer {
+        child: child.into(),
+        width: 280.0,
+        right: false,
+        then: Vec::new(),
+    }
+}
+
+impl Drawer {
+    /// Panel width, logical px; 280 by default.
+    pub fn width(mut self, w: f32) -> Self {
+        self.width = w;
+        self
+    }
+    /// Along the right edge instead, e.g. for filters or details.
+    pub fn right(mut self) -> Self {
+        self.right = true;
+        self
+    }
+    fn then(mut self, f: impl FnOnce(Overlay) -> Overlay + 'static) -> Self {
+        self.then.push(Box::new(f));
+        self
+    }
+    /// See [`Overlay::modal`]; a drawer dims with a default scrim already.
+    pub fn modal(self, scrim: Color) -> Self {
+        self.then(move |o| o.modal(scrim))
+    }
+    /// See [`Overlay::on_dismiss`].
+    pub fn on_dismiss(self, f: impl Fn(&mut EventCx) + 'static) -> Self {
+        self.then(move |o| o.on_dismiss(f))
+    }
+    /// See [`Overlay::open`].
+    pub fn open(self, open: bool) -> Self {
+        self.then(move |o| o.open(open))
+    }
+}
+
+impl From<Drawer> for Overlay {
+    fn from(d: Drawer) -> Self {
+        let panel = card(d.child).radius(0.0).width(d.width).grow(1.0);
+        let mut o = overlay(panel).modal(SCRIM);
+        o.style.flex_direction = FlexDirection::Row;
+        o.slide = Some((-1.0, 0.0));
+        if d.right {
+            o.style.justify_content = JustifyContent::END;
+            o.slide = Some((1.0, 0.0));
+        }
+        d.then.into_iter().fold(o, |o, f| f(o))
+    }
+}
+
+impl From<Drawer> for Element {
+    fn from(d: Drawer) -> Self {
+        Overlay::from(d).into()
+    }
 }
 
 /// Panel `width` logical px wide over the right edge of its parent, full
@@ -556,7 +615,8 @@ fn requeue(entries: &mut [Entry], now: Instant) {
 impl Handle<Overlays> {
     /// Shows the overlay `build` returns, rebuilt with the rest of the tree.
     /// Modal ones without `on_dismiss` close on a tap outside.
-    pub fn show(self, cx: &mut EventCx, build: impl Fn(Shown) -> Overlay + 'static) {
+    pub fn show<O: Into<Overlay>>(self, cx: &mut EventCx, build: impl Fn(Shown) -> O + 'static) {
+        let build = move |s: Shown| -> Overlay { build(s).into() };
         let h = self;
         cx.update(self, move |o: &mut Overlays| {
             let now = task::now();

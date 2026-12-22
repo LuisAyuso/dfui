@@ -500,7 +500,13 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Overlay::on_dismiss(self, f: impl Fn(&mut EventCx) + 'static) -> Self`: Runs on a press outside the content, which is consumed, and on Escape or Android back while it is the topmost overlay.
 - `Overlay::open(self, open: bool) -> Self`: Keeps the overlay in the tree and slides it in or out as `open` changes, e.g. from a `Store` a timer or worker updates.
 - `fn dialog(child: impl Into<Element>) -> Overlay`: Modal card centered over the dimmed window.
-- `fn drawer(child: impl Into<Element>) -> Overlay`: Modal full-height panel along the left edge.
+- `struct Drawer`: A drawer built by [`drawer`]; see there.
+- `fn drawer(child: impl Into<Element>) -> Drawer`: Modal full-height panel along the left edge, 280 px wide.
+- `Drawer::width(self, w: f32) -> Self`: Panel width, logical px; 280 by default.
+- `Drawer::right(self) -> Self`: Along the right edge instead, e.g. for filters or details.
+- `Drawer::modal(self, scrim: Color) -> Self`: See [`Overlay::modal`]; a drawer dims with a default scrim already.
+- `Drawer::on_dismiss(self, f: impl Fn(&mut EventCx) + 'static) -> Self`: See [`Overlay::on_dismiss`].
+- `Drawer::open(self, open: bool) -> Self`: See [`Overlay::open`].
 - `fn side_panel(child: impl Into<Element>, width: f32) -> Overlay`: Panel `width` logical px wide over the right edge of its parent, full height, sliding in from the right.
 - `fn bottom_sheet(child: impl Into<Element>) -> Overlay`: Modal panel along the bottom edge, full width.
 - `fn snackbar(message: impl Into<String>) -> Overlay`: Short message at the bottom of the window for four seconds after it enters the tree.
@@ -508,7 +514,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `struct Overlays`: Overlays opened from handlers with `Handle<Overlays>::show`, each kept until its exit animation ends.
 - `struct Shown`: One overlay shown through [`Overlays`], passed to its builder.
 - `Shown::close(self, cx: &mut EventCx)`: Animates it out, then removes it.
-- `Handle::show(self, cx: &mut EventCx, build: impl Fn(Shown) -> Overlay + 'static)`: Shows the overlay `build` returns, rebuilt with the rest of the tree.
+- `Handle::show<O: Into<Overlay>>(self, cx: &mut EventCx, build: impl Fn(Shown) -> O + 'static)`: Shows the overlay `build` returns, rebuilt with the rest of the tree.
 - `Handle::confirm(self, cx: &mut EventCx, title: impl Into<String>, body: impl Into<String>, ok: impl Into<String>, on_ok: impl Fn(&mut EventCx) + 'static)`: Asks before deleting or the like: a dialog with `title`, `body`, Cancel and `ok` in [`Role::Danger`].
 - `fn overlays<E: Into<Element>>(content: impl Fn(Handle<Overlays>) -> E + 'static) -> Stateful<Overlays>`: Hosts `content` and the overlays its handlers show through the handle.
 - `struct OnBack(Handler)`: Runs `f` on Escape or the Android back button, unless an overlay takes it first, and keeps the app open.
