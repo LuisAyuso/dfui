@@ -27,6 +27,7 @@ mod image;
 mod label;
 mod list;
 mod number_input;
+mod offset;
 mod offstage;
 mod opacity;
 mod overlay;
@@ -61,6 +62,7 @@ pub use image::{Image, image};
 pub use label::{Label, text};
 pub use list::{List, list};
 pub use number_input::{NumberInput, number_input};
+pub use offset::{Offset, offset};
 pub use offstage::{Offstage, offstage};
 pub use opacity::{Opacity, opacity};
 pub use overlay::{

@@ -121,6 +121,7 @@ match screen {
 | Corners that differ | `.radius([12.0, 12.0, 0.0, 0.0])`, clockwise from the top left, or `Radius::top(12.0)` |
 | A pulsing marker | `container(..).pulse(period)` |
 | A see-through subtree, or one fading in | `opacity(a, child)`; `.ease(d)` animates changes, `.from(0.0)` fades in on first show |
+| A subtree moved without relayout: following a drag, sliding in or away | `offset(dx, dy, child)`; taps follow it; `.ease(d)` animates changes, `.from(dx, dy)` slides in on first show |
 | A photo flying from a thumbnail to the page it opens | `image(b).hero(tag)` on both; `cx.hero` in a custom widget; `overlay(..).fade_in()` around it |
 | Your own typeface | `fonts: Fonts::new(REGULAR, BOLD)` in `App::theme`; `provide(Fonts::new(..), child)` for a subtree |
 | Screens with a header and Back | `page`, `on_back` |
@@ -176,9 +177,6 @@ Widgets take roles (`Role::Accent`, `Role::Muted`, ...) or plain colors.
 
 These are on the roadmap (`TODO.md`); build a stand-in if you need one:
 
-- Fading or moving a whole subtree: `pulse` fades a container's own fill;
-  `side_panel` and the overlays slide, but there is no general opacity or
-  offset animation.
 - `drawer` from the right or without a scrim: use `side_panel`.
 
 ## When you hand-roll something

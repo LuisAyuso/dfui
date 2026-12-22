@@ -21,6 +21,12 @@ impl Lerp for f32 {
     }
 }
 
+impl Lerp for (f32, f32) {
+    fn lerp(self, to: (f32, f32), t: f32) -> (f32, f32) {
+        (self.0.lerp(to.0, t), self.1.lerp(to.1, t))
+    }
+}
+
 impl Lerp for Color {
     fn lerp(self, to: Color, t: f32) -> Color {
         Color {

@@ -75,6 +75,9 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 - `Overlay::fade_in` for overlays that don't slide.
 - `Event::Blur` and `TextInput::on_blur`: the focus left the widget.
 - `wait_text`: a line like "Loading…" with a bold wave running through it.
+- `offset(dx, dy, child)`: draws a subtree moved, taps included, without
+  relayout, e.g. following a drag; `.ease(d)` and `.from(dx, dy)` animate
+  it like `opacity`. `(f32, f32)` is `Lerp`, so `Animated` takes a point.
 
 ### Other
 

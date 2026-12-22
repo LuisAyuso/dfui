@@ -12,9 +12,9 @@ use crate::text::Font;
 use crate::widget::{Handle, PaintCx, Scope, Widget};
 use crate::widgets::{
     Snapshot, Styled, backdrop, button, column, dialog, dropdown, future_builder, icon,
-    icon_button, number_input, on_back, on_key, overlays, popup, provide, radio, row, scroll,
-    segmented, slider, snackbar, spacer, stateful, stream_builder, text, text_input, toggle,
-    tooltip, watch,
+    icon_button, number_input, offset, on_back, on_key, overlays, popup, provide, radio, row,
+    scroll, segmented, slider, snackbar, spacer, stateful, stream_builder, text, text_input,
+    toggle, tooltip, watch,
 };
 
 /// State of the root `stateful`.
@@ -2977,5 +2977,54 @@ fn detached_layout_nodes_stay_bounded() {
         rt.layout.held() <= 2 * rt.ids.len() + 2,
         "{} held",
         rt.layout.held()
+    );
+}
+
+struct Shifted;
+
+impl App for Shifted {
+    fn view(&self) -> Element {
+        stateful(|n: &i32, h| {
+            let dx = if *n == 0 { 0.0 } else { 100.0 };
+            let b = button(text("+")).on_click(h.with(|n| *n += 1));
+            // Narrower than the move, so the button ends up outside its box.
+            offset(dx, 0.0, b.width(50.0).height(40.0))
+                .ease(Duration::from_secs(1))
+                .width(60.0)
+        })
+        .into()
+    }
+}
+
+#[test]
+fn offset_moves_drawing_and_taps_and_eases() {
+    let mut rt = Runtime::new(Shifted);
+    rt.viewport = (300.0, 100.0);
+    let t = Instant::now();
+    task::set_clock(Some(t));
+    rt.relayout();
+    let tap = |rt: &mut Runtime<Shifted>, x| {
+        rt.dispatch(Event::PointerDown { x, y: 10.0 });
+        rt.dispatch(Event::PointerUp { x, y: 10.0 });
+    };
+    let button_x =
+        |rt: &Runtime<Shifted>| rt.placed.iter().find(|p| p.rect.w == 50.0).unwrap().rect.x;
+    tap(&mut rt, 10.0);
+    assert_eq!(*root::<i32, _>(&mut rt), 1);
+    task::set_clock(Some(t + Duration::from_millis(500)));
+    rt.reposition();
+    let mid = button_x(&rt);
+    assert!(mid > 0.0 && mid < 100.0, "easing, at {mid}");
+    task::set_clock(Some(t + Duration::from_secs(2)));
+    rt.reposition();
+    assert_eq!(button_x(&rt), 100.0);
+    tap(&mut rt, 10.0);
+    assert_eq!(*root::<i32, _>(&mut rt), 1, "nothing left where it was");
+    tap(&mut rt, 110.0);
+    task::set_clock(None);
+    assert_eq!(
+        *root::<i32, _>(&mut rt),
+        2,
+        "the tap lands where it is drawn"
     );
 }

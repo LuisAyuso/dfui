@@ -461,6 +461,13 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `NumberInput::range(self, r: RangeInclusive<f64>) -> Self`: Values `on_change` may report; any finite number by default.
 - `NumberInput::on_change(self, f: impl Fn(&mut EventCx, f64) + 'static) -> Self`: Called with each valid value typed, and the clamped one on Enter or when the field is left.
 
+### src/widgets/offset.rs
+
+- `struct Offset`: A child drawn moved; see [`offset`].
+- `fn offset(dx: f32, dy: f32, child: impl Into<Element>) -> Offset`: `child` drawn `dx`, `dy` logical px away from where layout put it, and taking input there.
+- `Offset::ease(self, d: Duration) -> Self`: Eases changes of the offset over `d` instead of jumping, e.g. a panel sliding away or a card springing back after a drag.
+- `Offset::from(self, dx: f32, dy: f32) -> Self`: Starts at `dx`, `dy` when first shown and eases to the set offset, e.g. `offset(0.0, 0.0, sheet).from(0.0, 300.0).ease(d)` slides a sheet up.
+
 ### src/widgets/offstage.rs
 
 - `struct Offstage`: A child kept in the tree while hidden; see [`offstage`].

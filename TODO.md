@@ -40,11 +40,6 @@ Each hit by an app and decided on 2026-12-22; keep each additive.
 - [ ] `drawer`, decided: `.width(w)` (280 px today) and `.right()` for the
       right edge; a docs example docking the drawer's content in a `row` on
       wide windows.
-- [ ] Offset for any widget, decided: `.offset(x, y)` moves it when drawn
-      (layout unchanged, taps follow it, no rebuild: for drags) and an
-      animated variant eases to a new value over `Theme::motion`.
-      `side_panel` and `drawer` then use it instead of their own `scroll`
-      offset and `request_placement`.
 - [ ] Text from `PaintCx`, decided: expose the `Text` it draws with, so a
       custom widget has every `Text` method (`glyph_paths`, layouts) in the
       theme's fonts, and add a font ascent. An app kept its own
@@ -317,6 +312,10 @@ Kept so they aren't redone.
 - [x] Text in a `row` shrinks and wraps by default, as in CSS flex: a short
       label beside a long name needs `.shrink(0.0)` and the long one
       `.max_lines(1)` (`text_in_a_short_row` golden).
+- [x] `side_panel` and `drawer` keep their own slide instead of `offset`:
+      how far they travel comes from the clip at placement, and a popup
+      above its anchor flips it, which an offset set while building can't
+      express.
 - [x] dfui stays free of an SVG parser: `tools/svg2path` converts icons,
       strokes included, into assets `Shape::from_bytes` loads.
 - [x] Rejected: a `dfui::data_dir()`. dfui is a UI library, not an app

@@ -30,6 +30,7 @@ const WIDGETS: &[&str] = &[
     "overlays",
     "block_pointer",
     "opacity",
+    "offset",
     "provide",
     "future_builder",
     "stream_builder",
