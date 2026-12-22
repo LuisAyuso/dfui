@@ -80,6 +80,8 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
   it like `opacity`. `(f32, f32)` is `Lerp`, so `Animated` takes a point.
 - `PaintCx::text_engine`: the `Text` a widget paints with, in its theme's
   fonts, and `Text::ascent`, where the baseline sits below a line's top.
+- `Text::wrap`: where `layout` puts each word and line, at exact positions,
+  to highlight, hit-test or animate words.
 
 ### Other
 

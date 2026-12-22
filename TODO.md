@@ -40,10 +40,6 @@ Each hit by an app and decided on 2026-12-22; keep each additive.
 - [ ] `drawer`, decided: `.width(w)` (280 px today) and `.right()` for the
       right edge; a docs example docking the drawer's content in a `row` on
       wide windows.
-- [ ] Word positions, decided: `TextLayout::words()` (byte range and box of
-      each word) and `lines()` (range and baseline of each line), at exact
-      positions. An app re-implemented the greedy wrap for them, measuring
-      at 1000 px because `layout` rounds widths up to whole px.
 
 ## Benchmarks
 

@@ -226,6 +226,9 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `struct Fonts`: The typeface behind [`Font::DEFAULT`], [`Font::BOLD`] and the italics.
 - `Fonts::new(regular: Font, bold: Font) -> Fonts`: A family without its own italics: they are slanted from these two.
 - `struct TextLayout`
+- `struct Wrapped`: Where [`Text::wrap`] put each word and line.
+- `struct TextWord`: A word of a [`Wrapped`] layout.
+- `struct TextLine`: A line of a [`Wrapped`] layout.
 - `struct Text`: Fonts plus lazily-built glyph outlines, rendered analytically on the GPU.
 - `Text::px(&self, size: TextSize) -> f32`: `size` in logical px, by the theme of the widget being measured, painted or sent an event.
 - `Text::ascent(&self, font: Font, size: impl Into<TextSize>) -> f32`: Baseline below the top of a line, logical px: text drawn at `y` sits on `y + ascent`, e.g. to line a label up with a chart's tick.
@@ -235,6 +238,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Text::glyph_path(&self, font: Font, c: char, size: f32) -> Option<Path>`: Outline of `c` at `size` px (no shaping), pen at the origin on the baseline, y down.
 - `Text::glyph_paths(&self, s: &str, font: Font, size: f32) -> Vec<Path>`: `s` shaped like [`Text::layout`] without wrapping, as one outline per glyph placed in the layout's box (top left at the origin, y down): for text drawn along a curve or packed into other geometry.
 - `Text::end_frame(&self)`: Drops cached layouts not used since the last call; the runtime calls this once per frame.
+- `Text::wrap(&self, s: &str, font: Font, size: impl Into<TextSize>, max_width: Option<f32>) -> Wrapped`: Where [`layout`](Self::layout) puts each word and line of `s`, at exact (unrounded) positions: to highlight, hit-test or animate words.
 
 ### src/theme.rs
 

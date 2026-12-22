@@ -42,7 +42,7 @@ pub use wgpu;
 pub use runtime::{Bench, GpuBench, insets, snapshot, window_size};
 /// Layout styles. Its version is part of dfui's: a taffy upgrade is a breaking change.
 pub use taffy;
-pub use text::{Font, Fonts, Text, TextLayout};
+pub use text::{Font, Fonts, Text, TextLayout, TextLine, TextWord, Wrapped};
 pub use theme::{
     Elevation, Ink, Radii, Role, Rounding, Shadows, TextSize, TextSizes, TextStyle, Theme,
 };

@@ -170,6 +170,38 @@ pub struct TextLayout {
     pub height: f32,
 }
 
+/// Where [`Text::wrap`] put each word and line.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Wrapped {
+    /// Each word in order; runs of spaces make no words.
+    pub words: Vec<TextWord>,
+    /// Each line in order: one per wrap and per `\n`.
+    pub lines: Vec<TextLine>,
+}
+
+/// A word of a [`Wrapped`] layout.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TextWord {
+    /// Bytes of the laid-out string.
+    pub range: std::ops::Range<usize>,
+    /// Its box in the layout, logical px, top left at the origin: as wide as
+    /// the word and as tall as its line.
+    pub rect: Rect,
+    /// Index of its line in [`Wrapped::lines`].
+    pub line: usize,
+}
+
+/// A line of a [`Wrapped`] layout.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TextLine {
+    /// Bytes of the laid-out string, without the space or newline it broke at.
+    pub range: std::ops::Range<usize>,
+    /// y of the baseline, logical px from the layout's top.
+    pub baseline: f32,
+    /// Width of its words and the spaces between them, logical px.
+    pub width: f32,
+}
+
 /// A word shaped once at size 1; positions scale with the font size.
 struct ShapedWord {
     text: String,
@@ -501,7 +533,7 @@ impl Text {
             c.used.set(true);
             return c.layout.clone();
         }
-        let layout = Rc::new(self.shape(s, face, style, max_width));
+        let layout = Rc::new(self.shape(s, face, style, max_width, None));
         self.layouts.borrow_mut().insert(
             key,
             Cached {
@@ -552,23 +584,59 @@ impl Text {
             .retain(|_, c| c.used.replace(false));
     }
 
-    fn shape(&self, s: &str, face: FaceId, style: TextStyle, max_width: Option<f32>) -> TextLayout {
+    /// Where [`layout`](Self::layout) puts each word and line of `s`, at
+    /// exact (unrounded) positions: to highlight, hit-test or animate words.
+    /// Not cached, unlike `layout`.
+    pub fn wrap(
+        &self,
+        s: &str,
+        font: Font,
+        size: impl Into<TextSize>,
+        max_width: Option<f32>,
+    ) -> Wrapped {
+        let mut out = Wrapped::default();
+        let (face, style) = (self.face_id(font), self.style(size));
+        self.shape(s, face, style, max_width, Some(&mut out));
+        out
+    }
+
+    /// Lays out `s`, recording words and lines into `out` when given.
+    fn shape(
+        &self,
+        s: &str,
+        face: FaceId,
+        style: TextStyle,
+        max_width: Option<f32>,
+        mut out: Option<&mut Wrapped>,
+    ) -> TextLayout {
         let ((ascent, lh), size) = (self.line(face, style), style.size);
         let space = self.space(face, size);
         let max = max_width.unwrap_or(f32::INFINITY);
         let (mut glyphs, mut clusters) = (Vec::new(), Vec::new());
         let mut width: f32 = 0.0;
         let mut y = ascent;
+        // Byte offset of the current word; each word or line ends in one byte.
+        let mut at = 0;
         for line in s.split('\n') {
             let mut x = 0.0;
+            let (mut start, mut end) = (at, at);
+            let mut wrapped = false;
             for (i, word) in line.split(' ').enumerate() {
                 let first = glyphs.len();
                 clusters.clear();
                 let ww = self.word(face, word, size, &mut glyphs, &mut clusters);
                 if x > 0.0 && x + space + ww > max {
+                    if let Some(o) = out.as_deref_mut() {
+                        o.lines.push(TextLine {
+                            range: start..end,
+                            baseline: y,
+                            width: x,
+                        });
+                    }
                     width = width.max(x);
                     x = 0.0;
                     y += lh;
+                    (start, end, wrapped) = (at, at, true);
                 } else if i > 0 {
                     x += space;
                 }
@@ -576,7 +644,30 @@ impl Text {
                     g.x += x;
                     g.y += y;
                 }
+                if let Some(o) = out.as_deref_mut()
+                    && !word.is_empty()
+                {
+                    let rect = Rect::new(x, y - ascent, ww, lh);
+                    let line = o.lines.len();
+                    o.words.push(TextWord {
+                        range: at..at + word.len(),
+                        rect,
+                        line,
+                    });
+                    if std::mem::take(&mut wrapped) {
+                        start = at;
+                    }
+                    end = at + word.len();
+                }
                 x += ww;
+                at += word.len() + 1;
+            }
+            if let Some(o) = out.as_deref_mut() {
+                o.lines.push(TextLine {
+                    range: start..end,
+                    baseline: y,
+                    width: x,
+                });
             }
             width = width.max(x);
             y += lh;
@@ -714,6 +805,31 @@ impl Text {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn words_and_lines_follow_the_wrap() {
+        let t = Text::default();
+        let s = "one two three\nfour";
+        let one_two = t.layout("one two", Font::DEFAULT, 16.0, None).width;
+        let l = t.wrap(s, Font::DEFAULT, 16.0, Some(one_two));
+        let words: Vec<&str> = l.words.iter().map(|w| &s[w.range.clone()]).collect();
+        assert_eq!(words, ["one", "two", "three", "four"]);
+        let lines: Vec<&str> = l.lines.iter().map(|l| &s[l.range.clone()]).collect();
+        assert_eq!(lines, ["one two", "three", "four"]);
+        let lh = t.line_height(Font::DEFAULT, 16.0);
+        let w = &l.words;
+        assert_eq!((w[2].line, w[2].rect.x, w[2].rect.y), (1, 0.0, lh));
+        assert_eq!(l.lines[1].baseline - l.lines[0].baseline, lh);
+        let first = &l.lines[0];
+        assert_eq!(w[1].rect.x + w[1].rect.w, first.width, "exact, not rounded");
+        assert!(first.width <= one_two && one_two - first.width < 1.0);
+
+        let s = "a  b";
+        let l = t.wrap(s, Font::DEFAULT, 16.0, None);
+        let words: Vec<_> = l.words.iter().map(|w| w.range.clone()).collect();
+        assert_eq!(words, [0..1, 3..4], "runs of spaces make no words");
+        assert_eq!(l.lines[0].range, 0..4);
+    }
 
     #[test]
     fn invalid_font_falls_back_to_the_default_once() {
