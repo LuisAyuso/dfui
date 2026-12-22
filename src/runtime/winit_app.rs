@@ -235,6 +235,14 @@ impl<A: App> Runtime<A> {
                     ElementState::Released => Event::PointerUp { x, y },
                 })
             }
+            WindowEvent::MouseInput {
+                state: ElementState::Pressed,
+                button: MouseButton::Right,
+                ..
+            } => {
+                let (x, y) = self.cursor;
+                self.dispatch(Event::ContextMenu { x, y })
+            }
             WindowEvent::MouseWheel { delta, .. } => {
                 let (dx, dy) = wheel_delta(delta, scale);
                 self.wheel(dx, dy)

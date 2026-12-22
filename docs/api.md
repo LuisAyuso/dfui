@@ -170,6 +170,14 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `GpuBench::new<A: App>(app: A, size: (u32, u32), scale: f32) -> Self`
 - `GpuBench::draw(&mut self, damage: Option<Rect>) -> Duration`: Redraws everything, or only `damage` (logical px) as a partial frame.
 
+### src/runtime/edit_menu.rs
+
+- `Menu::new(id: u64, field: Rect, at: (f32, f32), e: Edits) -> Option<Menu>`: `None` when there is nothing to offer.
+- `Menu::rect(&self, window: Rect) -> Rect`: Above the field at the press, or below it without room above; inside `window`.
+- `Menu::hit(&self, window: Rect, x: f32, y: f32) -> Option<usize>`: The item under (`x`, `y`).
+- `Menu::item(&self, i: usize) -> Edit`
+- `Menu::paint(&self, scene: &mut Scene, text: &mut Text, theme: &Theme, window: Rect)`
+
 ### src/runtime/embed.rs
 
 - `struct Embedded<A: App>`: A dfui app drawn into the host's texture with the host's wgpu device: the host forwards window events and records [`render`](Self::render) once a frame.

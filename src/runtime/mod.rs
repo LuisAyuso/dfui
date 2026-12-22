@@ -21,6 +21,7 @@ use task::{LoopWaker, Tasks};
 
 mod bench;
 mod clipboard;
+mod edit_menu;
 #[cfg(not(target_arch = "wasm32"))]
 mod embed;
 mod focus;
@@ -180,6 +181,8 @@ pub(crate) struct Runtime<A: App> {
     /// what the window was last told of it.
     ime_area: Option<Rect>,
     ime_shown: Option<Rect>,
+    /// A text field's open cut, copy and paste bar.
+    menu: Option<edit_menu::Menu>,
     mods: ModifiersState,
     instance: Option<wgpu::Instance>,
     renderer: Option<Renderer>,
@@ -307,6 +310,7 @@ impl<A: App> Runtime<A> {
             ring: focus::Ring::default(),
             ime_area: None,
             ime_shown: None,
+            menu: None,
             #[cfg(test)]
             ime_requests: Vec::new(),
             mods: ModifiersState::empty(),
@@ -671,6 +675,9 @@ impl<A: App> Runtime<A> {
         if self.ids.len() != self.placed.len() {
             return false;
         }
+        if let Some(took) = self.menu_input(&ev) {
+            return took;
+        }
         let mut updates = Vec::new();
         let mut copied = None;
         let mut redraw = false;
@@ -678,6 +685,7 @@ impl<A: App> Runtime<A> {
         let mut timers = Vec::new();
         let now = self.now();
         let mut focus = None;
+        let mut menu = None;
         let keyboard = matches!(ev, Event::Text(_) | Event::Compose(_) | Event::Key(_));
         let captured = self.captured.filter(|_| !matches!(ev, Event::Back));
         let find = |id: u64| self.ids.iter().position(|&n| n == id);
@@ -770,8 +778,12 @@ impl<A: App> Runtime<A> {
                 redraw: false,
                 wake: None,
                 timer: None,
+                menu: None,
             };
             widget(i).event(ev, &mut cx);
+            if let Some((at, edits)) = cx.menu {
+                menu = edit_menu::Menu::new(id, p.rect, at, edits);
+            }
             redraw |= cx.redraw;
             if let Some(t) = cx.timer {
                 timers.push((t, id));
@@ -839,6 +851,12 @@ impl<A: App> Runtime<A> {
             self.focus_visible = false;
             blurred = self.focused;
             redraw |= self.set_focus(focus.map(|(id, k)| (id, Some(k))));
+        } else if let (Event::ContextMenu { .. }, Some((id, k))) = (&ev, focus) {
+            redraw |= self.set_focus(Some((id, Some(k))));
+        }
+        if menu.is_some() {
+            self.menu = menu;
+            redraw = true;
         }
 
         let rebuild = !updates.is_empty();
@@ -916,6 +934,94 @@ impl<A: App> Runtime<A> {
             let t = printable(t);
             if !t.is_empty() {
                 self.dispatch(Event::Text(t));
+            }
+        }
+    }
+
+    /// Input while the edit menu is open: what it takes, `Some(taken)`, or
+    /// `None` to go on as usual, after closing it if the event does.
+    fn menu_input(&mut self, ev: &Event) -> Option<bool> {
+        let window = self.window_rect();
+        let m = self.menu.as_mut()?;
+        match *ev {
+            Event::PointerDown { x, y } => match m.hit(window, x, y) {
+                Some(i) => {
+                    m.pressed = Some(i);
+                    self.request_redraw();
+                    Some(true)
+                }
+                None => {
+                    self.close_menu();
+                    None
+                }
+            },
+            Event::PointerMove { x, y } => {
+                let (at, held) = (m.hit(window, x, y), m.pressed.map(|_| true));
+                if at != m.hovered {
+                    m.hovered = at;
+                    self.request_redraw();
+                }
+                held
+            }
+            Event::PointerUp { x, y } => {
+                let i = m.pressed.take()?;
+                if m.hit(window, x, y) == Some(i) {
+                    let (edit, id, at) = (m.item(i), m.id, m.at);
+                    self.close_menu();
+                    self.edit(edit, id, at);
+                } else {
+                    self.request_redraw();
+                }
+                Some(true)
+            }
+            Event::Back => {
+                self.close_menu();
+                Some(true)
+            }
+            Event::Leave | Event::Cancel => {
+                (m.hovered, m.pressed) = (None, None);
+                self.request_redraw();
+                None
+            }
+            Event::Text(_)
+            | Event::Compose(_)
+            | Event::Key(_)
+            | Event::Wheel { .. }
+            | Event::Pinch { .. }
+            | Event::ContextMenu { .. } => {
+                self.close_menu();
+                None
+            }
+            _ => None,
+        }
+    }
+
+    /// The window inside the system bars, logical px.
+    fn window_rect(&self) -> Rect {
+        let ([t, r, b, l], (w, h)) = (self.insets, self.viewport);
+        Rect::new(l, t, w - l - r, h - t - b)
+    }
+
+    fn close_menu(&mut self) {
+        self.menu = None;
+        self.request_redraw();
+    }
+
+    /// Does what the edit menu's item says to the field `id`, which has focus.
+    fn edit(&mut self, e: edit_menu::Edit, id: u64, (x, y): (f32, f32)) {
+        use edit_menu::Edit;
+        match e {
+            Edit::Cut => _ = self.dispatch(Event::Key(Key::Cut)),
+            Edit::Copy => _ = self.dispatch(Event::Key(Key::Copy)),
+            Edit::Paste => {
+                if let Some(t) = self.pasted().filter(|t| !t.is_empty()) {
+                    self.dispatch(Event::Text(t));
+                }
+            }
+            // With everything selected the menu comes back offering cut and copy.
+            Edit::SelectAll => {
+                self.dispatch(Event::Key(Key::SelectAll));
+                self.send_to(id, Event::ContextMenu { x, y });
             }
         }
     }
@@ -1052,6 +1158,9 @@ impl<A: App> Runtime<A> {
         let id = to.map(|(id, _)| id);
         let keyboard = to.and_then(|(_, k)| k);
         let changed = self.focused != id;
+        if changed {
+            self.menu = None;
+        }
         self.focused = id;
         self.typing = keyboard.is_some();
         // Tapping the focused input again brings back a keyboard the user dismissed.
@@ -1334,6 +1443,16 @@ impl<A: App> Runtime<A> {
         // Its own id, so damage covers where the ring was and where it is.
         spans.push((u64::MAX, start..scene.len()));
         self.ime_area = ime;
+        let start = scene.len();
+        let window = self.window_rect();
+        let field = (self.menu.as_ref()).and_then(|m| self.ids.iter().position(|&n| n == m.id));
+        match (&self.menu, field) {
+            (Some(m), Some(i)) => m.paint(&mut scene, &mut self.text, &sets[themes[i]], window),
+            // Its field is gone.
+            (Some(_), None) => self.menu = None,
+            _ => {}
+        }
+        spans.push((u64::MAX - 1, start..scene.len()));
         self.text.end_frame();
         (scene, spans)
     }
@@ -1356,6 +1475,7 @@ pub(crate) fn pointer_at(ev: &Event) -> Option<(f32, f32)> {
         Event::PointerDown { x, y }
         | Event::PointerMove { x, y }
         | Event::PointerUp { x, y }
+        | Event::ContextMenu { x, y }
         | Event::Wheel { x, y, .. }
         | Event::Pinch { x, y, .. } => Some((x, y)),
         _ => None,

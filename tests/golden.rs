@@ -428,6 +428,22 @@ fn text_inputs() {
 }
 
 #[test]
+fn edit_menu() {
+    let v = || {
+        let f = stateful_with(
+            || "Copy this word".to_string(),
+            |v: &String, h| text_input(v.clone()).on_change(h.set(|ui, v| *ui = v)),
+        );
+        column([f.into()]).padding_xy(16.0, 72.0).into()
+    };
+    let mut b = bench(v, (300.0, 140.0));
+    b.event(Event::PointerDown { x: 120.0, y: 92.0 });
+    b.advance(Duration::from_millis(600));
+    b.event(Event::PointerUp { x: 120.0, y: 92.0 });
+    check("edit_menu", &b.image(SCALE));
+}
+
+#[test]
 fn text_input_composing() {
     let v = || {
         let f = stateful(|v: &String, h| text_input(v.clone()).on_change(h.set(|ui, v| *ui = v)));

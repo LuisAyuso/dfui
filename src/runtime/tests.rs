@@ -353,6 +353,59 @@ fn a_composition_shows_at_the_caret_until_committed() {
     assert_eq!(rt.ime_area, None, "nothing focused, no caret");
 }
 
+/// Taps item `i` of the open edit menu.
+fn tap_menu<A: App>(rt: &mut Runtime<A>, i: usize) -> super::edit_menu::Edit {
+    let m = rt.menu.as_ref().expect("the edit menu is open");
+    let (r, e) = (m.rect(rt.window_rect()), m.item(i));
+    let (x, y) = (r.x + r.h * (i as f32 + 0.5), r.y + r.h / 2.0);
+    rt.dispatch(Event::PointerDown { x, y });
+    rt.dispatch(Event::PointerUp { x, y });
+    e
+}
+
+#[test]
+fn the_edit_menu_cuts_copies_and_pastes() {
+    use super::edit_menu::Edit;
+    let mut rt = Runtime::new(Field);
+    rt.viewport = (300.0, 300.0);
+    let t = Instant::now();
+    task::set_clock(Some(t));
+    rt.relayout();
+    rt.dispatch(Event::PointerDown { x: 10.0, y: 10.0 });
+    rt.dispatch(Event::PointerUp { x: 10.0, y: 10.0 });
+    rt.dispatch(Event::Text("hello world".into()));
+
+    // Held still on "hello": the word is selected and the menu opens.
+    rt.dispatch(Event::PointerDown { x: 20.0, y: 20.0 });
+    task::set_clock(Some(t + Duration::from_millis(600)));
+    rt.fire_timers();
+    rt.dispatch(Event::PointerUp { x: 20.0, y: 20.0 });
+    assert_eq!(tap_menu(&mut rt, 1), Edit::Copy);
+    assert!(rt.menu.is_none(), "an item closes the menu");
+    assert_eq!(rt.clipboard.get().as_deref(), Some("hello"));
+
+    // A right click at the end: nothing selected, so paste and select all.
+    rt.dispatch(Event::Key(Key::End));
+    rt.dispatch(Event::ContextMenu { x: 290.0, y: 20.0 });
+    assert_eq!(tap_menu(&mut rt, 0), Edit::Paste);
+    assert_eq!(field(&mut rt), "hello worldhello");
+
+    rt.dispatch(Event::ContextMenu { x: 290.0, y: 20.0 });
+    assert_eq!(tap_menu(&mut rt, 1), Edit::SelectAll);
+    assert_eq!(
+        tap_menu(&mut rt, 0),
+        Edit::Cut,
+        "it comes back offering cut"
+    );
+    assert_eq!(field(&mut rt), "");
+
+    // A press anywhere else closes it; Back too.
+    rt.dispatch(Event::ContextMenu { x: 100.0, y: 20.0 });
+    rt.dispatch(Event::PointerDown { x: 150.0, y: 250.0 });
+    assert!(rt.menu.is_none());
+    task::set_clock(None);
+}
+
 struct ScrollInOverlays;
 
 impl App for ScrollInOverlays {
@@ -1485,6 +1538,8 @@ fn caret_blinks_on_timed_wakeups() {
     };
     let idle = paint_at(0, &mut rt);
     assert_eq!(rt.wake, None, "unfocused fields don't wake");
+    // Pressed a while before, so the press's long-press deadline has passed.
+    task::set_clock(Some(t - Duration::from_secs(1)));
     rt.dispatch(Event::PointerDown { x: 10.0, y: 10.0 });
     let on = paint_at(100, &mut rt);
     assert_eq!(on, idle + 1, "caret shown");

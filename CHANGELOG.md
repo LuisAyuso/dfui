@@ -59,6 +59,10 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 - Copy and paste on Android use the system clipboard, so text moves
   between a dfui app and others. A backend brings its own through
   `Host::has_clipboard`, `get_clipboard` and `set_clipboard`.
+- An edit menu for text fields: a long press selects the word and, like a
+  right click, opens a bar of icons to cut, copy, paste and select all,
+  drawn over everything on desktop and Android alike. Right clicks reach
+  widgets as `Event::ContextMenu`.
 - `image(..)` takes `fit(Fit::Contain | Cover | Width | Height)`,
   `anchor(x, y)`, `crop(rect)` and `filter(Filter::Nearest)`; a crop doesn't
   bleed in the pixels around it. `PaintCx::image_region` and `Fit::place` do

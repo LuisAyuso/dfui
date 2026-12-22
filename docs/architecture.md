@@ -54,6 +54,7 @@ the window through the `Host` trait.
 | `runtime/winit_app.rs` | Desktop and web event loop (winit `ApplicationHandler`). |
 | `runtime/platform.rs` | `Driver` and `Host`: the runtime for a backend that owns its own event loop and window, as `dfui-android-glue` does. |
 | `runtime/task.rs` | Widget-owned futures/streams, polling, `sleep` timers, the event-loop waker. |
+| `runtime/edit_menu.rs` | The cut, copy, paste and select-all bar a text field opens; drawn over everything, like the focus ring. |
 | `runtime/clipboard.rs` | System clipboard on desktop, in-app on the web; a backend's `Host` may bring the system's, as on Android. |
 | `runtime/bench.rs` | `Bench` and `GpuBench`, through the real runtime without a window. |
 | `render/` | `primitives` (`Color`/`Rect`/`Shadow`/`Bitmap`), `scene` (`Scene`, damage), `gpu` (wgpu setup, the single render pass, GPU timestamp timing, offscreen rendering). |

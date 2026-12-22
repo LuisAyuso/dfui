@@ -43,6 +43,12 @@ pub enum Event {
         y: f32,
         scale: f32,
     },
+    /// A right click at (`x`, `y`), for a context menu: a text field opens
+    /// its edit menu there. Sent to the nodes under it, like a press.
+    ContextMenu {
+        x: f32,
+        y: f32,
+    },
     /// Another widget captured the pointer; drop any in-progress gesture.
     Cancel,
     /// The pointer is gone: finger lifted or cursor left the window.
@@ -754,6 +760,16 @@ pub struct EventCx<'a> {
     pub(crate) redraw: bool,
     pub(crate) wake: Option<Instant>,
     pub(crate) timer: Option<Instant>,
+    pub(crate) menu: Option<((f32, f32), Edits)>,
+}
+
+/// What a text field's edit menu offers.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Edits {
+    pub cut: bool,
+    pub copy: bool,
+    pub paste: bool,
+    pub select_all: bool,
 }
 
 impl EventCx<'_> {
@@ -797,6 +813,13 @@ impl EventCx<'_> {
     /// Take keyboard focus; on touch devices this shows the given soft keyboard.
     pub fn focus(&mut self, keyboard: Keyboard) {
         self.focus = Some(keyboard);
+    }
+
+    /// Opens the edit menu at (`x`, `y`) after this event, acting on the
+    /// focused widget through [`Key::Cut`], [`Key::Copy`], [`Key::SelectAll`]
+    /// and pasting as [`Event::Text`].
+    pub(crate) fn edit_menu(&mut self, at: (f32, f32), edits: Edits) {
+        self.menu = Some((at, edits));
     }
 
     /// Don't offer this event to ancestors.

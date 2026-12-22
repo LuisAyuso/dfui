@@ -187,3 +187,5 @@ kept for them.
 [MIT](https://github.com/LuisAyuso/dfui/blob/main/LICENSE). The bundled fonts `assets/DejaVuSans*.ttf` keep
 their own license, the DejaVu Fonts License derived from Bitstream Vera:
 [`assets/DejaVuSans-LICENSE.txt`](https://github.com/LuisAyuso/dfui/blob/main/assets/DejaVuSans-LICENSE.txt).
+The edit menu's icons in `assets/icons/` come from [Lucide](https://lucide.dev), under
+the ISC license: [`assets/icons/LUCIDE-LICENSE.txt`](https://github.com/LuisAyuso/dfui/blob/main/assets/icons/LUCIDE-LICENSE.txt).

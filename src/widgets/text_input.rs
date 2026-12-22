@@ -12,7 +12,10 @@ use super::Styled;
 use crate::render::Rect;
 use crate::text::{Font, Text};
 use crate::theme::{Ink, Role};
-use crate::widget::{Element, Event, EventCx, Focus, Key, Keyboard, OnChange, PaintCx, Widget};
+use crate::tokens::gesture::{LONG_PRESS, SLOP};
+use crate::widget::{
+    Edits, Element, Event, EventCx, Focus, Key, Keyboard, OnChange, PaintCx, Widget,
+};
 
 use super::button::Handler;
 
@@ -30,6 +33,8 @@ struct Caret {
     seen: String,
     /// What an input method is composing over the selection, not yet in the value.
     compose: String,
+    /// A press that becomes a long press if held still: where and when.
+    press: Option<(f32, f32, Instant)>,
 }
 
 const BLINK: Duration = Duration::from_millis(500);
@@ -215,6 +220,36 @@ impl TextInput {
             .unwrap_or(0)
     }
 
+    /// The word at char `at`, or ending there, as chars; empty between words.
+    fn word_at(&self, at: usize) -> Range<usize> {
+        let (mut start, mut word) = (0, at..at);
+        for w in self.value.split_word_bounds() {
+            if start > at {
+                break;
+            }
+            let end = start + w.chars().count();
+            if at <= end && w.chars().any(char::is_alphanumeric) {
+                word = start..end;
+                if at < end {
+                    break;
+                }
+            }
+            start = end;
+        }
+        word
+    }
+
+    /// What the edit menu offers over the selection `sel`.
+    fn edits(&self, sel: &Range<usize>) -> Edits {
+        let copy = !sel.is_empty() && !self.is_password();
+        Edits {
+            cut: copy,
+            copy,
+            paste: true,
+            select_all: sel.len() < self.value.chars().count(),
+        }
+    }
+
     fn byte(&self, caret: usize) -> usize {
         self.value
             .char_indices()
@@ -372,6 +407,13 @@ impl Widget for TextInput {
                 f(cx, v);
             }
         };
+        if let (Event::PointerMove { x, y }, Some((px, py, _))) =
+            (ev, cx.state.get::<Caret>().press)
+            && (x - px).hypot(y - py) > SLOP
+        {
+            cx.state.get::<Caret>().press = None;
+        }
+        let editable = self.on_change.is_some();
         match ev {
             Event::Compose(t) => {
                 cx.state.get::<Caret>().compose = t.clone();
@@ -384,6 +426,37 @@ impl Widget for TextInput {
                 select(cx, at, keep);
                 cx.state.get::<Caret>().dragging = true;
                 cx.focus(self.keyboard);
+                if editable {
+                    cx.state.get::<Caret>().press = Some((*x, *y, cx.now));
+                    cx.wake_at(cx.now + LONG_PRESS);
+                }
+            }
+            // Held still: selects the word under the finger and opens the edit menu.
+            Event::Timer => {
+                let c = cx.state.get::<Caret>();
+                let Some((x, y, _)) = c.press.filter(|p| cx.now >= p.2 + LONG_PRESS) else {
+                    return;
+                };
+                (c.press, c.dragging) = (None, false);
+                let at = self.index_at(cx.text, cx.rect, caret, x);
+                let w = match self.is_password() {
+                    true => 0..*bounds.last().unwrap(),
+                    false => self.word_at(at),
+                };
+                select(cx, w.end, w.start);
+                cx.edit_menu((x, y), self.edits(&w));
+            }
+            Event::ContextMenu { x, y } if editable && cx.hit(*x, *y) => {
+                let at = self.index_at(cx.text, cx.rect, caret, *x);
+                // A click on the selection keeps it, to cut or copy.
+                let sel = if sel.contains(&at) || (!sel.is_empty() && at == sel.end) {
+                    sel
+                } else {
+                    select(cx, at, at);
+                    at..at
+                };
+                cx.focus(self.keyboard);
+                cx.edit_menu((*x, *y), self.edits(&sel));
             }
             Event::PointerMove { x, .. } if cx.state.get::<Caret>().dragging => {
                 let at = self.index_at(cx.text, cx.rect, caret, *x);
@@ -391,7 +464,10 @@ impl Widget for TextInput {
                     select(cx, at, anchor);
                 }
             }
-            Event::PointerUp { .. } | Event::Cancel => cx.state.get::<Caret>().dragging = false,
+            Event::PointerUp { .. } | Event::Cancel => {
+                let c = cx.state.get::<Caret>();
+                (c.dragging, c.press) = (false, None);
+            }
             Event::Text(t) => {
                 cx.state.get::<Caret>().compose.clear();
                 replace(cx, sel, t)
