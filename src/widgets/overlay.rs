@@ -56,6 +56,8 @@ struct OverlayState {
     shown: bool,
     /// 0 closed, 1 open, for overlays that slide.
     t: Animated<f32>,
+    /// How far the theme's high shadow reaches past a box, from the last paint.
+    shadow: Option<f32>,
 }
 
 /// Content floating above the rest of the tree, outside the layout flow.
@@ -270,8 +272,10 @@ impl Widget for Overlay {
             d if d < 0.0 => end - lo,
             _ => 0.0,
         };
-        let w = reach(dx, c.x, c.x + c.w, r.x, r.x + r.w);
-        let h = reach(dy, c.y, c.y + c.h, r.y, r.y + r.h);
+        // Further by the shadow, so it leaves the clip with the content.
+        let shadow = s.shadow.unwrap_or(20.0);
+        let w = reach(dx, c.x, c.x + c.w, r.x, r.x + r.w) + shadow * dx.abs();
+        let h = reach(dy, c.y, c.y + c.h, r.y, r.y + r.h) + shadow * dy.abs();
         (k > 0.0).then_some((-dx * k * w, -dy * k * h))
     }
     fn opacity(&self, state: &mut State, now: Instant) -> Option<(f32, bool)> {
@@ -281,7 +285,9 @@ impl Widget for Overlay {
     }
     fn paint(&self, cx: &mut PaintCx) {
         let now = cx.now;
+        let high = cx.theme.shadow.high;
         let s = cx.state.get::<OverlayState>();
+        s.shadow = Some(high.offset.0.abs().max(high.offset.1.abs()) + high.blur);
         let (shown, since, moving) = (s.shown, s.since, s.t.running(now));
         let press = s.pressed.map(|t| t + LONG_PRESS).filter(|_| !shown);
         let linger = s.linger.filter(|_| shown);

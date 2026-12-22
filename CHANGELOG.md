@@ -118,6 +118,10 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 
 - Shadows on Mali GPUs (Pixel phones) no longer show a dark bar under the
   bottom-right corner of every box.
+- A dropdown's menu keeps its whole soft shadow while it unrolls, instead
+  of a cut-off one that pops in at the end, and on closing its shadow slides
+  away with it rather than lingering under the field. Sliding overlays travel
+  their shadow's reach further.
 - A `Bitmap`'s pixels leave RAM once it is drawn: images no longer take
   their size twice. The GPU device is kept across an Android suspend, so
   they don't need re-uploading, and `gpu()` stays the same device.

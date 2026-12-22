@@ -779,13 +779,23 @@ pub(crate) fn place(
             (Some((Layer::Parent, rest)), Some(p)) => {
                 let (sx, sy) = fit(placed[0].rect, r, rest);
                 let rest = Rect::new(rest.x + sx, rest.y + sy, rest.w, rest.h);
+                // Clipped only on the side facing the anchor, where a popup
+                // unrolls from, so its shadow shows whole on the others.
+                let (a, w) = (placed[p].rect, placed[0].rect);
+                let clip = if rest.y >= a.y + a.h {
+                    Rect::new(w.x, rest.y, w.w, w.y + w.h - rest.y)
+                } else if rest.y + rest.h <= a.y {
+                    Rect::new(w.x, w.y, w.w, rest.y + rest.h - w.y)
+                } else {
+                    rest
+                };
                 at = Placement {
-                    clip: rest,
+                    clip,
                     rest,
-                    anchor: placed[p].rect,
+                    anchor: a,
                     content: m.content,
                 };
-                (shifts[i], rests[i]) = ((sx, sy), Some(rest));
+                (shifts[i], rests[i]) = ((sx, sy), Some(clip));
             }
             (Some((_, rest)), _) => {
                 at.rest = rest;
