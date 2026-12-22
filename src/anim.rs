@@ -60,7 +60,11 @@ pub mod ease {
     }
 }
 
-thread_local!(static MOTION: Cell<f32> = const { Cell::new(1.0) });
+thread_local! {
+    // Clippy misreads this const initializer on Android, which lacks native TLS.
+    #[allow(clippy::missing_const_for_thread_local)]
+    static MOTION: Cell<f32> = const { Cell::new(1.0) };
+}
 
 /// Sets [`Theme::motion`](crate::Theme::motion) for what is animated from here on.
 pub(crate) fn set_motion(k: f32) {

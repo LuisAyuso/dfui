@@ -1144,24 +1144,29 @@ pub(crate) struct Offscreen {
 
 impl Offscreen {
     pub(crate) fn new(size: (u32, u32)) -> Offscreen {
+        let make = || {
+            let instance = wgpu::Instance::new(
+                wgpu::InstanceDescriptor::new_without_display_handle_from_env(),
+            );
+            let adapter = pollster::block_on(instance.request_adapter(&Default::default()))
+                .expect("no GPU adapter");
+            let (device, queue) =
+                pollster::block_on(request_device(&adapter)).expect("request device");
+            (adapter, device, queue)
+        };
         // One device for all, so a bitmap uploaded by one draws in the next.
         // Setting it up once also dodges Vulkan drivers (NVIDIA's) that crash
         // creating instances on several threads at once, as parallel tests do.
-        static DEVICE: std::sync::OnceLock<(wgpu::Adapter, wgpu::Device, wgpu::Queue)> =
-            std::sync::OnceLock::new();
+        #[cfg(not(target_arch = "wasm32"))]
+        let (adapter, device, queue) = {
+            type Device = (wgpu::Adapter, wgpu::Device, wgpu::Queue);
+            static DEVICE: std::sync::OnceLock<Device> = std::sync::OnceLock::new();
+            DEVICE.get_or_init(make).clone()
+        };
+        // The web's GPU types stay on their thread.
+        #[cfg(target_arch = "wasm32")]
+        let (adapter, device, queue) = make();
         let format = wgpu::TextureFormat::Rgba8Unorm;
-        let (adapter, device, queue) = DEVICE
-            .get_or_init(|| {
-                let instance = wgpu::Instance::new(
-                    wgpu::InstanceDescriptor::new_without_display_handle_from_env(),
-                );
-                let adapter = pollster::block_on(instance.request_adapter(&Default::default()))
-                    .expect("no GPU adapter");
-                let (device, queue) =
-                    pollster::block_on(request_device(&adapter)).expect("request device");
-                (adapter, device, queue)
-            })
-            .clone();
         let gpu = Gpu::with_device(device, queue, canvas_format(&adapter));
         let target = gpu.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("offscreen"),
