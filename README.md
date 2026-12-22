@@ -134,9 +134,10 @@ browser, with its code.
 | [dfui-media](https://github.com/LuisAyuso/dfui/tree/main/libs/media) | Hardware-decoded video (VA-API, MediaCodec), HDR. |
 | [dfui-plot](https://github.com/LuisAyuso/dfui/tree/main/libs/plot) | ggplot-style plots: lines, bars, boxes, candles. |
 | [dfui-bevy](https://github.com/LuisAyuso/dfui/tree/main/libs/bevy) | A dfui app as the HUD of a Bevy game. |
+| [dfui-android-glue](https://github.com/LuisAyuso/dfui/tree/main/libs/android-glue) | Runs a dfui app on Android. |
 
-The four in `libs/` are built only on dfui's public API, and dfui doesn't
-depend on them. All five release together under one version.
+The five in `libs/` are built only on dfui's public API, and dfui doesn't
+depend on them. All six release together under one version.
 
 ## Apps built with it
 

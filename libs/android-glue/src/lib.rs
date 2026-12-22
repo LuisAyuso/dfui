@@ -1,16 +1,28 @@
-//! Calling into Java from app code.
+//! Runs a dfui app as an Android `NativeActivity`, with the soft keyboard,
+//! system bar insets and appearance; [`with_activity`] calls into Java.
 //!
 //! Threads started by native code use the system class loader, so
 //! `FindClass` can't see the app's own classes from them; reach those by
 //! name through the activity (e.g. `Intent.setClassName`) or its
 //! `getClassLoader().loadClass(..)`.
 
+#![cfg(target_os = "android")]
+
 use jni::objects::JObject;
 use jni::{Env, JValue, JavaVM, jni_sig, jni_str};
 
 pub use jni;
+pub use winit::platform::android::activity::AndroidApp;
 
-use crate::AndroidApp;
+mod activity;
+mod editor;
+
+/// Runs `app` until the activity is destroyed; call it from `android_main`.
+/// The process may outlive the activity (a service, a download) and start
+/// `android_main` again for a new one.
+pub fn run<A: dfui::App>(app: A, android: AndroidApp) {
+    activity::run(app, android);
+}
 
 /// Runs `f` on the current thread, attached to the JVM, with the activity.
 /// Any thread works. After the activity is destroyed the reference stays valid

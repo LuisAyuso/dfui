@@ -60,12 +60,13 @@ The clip must be fragmented MP4, as dfui-media's README says.
 
 ## In an app
 
-`android_main` calls `dfui::run_android`, which returns when the
-activity is destroyed. If the process lives on (a service, a download),
+The app depends on `dfui-android-glue` for Android
+(`[target.'cfg(target_os = "android")'.dependencies]`), and `android_main`
+calls `dfui_android_glue::run`, which returns when the activity is destroyed. If the process lives on (a service, a download),
 Android calls `android_main` again for the next activity, and it can run
 again. `eprintln!` output is lost on Android, so log with `log` and
 `android_logger` (see `android_main` in `demo/src/lib.rs`) and read the logs
-with `adb logcat`. `dfui::android::with_activity` runs JNI calls with the
+with `adb logcat`. `dfui_android_glue::with_activity` runs JNI calls with the
 activity from any thread.
 
 An app that uses the network declares it in its `Cargo.toml`:

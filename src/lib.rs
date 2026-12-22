@@ -29,6 +29,8 @@ pub use render::gpu;
 pub use render::{Bitmap, Color, Pixels, Placer, Radius, Rect, Shadow, hdr};
 #[cfg(not(target_arch = "wasm32"))]
 pub use runtime::Embedded;
+#[cfg(not(target_arch = "wasm32"))]
+pub use runtime::platform;
 pub use runtime::quit;
 pub use runtime::task::{Notifier, Sleep, sleep};
 pub use source::{Cache, Latest, cached, polled};
@@ -131,7 +133,8 @@ impl<F: Fn() -> Element + 'static> App for F {
 }
 
 /// Opens a window showing `app` and runs until it's closed. On the web it
-/// returns at once and the browser drives the app; on Android use `run_android`.
+/// returns at once and the browser drives the app; on Android use
+/// `dfui_android_glue::run`.
 pub fn run<A: App>(app: A) {
     // Without it a panic in wasm only reports "unreachable executed".
     #[cfg(target_arch = "wasm32")]
@@ -141,17 +144,4 @@ pub fn run<A: App>(app: A) {
     let event_loop = winit::event_loop::EventLoop::new()
         .unwrap_or_else(|e| runtime::startup_failed(&format!("can't start the event loop: {e}")));
     runtime::Runtime::new(app).run(event_loop);
-}
-
-#[cfg(target_os = "android")]
-pub use runtime::android;
-#[cfg(target_os = "android")]
-pub use winit::platform::android::activity::AndroidApp;
-
-/// Runs `app` until the activity is destroyed; call it from `android_main`.
-/// The process may outlive the activity (a service, a download) and start
-/// `android_main` again for a new one.
-#[cfg(target_os = "android")]
-pub fn run_android<A: App>(app: A, android: AndroidApp) {
-    runtime::activity::run(runtime::Runtime::new(app), android);
 }

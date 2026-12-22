@@ -1,0 +1,21 @@
+[package]
+name = "dfui-android-glue"
+version.workspace = true
+edition = "2024"
+license = "MIT"
+description = "Runs a dfui app as an Android NativeActivity"
+repository = "https://github.com/LuisAyuso/dfui"
+readme = "README.md"
+keywords = ["android", "gui", "dfui"]
+categories = ["gui"]
+# The dex is built from the Java beside it by android-dex.sh.
+include = ["src/**", "android/**", "README.md"]
+
+[package.metadata.docs.rs]
+targets = ["aarch64-linux-android"]
+
+[target.'cfg(target_os = "android")'.dependencies]
+dfui.workspace = true
+jni = "0.22"
+log = "0.4.34"
+winit = { version = "0.30", features = ["android-native-activity"] }

@@ -7,6 +7,13 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 
 ### Breaking
 
+- Android support moved to the `dfui-android-glue` crate. Add it under
+  `[target.'cfg(target_os = "android")'.dependencies]` and write
+  `dfui_android_glue::run(app, android)` for `dfui::run_android`,
+  `dfui_android_glue::AndroidApp` for `dfui::AndroidApp` and
+  `dfui_android_glue::with_activity` (and `::jni`) for
+  `dfui::android::with_activity`. dfui no longer depends on `jni`.
+
 - `Theme` has new fields: `danger`, `on_danger`, `fonts`, `text`, `radius`,
   `shadow` and `motion`. A theme that lists every field needs
   `..Theme::default()`, or `..Theme::from_colors(..)` if it is dark, for a
@@ -29,6 +36,8 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 
 ### Added
 
+- `dfui::platform`: `Driver` and the `Host` trait, for a backend that runs
+  dfui from its own event loop and window. `dfui-android-glue` is one.
 - `Embedded` on Android, for a dfui view in a surface the app owns (an
   input method, say).
 - `Embedded::update` and `Embedded::next_frame`: a host can draw only when

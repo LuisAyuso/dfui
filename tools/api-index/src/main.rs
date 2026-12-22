@@ -6,12 +6,13 @@
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
 
-const CRATES: [(&str, &str); 5] = [
+const CRATES: [(&str, &str); 6] = [
     ("dfui", "src"),
     ("dfui-map", "libs/map/src"),
     ("dfui-plot", "libs/plot/src"),
     ("dfui-media", "libs/media/src"),
     ("dfui-bevy", "libs/bevy/src"),
+    ("dfui-android-glue", "libs/android-glue/src"),
 ];
 const OUT: &str = "docs/api.md";
 /// Types with `pub` methods for the crate's own use that the crate root

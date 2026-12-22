@@ -20,6 +20,7 @@ path = "examples/color_wheel/main.rs"
 test = true
 
 [target.'cfg(target_os = "android")'.dependencies]
+dfui-android-glue = { path = "../libs/android-glue" }
 android_logger = "0.15"
 log = "0.4"
 

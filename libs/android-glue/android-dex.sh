@@ -1,7 +1,7 @@
 #!/bin/sh
 # Rebuilds android/classes.dex, which dfui embeds; run after changing android/**/*.java.
 set -eu
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")"
 jar=$ANDROID_HOME/platforms/android-35/android.jar
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT

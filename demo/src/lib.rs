@@ -1154,11 +1154,11 @@ fn card(n: u32, root: Handle<Screen>) -> Element {
 
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
-fn android_main(app: dfui::AndroidApp) {
+fn android_main(app: dfui_android_glue::AndroidApp) {
     android_logger::init_once(
         android_logger::Config::default().with_max_level(log::LevelFilter::Info),
     );
-    dfui::run_android(Demo::default(), app);
+    dfui_android_glue::run(Demo::default(), app);
 }
 
 #[cfg(test)]

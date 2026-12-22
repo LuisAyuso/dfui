@@ -167,12 +167,12 @@ From `docs/design-rules.md`, measured with `cargo test -p dfui audit --
       declared, so an app builds its APK by hand (javac, d8, aapt2,
       zipalign, apksigner). cargo-apk is also deprecated and capped at NDK
       platform 35; evaluate xbuild or cargo-ndk + Gradle.
-- [ ] Undecided: a crate in `libs/` for Android extras. Android services
+- [ ] Android extras in `dfui-android-glue`? Android services
       aren't dfui's job, but several apps wrote the same JNI by hand:
       opening a URL (`ACTION_VIEW`), picking an image (`ACTION_GET_CONTENT`,
       needs app Java whose activity runs `System.loadLibrary` in a static
       initializer), location with its permission. `jni_str!`/`jni_sig!`
-      expand to `::jni::…`, so `dfui::android::jni` can't be used on its own.
+      expand to `::jni::…`, so `dfui_android_glue::jni` can't be used on its own.
 - [ ] arm64 builds crash on x86_64 emulators when typing: the `EditorView`
       natives are registered by raw pointer and, under Berberis
       translation, ART calls the arm64 code as x86 (SIGSEGV in

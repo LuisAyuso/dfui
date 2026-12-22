@@ -30,8 +30,9 @@ RedrawRequested ◄── request_redraw ◄── measure (taffy) + place ◄�
 
 `Runtime` (`src/runtime/mod.rs`) owns the app, the current element tree,
 per-widget state, the text system and the renderer. On desktop and the web
-it is a winit `ApplicationHandler`. On Android, `runtime/activity.rs` drives
-it from android-activity's `poll_events` instead, so the loop can return on
+it is a winit `ApplicationHandler`. Other backends drive it through
+`dfui::platform::Driver`: on Android, `dfui-android-glue` (`libs/android-glue`)
+runs it from android-activity's `poll_events`, so the loop can return on
 `onDestroy` and start again for a recreated activity; winit can't do either.
 There, the renderer is dropped when the native window goes away
 (backgrounded) and rebuilt when a new one arrives. The renderer only sees
@@ -41,7 +42,7 @@ the window through the `Host` trait.
 
 | File | Role |
 |------|------|
-| `lib.rs` | Public API: `App`, `run`, `run_android`, re-exports. |
+| `lib.rs` | Public API: `App`, `run`, re-exports. |
 | `widget.rs` | `Element`, `Widget` trait, `Event`, `State`, `PaintCx`, `EventCx`. |
 | `widgets/mod.rs` | Widget infrastructure: the `Styled` flex modifiers, re-exports. |
 | `widgets/*.rs` | One file per built-in: `container` (`row`/`column`/`container`/`spacer`), `label` (`text`), `button`, `icon` (`icon`/`icon_button`), `scroll`, `stateful`, `provide`, `builder` (`future_builder`/`stream_builder`), `text_input`, `toggle`, `slider`, `progress` (`progress`/`stacked_progress`/`wait_bar`/`spinner`), `radio`, `segmented` (`segmented`/`tabs`), `overlay` (`overlay`/`popup` and the `dialog`, `drawer`, `bottom_sheet`, `snackbar`, `tooltip`, `dropdown` built on them). |
@@ -51,8 +52,7 @@ the window through the `Host` trait.
 | `layout.rs` | Flattens the tree to pre-order nodes; `measure` runs taffy, `place` produces absolute rects, clips and scroll offsets. |
 | `runtime/mod.rs` | `Runtime`: input → `Event` translation, dispatch, pointer capture, focus, frame pacing and stats. |
 | `runtime/winit_app.rs` | Desktop and web event loop (winit `ApplicationHandler`). |
-| `runtime/activity.rs` | Android event loop on android-activity: lifecycle, touch, keys, soft keyboard, system bar icon color. |
-| `runtime/android.rs` | `dfui::android`: `with_activity` JNI helper, system bar insets and appearance. |
+| `runtime/platform.rs` | `Driver` and `Host`: the runtime for a backend that owns its own event loop and window, as `dfui-android-glue` does. |
 | `runtime/task.rs` | Widget-owned futures/streams, polling, `sleep` timers, the event-loop waker. |
 | `runtime/clipboard.rs` | System clipboard on desktop, in-app elsewhere. |
 | `runtime/bench.rs` | `Bench`, `GpuBench` and `snapshot`, through the real runtime without a window. |
@@ -175,7 +175,7 @@ and `cx.shift` for extending selections. Ctrl/Cmd+A, C and X arrive as
 `Key::SelectAll`, `Key::Copy` and `Key::Cut`; a widget hands text to the
 clipboard with `cx.copy`. Paste arrives as `Event::Text` with the
 clipboard's contents. On
-Android, focus shows the soft keyboard through `runtime/editor.rs`: a Java view
+Android, focus shows the soft keyboard through `dfui-android-glue`'s `editor.rs`: a Java view
 with an `InputConnection`, whose edits arrive as `Event::Text` and
 `Key::DeleteBefore`. A field's `Keyboard` picks the keyboard type. Hardware
 keys still arrive as key events.

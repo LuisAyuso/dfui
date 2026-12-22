@@ -10,9 +10,8 @@ homepage = "https://luisayuso.github.io/dfui/"
 readme = "README.md"
 keywords = ["gui", "ui", "wgpu", "android", "declarative"]
 categories = ["gui", "rendering"]
-# The dex is built from the Java beside it by scripts/android-dex.sh.
 # Widget docs include the examples' code.
-include = ["src/**", "assets/**", "android/**", "examples/*.rs", "README.md", "LICENSE"]
+include = ["src/**", "assets/**", "examples/*.rs", "README.md", "LICENSE"]
 
 [package.metadata.docs.rs]
 targets = ["x86_64-unknown-linux-gnu", "aarch64-linux-android"]
@@ -40,6 +39,7 @@ harness = false
 [workspace]
 members = [
     "demo",
+    "libs/android-glue",
     "libs/bevy",
     "libs/map",
     "libs/media",
@@ -55,6 +55,7 @@ version = "0.4.2"
 
 [workspace.dependencies]
 dfui = { path = ".", version = "0.4.2" }
+dfui-android-glue = { path = "libs/android-glue", version = "0.4.2" }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 wgpu = "30"
@@ -64,9 +65,6 @@ wgpu = "30"
 wgpu = { version = "30", default-features = false, features = ["std", "webgpu", "wgsl"] }
 web-sys = { version = "0.3", features = ["console", "Document", "HtmlElement", "Node", "Window"] }
 wasm-bindgen = "0.2"
-
-[target.'cfg(target_os = "android")'.dependencies]
-jni = "0.22"
 
 [target.'cfg(not(any(target_os = "android", target_arch = "wasm32")))'.dependencies]
 arboard = { version = "3.7", default-features = false }

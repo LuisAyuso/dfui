@@ -1,5 +1,5 @@
 //! The soft keyboard's way in: a Java view with a real `InputConnection`.
-//! Its classes are embedded as dex (`scripts/android-dex.sh`) and loaded at
+//! Its classes are embedded as dex (`android-dex.sh`) and loaded at
 //! runtime, so apps need no Java or packaging of their own.
 
 use std::ffi::c_void;
@@ -10,10 +10,11 @@ use jni::objects::{Global, JClass, JObject, JString, JValue};
 use jni::{Env, EnvUnowned, NativeMethod, jni_sig, jni_str};
 use winit::platform::android::activity::{AndroidApp, AndroidAppWaker};
 
-use crate::android::with_activity;
-use crate::widget::Keyboard;
+use dfui::Keyboard;
 
-static DEX: &[u8] = include_bytes!("../../android/classes.dex");
+use crate::with_activity;
+
+static DEX: &[u8] = include_bytes!("../android/classes.dex");
 
 pub(crate) enum Edit {
     Text(String),
@@ -138,11 +139,11 @@ fn create(env: &mut Env, activity: &JObject) -> Result<Global<JObject<'static>>>
 /// `InputType` flags for each keyboard.
 fn input_type(k: Keyboard) -> i32 {
     match k {
-        Keyboard::Text => 0x1,
         Keyboard::Number => 0x2,
         Keyboard::Email => 0x21,
         Keyboard::Url => 0x11,
         Keyboard::Password => 0x81,
+        _ => 0x1,
     }
 }
 

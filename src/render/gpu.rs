@@ -766,23 +766,33 @@ impl Gpu {
     }
 }
 
-/// The platform window a [`Renderer`] draws into.
-pub(crate) trait Host {
+/// The platform window dfui draws into, implemented by a backend such as
+/// `dfui-android-glue` and handed to [`Driver::attach`](crate::platform::Driver::attach).
+pub trait Host {
+    /// A surface on this window; it is dropped before the window.
     fn surface(
         &self,
         instance: &wgpu::Instance,
     ) -> Result<wgpu::Surface<'static>, wgpu::CreateSurfaceError>;
     /// Physical px.
     fn size(&self) -> (u32, u32);
+    /// Physical px per logical px.
     fn scale(&self) -> f32;
+    /// Asks the backend to call [`Driver::paint`](crate::platform::Driver::paint) soon.
     fn request_redraw(&self);
+    /// Called right before a frame is presented.
     fn pre_present(&self) {}
+    /// The display's refresh rate, for pacing animation frames.
     fn refresh_mhz(&self) -> Option<u32> {
         None
     }
     fn set_fullscreen(&self, _on: bool) {}
     /// Shows the given soft keyboard, or hides it.
     fn set_ime(&self, _keyboard: Option<crate::widget::Keyboard>) {}
+    /// Edges covered by system bars and cutouts, physical px: top, right, bottom, left.
+    fn insets(&self) -> [i32; 4] {
+        [0; 4]
+    }
 }
 
 pub(crate) struct Renderer {

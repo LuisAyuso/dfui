@@ -19,17 +19,13 @@ use crate::text::Text;
 use crate::widget::{Element, Event, EventCx, Key, Keyboard, PaintCx, State};
 use task::{LoopWaker, Tasks};
 
-#[cfg(target_os = "android")]
-pub(crate) mod activity;
-#[cfg(target_os = "android")]
-pub mod android;
 mod bench;
 mod clipboard;
-#[cfg(target_os = "android")]
-mod editor;
 #[cfg(not(target_arch = "wasm32"))]
 mod embed;
 mod focus;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod platform;
 // TIMERS is already const; clippy misfires on Android's thread_local expansion.
 #[allow(clippy::missing_const_for_thread_local)]
 pub(crate) mod task;
@@ -209,8 +205,6 @@ pub(crate) struct Runtime<A: App> {
     clipboard: Clipboard,
     stats: Stats,
     insets: Insets,
-    #[cfg(target_os = "android")]
-    pub(crate) android: Option<crate::AndroidApp>,
     /// Keyboard requests, since tests have no window to send them to.
     #[cfg(test)]
     ime_requests: Vec<Option<Keyboard>>,
@@ -327,8 +321,6 @@ impl<A: App> Runtime<A> {
             clipboard: Clipboard::default(),
             stats: Stats::default(),
             insets: [0.0; 4],
-            #[cfg(target_os = "android")]
-            android: None,
         }
     }
 
@@ -597,13 +589,12 @@ impl<A: App> Runtime<A> {
     }
 
     /// System bars cover part of an edge-to-edge window; the content rect is what's left.
-    #[cfg(target_os = "android")]
     fn update_insets(&mut self) {
-        let (Some(a), Some(r)) = (&self.android, &self.renderer) else {
+        let Some(r) = &self.renderer else {
             return;
         };
         let s = r.window().scale() * self.zoom;
-        let insets = android::insets(a).map(|v| v as f32 / s);
+        let insets = r.window().insets().map(|v| v as f32 / s);
         if insets != self.insets {
             self.insets = insets;
             INSETS.set(insets);
@@ -612,9 +603,6 @@ impl<A: App> Runtime<A> {
             log::info!("insets {:?}", self.insets);
         }
     }
-
-    #[cfg(not(target_os = "android"))]
-    fn update_insets(&mut self) {}
 
     /// The window's new size, physical px; laid out at the next
     /// [`flush_input`](Self::flush_input), as a drag sends several a frame.

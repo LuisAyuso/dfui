@@ -2660,7 +2660,6 @@ dependencies = [
  "futures-util",
  "harfrust 0.15.0",
  "image",
- "jni 0.22.4",
  "log",
  "pollster",
  "proptest",
@@ -2671,6 +2670,16 @@ dependencies = [
  "web-sys",
  "web-time",
  "wgpu",
+ "winit",
+]
+
+[[package]]
+name = "dfui-android-glue"
+version = "0.4.2"
+dependencies = [
+ "dfui",
+ "jni 0.22.4",
+ "log",
  "winit",
 ]
 
@@ -2688,6 +2697,7 @@ version = "0.1.0"
 dependencies = [
  "android_logger",
  "dfui",
+ "dfui-android-glue",
  "futures-channel",
  "image",
  "log",
@@ -2700,6 +2710,7 @@ version = "0.4.2"
 dependencies = [
  "android_logger",
  "dfui",
+ "dfui-android-glue",
  "log",
  "serde_json",
  "ureq",
@@ -2713,6 +2724,7 @@ dependencies = [
  "bytemuck",
  "cpal 0.18.2",
  "dfui",
+ "dfui-android-glue",
  "env_logger",
  "ffmpeg-sys-the-third",
  "libc",

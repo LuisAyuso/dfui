@@ -62,7 +62,6 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `App::zoom(&self) -> f32`: Multiplies the window's scale factor, so everything grows or shrinks, e.g. for a user's size setting.
 - `App::hdr(&self) -> bool`: Shows bitmaps' values above 1.0 (from [`Bitmap::from_texture`] with `Rgba16Float`) brighter than SDR white, on screens that take HDR10.
 - `fn run<A: App>(app: A)`: Opens a window showing `app` and runs until it's closed.
-- `fn run_android<A: App>(app: A, android: AndroidApp)`: Runs `app` until the activity is destroyed; call it from `android_main`.
 
 ### src/model.rs
 
@@ -108,6 +107,16 @@ Every public function, method and type, with the first sentence of its docs. Sea
 
 - `fn gpu() -> Option<(wgpu::Device, wgpu::Queue)>`: The device and queue the window draws with, once it has them: textures for [`Bitmap::from_texture`] come from this device.
 - `fn hdr() -> bool`: Whether the window shows HDR now: the app asked ([`App::hdr`](crate::App::hdr)) and the screen takes HDR10.
+- `trait Host`: The platform window dfui draws into, implemented by a backend such as `dfui-android-glue` and handed to [`Driver::attach`](crate::platform::Driver::attach).
+- `Host::surface(&self, instance: &wgpu::Instance) -> Result<wgpu::Surface<'static>, wgpu::CreateSurfaceError>`: A surface on this window; it is dropped before the window.
+- `Host::size(&self) -> (u32, u32)`: Physical px.
+- `Host::scale(&self) -> f32`: Physical px per logical px.
+- `Host::request_redraw(&self)`: Asks the backend to call [`Driver::paint`](crate::platform::Driver::paint) soon.
+- `Host::pre_present(&self)`: Called right before a frame is presented.
+- `Host::refresh_mhz(&self) -> Option<u32>`: The display's refresh rate, for pacing animation frames.
+- `Host::set_fullscreen(&self, _on: bool)`
+- `Host::set_ime(&self, _keyboard: Option<crate::widget::Keyboard>)`: Shows the given soft keyboard, or hides it.
+- `Host::insets(&self) -> [i32; 4]`: Edges covered by system bars and cutouts, physical px: top, right, bottom, left.
 
 ### src/render/primitives.rs
 
@@ -136,10 +145,6 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Radius::top(r: f32) -> Radius`: Only the top corners round, e.g. a sheet on the bottom edge.
 - `Radius::bottom(r: f32) -> Radius`: Only the bottom corners round.
 - `Radius::inset(self, by: f32) -> Radius`: The corners of a box `by` px inside this one, so the two curves run parallel; negative for one outside.
-
-### src/runtime/android.rs
-
-- `fn with_activity<R>(app: &AndroidApp, f: impl FnOnce(&mut Env, &JObject) -> jni::errors::Result<R>) -> jni::errors::Result<R>`: Runs `f` on the current thread, attached to the JVM, with the activity.
 
 ### src/runtime/bench.rs
 
@@ -174,6 +179,24 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `fn quit()`: Closes the app once the current event or update is handled, as closing the window does: the event loop ends and [`run`](crate::run) returns, so values it owns are dropped, unlike `std::process::exit`.
 - `fn insets() -> [f32; 4]`: The system bars' insets over the window, logical px: top, right, bottom, left.
 - `fn window_size() -> (f32, f32)`: The window's size, logical px, for a view that changes with it, e.g. one page in portrait and two in landscape.
+
+### src/runtime/platform.rs
+
+- `struct Driver<A: App>`: A dfui app driven by a backend's event loop.
+- `Driver::new(app: A, wake: impl Fn() + Send + Sync + 'static) -> Self`: `wake` makes the backend's loop run a pass, from any thread.
+- `Driver::app(&self) -> &A`
+- `Driver::attach(&mut self, instance: wgpu::Instance, window: Box<dyn Host>)`: Starts drawing into `window`; the GPU setup may finish in a later [`woken`](Self::woken).
+- `Driver::detach(&mut self)`: Drops the window's surface; call it before the window goes away.
+- `Driver::attached(&self) -> bool`: Whether a window is attached and ready to paint.
+- `Driver::due(&mut self) -> Option<Instant>`: When the loop must run again without an event, firing timers that are due and asking for a redraw when an animation frame is.
+- `Driver::resized(&mut self, w: u32, h: u32)`: The window's new size, physical px.
+- `Driver::insets_changed(&mut self)`: [`Host::insets`] changed.
+- `Driver::touch(&mut self, id: u64, phase: TouchPhase, x: f32, y: f32)`: A finger at `(x, y)`, physical px.
+- `Driver::key(&mut self, key: &Key, text: Option<&str>, mods: ModifiersState)`: A key press; `text` is what it types, if anything.
+- `Driver::event(&mut self, ev: Event) -> bool`: Sends an event in logical px; returns whether a widget stopped it.
+- `Driver::flush_input(&mut self)`: Dispatches coalesced pointer moves; call once a pass, after input.
+- `Driver::woken(&mut self)`: Runs what the waker given to [`new`](Self::new) woke; cheap when nothing was.
+- `Driver::paint(&mut self)`: Draws a frame into the attached window.
 
 ### src/runtime/task.rs
 
@@ -711,3 +734,10 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `DfuiPlugin::new(make: impl FnOnce() -> A + Send + 'static) -> Self`
 - `struct Dfui<A: DfuiApp>`: The running app, a non-send resource: read it with `NonSendMut<Dfui<A>>` and change it with [`Embedded::app`].
 - `struct UiTookInput(pub bool)`: Whether the UI took input this frame, so game systems should ignore it.
+
+## dfui-android-glue
+
+### libs/android-glue/src/lib.rs
+
+- `fn run<A: dfui::App>(app: A, android: AndroidApp)`: Runs `app` until the activity is destroyed; call it from `android_main`.
+- `fn with_activity<R>(app: &AndroidApp, f: impl FnOnce(&mut Env, &JObject) -> jni::errors::Result<R>) -> jni::errors::Result<R>`: Runs `f` on the current thread, attached to the JVM, with the activity.

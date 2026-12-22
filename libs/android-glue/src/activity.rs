@@ -6,7 +6,8 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Duration;
 
-use web_time::Instant;
+use dfui::platform::{Driver, Host};
+use dfui::{App, Event, Instant, Key, Keyboard, wgpu};
 use winit::event::TouchPhase;
 use winit::keyboard::{Key as WKey, ModifiersState, NamedKey};
 use winit::platform::android::activity::input::{
@@ -18,12 +19,7 @@ use winit::raw_window_handle::{
     AndroidDisplayHandle, AndroidNdkWindowHandle, RawDisplayHandle, RawWindowHandle,
 };
 
-use super::Runtime;
-use super::editor::Edit;
-use super::task::{self, LoopWaker};
-use crate::App;
-use crate::render::{Host, Renderer};
-use crate::widget::{Event, Key, Keyboard};
+use crate::editor::{self, Edit};
 
 struct Window {
     app: AndroidApp,
@@ -59,18 +55,17 @@ impl Host for Window {
         self.redraw.set(true);
     }
     fn set_ime(&self, keyboard: Option<Keyboard>) {
-        super::editor::set_keyboard(&self.app, keyboard);
+        editor::set_keyboard(&self.app, keyboard);
+    }
+    fn insets(&self) -> [i32; 4] {
+        crate::insets(&self.app)
     }
 }
 
-pub(crate) fn run<A: App>(mut rt: Runtime<A>, app: AndroidApp) {
-    let waker = app.create_waker();
-    let w = LoopWaker::new(move || waker.wake());
-    rt.waker = w.clone().into();
-    rt.loop_waker = Some(w);
-    rt.android = Some(app.clone());
-    super::editor::install(&app);
-    rt.drive();
+pub(crate) fn run<A: App>(app: A, android: AndroidApp) {
+    let waker = android.create_waker();
+    let mut drv = Driver::new(app, move || waker.wake());
+    editor::install(&android);
     let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
     desc.backends = wgpu::Backends::VULKAN;
     let instance = wgpu::Instance::new(desc.with_env());
@@ -79,85 +74,66 @@ pub(crate) fn run<A: App>(mut rt: Runtime<A>, app: AndroidApp) {
     let mut destroyed = false;
     let mut opened = false;
     while !destroyed {
-        let now = Instant::now();
-        if rt.next_frame.is_some_and(|t| now >= t) {
-            rt.next_frame = None;
-            redraw.set(true);
-        }
-        let timer = task::fire_timers(now);
-        let timeout = if redraw.get() && rt.renderer.is_some() {
+        let due = drv.due();
+        let timeout = if redraw.get() && drv.attached() {
             Some(Duration::ZERO)
         } else {
-            (rt.next_frame.into_iter().chain(timer).min()).map(|t| t.saturating_duration_since(now))
+            due.map(|t| t.saturating_duration_since(Instant::now()))
         };
-        app.poll_events(timeout, |ev| match ev {
+        android.poll_events(timeout, |ev| match ev {
             PollEvent::Main(MainEvent::InitWindow { .. }) => {
                 if std::mem::replace(&mut opened, true) {
-                    rt.app.resumed();
+                    drv.app().resumed();
                 }
-                if let Some(native) = app.native_window() {
+                if let Some(native) = android.native_window() {
                     let window = Window {
-                        app: app.clone(),
+                        app: android.clone(),
                         native,
                         redraw: redraw.clone(),
                     };
-                    let r = Renderer::new(instance.clone(), Box::new(window), rt.app.hdr());
-                    rt.pending_renderer = Some(Box::pin(r));
-                    rt.poll_renderer();
+                    drv.attach(instance.clone(), Box::new(window));
                 }
             }
             // The window is gone once this callback returns.
-            PollEvent::Main(MainEvent::TerminateWindow { .. }) => {
-                rt.renderer = None;
-                rt.pending_renderer = None;
-            }
+            PollEvent::Main(MainEvent::TerminateWindow { .. }) => drv.detach(),
             PollEvent::Main(MainEvent::WindowResized { .. } | MainEvent::ConfigChanged { .. }) => {
-                if let Some(n) = app.native_window() {
-                    rt.resized(n.width() as u32, n.height() as u32);
+                if let Some(n) = android.native_window() {
+                    drv.resized(n.width() as u32, n.height() as u32);
                 }
             }
             PollEvent::Main(MainEvent::RedrawNeeded { .. }) => redraw.set(true),
-            PollEvent::Main(MainEvent::InsetsChanged { .. }) => {
-                rt.update_insets();
-                rt.redraw();
-            }
+            PollEvent::Main(MainEvent::InsetsChanged { .. }) => drv.insets_changed(),
             PollEvent::Main(MainEvent::Destroy) => destroyed = true,
             _ => {}
         });
-        if let Ok(mut events) = app.input_events_iter() {
-            while events.next(|ev| input(&mut rt, &app, ev)) {}
+        if let Ok(mut events) = android.input_events_iter() {
+            while events.next(|ev| input(&mut drv, &android, ev)) {}
         }
-        rt.flush_input();
-        for edit in super::editor::take() {
+        drv.flush_input();
+        for edit in editor::take() {
             match edit {
-                Edit::Text(s) => {
-                    rt.dispatch(Event::Text(s));
-                }
-                Edit::Delete(units) => {
-                    rt.dispatch(Event::Key(Key::DeleteBefore(units)));
-                }
-            }
+                Edit::Text(s) => drv.event(Event::Text(s)),
+                Edit::Delete(units) => drv.event(Event::Key(Key::DeleteBefore(units))),
+            };
         }
         // A wake can arrive as any event, not only `PollEvent::Wake`; missing
         // one would leave the waker pending and silence it for good.
-        if rt.loop_waker.as_ref().is_some_and(|w| w.pending()) {
-            rt.woken();
-        }
-        if rt.renderer.is_some() && redraw.take() {
-            rt.paint();
-            let bg = rt.app.background();
+        drv.woken();
+        if drv.attached() && redraw.take() {
+            drv.paint();
+            let bg = drv.app().background();
             let l = 0.299 * bg.r + 0.587 * bg.g + 0.114 * bg.b > 0.5;
             if light != Some(l) {
                 light = Some(l);
-                crate::android::set_light_bars(&app, l);
+                crate::set_light_bars(&android, l);
             }
         }
     }
-    super::editor::uninstall();
+    editor::uninstall();
 }
 
 /// Unhandled events (Back, volume) get the system's default behavior.
-fn input<A: App>(rt: &mut Runtime<A>, app: &AndroidApp, ev: &InputEvent) -> InputStatus {
+fn input<A: App>(drv: &mut Driver<A>, app: &AndroidApp, ev: &InputEvent) -> InputStatus {
     match ev {
         InputEvent::MotionEvent(m) => {
             let phase = match m.action() {
@@ -173,20 +149,20 @@ fn input<A: App>(rt: &mut Runtime<A>, app: &AndroidApp, ev: &InputEvent) -> Inpu
                 }
                 _ => m.pointers().collect(),
             };
-            let s = rt.scale();
             for p in pointers {
-                rt.touch(p.pointer_id() as u64, phase, p.x() / s, p.y() / s);
+                drv.touch(p.pointer_id() as u64, phase, p.x(), p.y());
             }
             InputStatus::Handled
         }
         InputEvent::KeyEvent(k) if k.action() == KeyAction::Down => {
-            rt.flush_input();
             let meta = k.meta_state();
-            rt.mods.set(ModifiersState::SHIFT, meta.shift_on());
-            rt.mods.set(ModifiersState::CONTROL, meta.ctrl_on());
-            rt.mods.set(ModifiersState::ALT, meta.alt_on());
+            let mut mods = ModifiersState::empty();
+            mods.set(ModifiersState::SHIFT, meta.shift_on());
+            mods.set(ModifiersState::CONTROL, meta.ctrl_on());
+            mods.set(ModifiersState::ALT, meta.alt_on());
             if k.key_code() == Keycode::Back {
-                return match rt.dispatch(Event::Back) {
+                drv.flush_input();
+                return match drv.event(Event::Back) {
                     true => InputStatus::Handled,
                     false => InputStatus::Unhandled,
                 };
@@ -220,7 +196,7 @@ fn input<A: App>(rt: &mut Runtime<A>, app: &AndroidApp, ev: &InputEvent) -> Inpu
                 WKey::Character(c) => Some(c.to_string()),
                 _ => None,
             };
-            rt.key_pressed(&key, text.as_deref());
+            drv.key(&key, text.as_deref(), mods);
             InputStatus::Handled
         }
         _ => InputStatus::Unhandled,

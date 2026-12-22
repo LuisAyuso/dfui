@@ -3,7 +3,7 @@
 
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
-fn android_main(app: dfui::AndroidApp) {
+fn android_main(app: dfui_android_glue::AndroidApp) {
     use dfui::Element;
     use dfui_media::{Player, video};
 
@@ -17,5 +17,5 @@ fn android_main(app: dfui::AndroidApp) {
     fn view() -> Element {
         video(&PLAYER.with(Player::clone)).into()
     }
-    dfui::run_android(view, app);
+    dfui_android_glue::run(view, app);
 }

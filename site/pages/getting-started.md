@@ -87,13 +87,14 @@ Windows, macOS and Linux (X11 and Wayland) run through winit and wgpu.
 ## Android
 
 Apps are NativeActivity libraries built with `cargo-apk`. Make the crate a
-`cdylib` and add an entry point:
+`cdylib`, add `dfui-android-glue` under
+`[target.'cfg(target_os = "android")'.dependencies]` and an entry point:
 
 ```rust
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
-fn android_main(app: dfui::AndroidApp) {
-    dfui::run_android(MyApp::new(), app);
+fn android_main(app: dfui_android_glue::AndroidApp) {
+    dfui_android_glue::run(MyApp::new(), app);
 }
 ```
 
@@ -103,7 +104,7 @@ cargo install cargo-apk
 cargo apk run --lib --release
 ```
 
-`run_android` returns when the activity is destroyed. If the process outlives
+`run` returns when the activity is destroyed. If the process outlives
 it, `android_main` runs again for the next activity. Log with `log` and
 `android_logger`, since `eprintln!` output is lost. The repository README
 covers the SDK and NDK setup.

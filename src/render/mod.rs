@@ -7,6 +7,7 @@ mod scene;
 #[cfg(not(target_arch = "wasm32"))]
 pub use gpu::gpu;
 pub use gpu::hdr;
+pub use gpu::Host;
 pub(crate) use gpu::*;
 pub use primitives::*;
 pub use scene::*;

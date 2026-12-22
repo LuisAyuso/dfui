@@ -49,7 +49,7 @@ by default). `scripts/site.sh` copies `site/media/` into the site.
 
 ## Releasing
 
-dfui, dfui-map, dfui-media, dfui-bevy and dfui-plot share one version
+dfui, dfui-map, dfui-media, dfui-bevy, dfui-plot and dfui-android-glue share one version
 (`[workspace.package]` in `Cargo.toml`, and the `dfui` line under
 `[workspace.dependencies]`). A `v*` tag that matches it runs the tests and
 publishes them all
