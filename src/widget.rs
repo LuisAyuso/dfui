@@ -282,6 +282,12 @@ pub trait Widget {
         None
     }
 
+    /// Like [`opacity`](Widget::opacity), applied to the subtree's shadows only.
+    #[doc(hidden)]
+    fn shadow_opacity(&self, _state: &mut State, _now: Instant) -> Option<f32> {
+        None
+    }
+
     /// Intrinsic size of a leaf (children-less) widget.
     fn measure(
         &self,

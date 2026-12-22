@@ -1150,10 +1150,12 @@ impl<A: App> Runtime<A> {
         let mut sets = vec![app_theme];
         let mut themes: Vec<usize> = Vec::with_capacity(nodes.len());
         let mut alphas: Vec<f32> = Vec::with_capacity(nodes.len());
+        let mut shadows: Vec<f32> = Vec::with_capacity(nodes.len());
         for n in &nodes {
             let Some(n) = n else {
                 themes.push(0);
                 alphas.push(1.0);
+                shadows.push(1.0);
                 continue;
             };
             let mut set = n.parent.map_or(0, |p| themes[p]);
@@ -1168,6 +1170,9 @@ impl<A: App> Runtime<A> {
                 *frame = true;
             }
             alphas.push(above * own.map_or(1.0, |o| o.0));
+            let state = self.states.entry(n.id).or_default();
+            let shade = n.w.shadow_opacity(state, now).unwrap_or(1.0);
+            shadows.push(n.parent.map_or(1.0, |p| shadows[p]) * shade);
         }
         let placed = &self.placed;
         self.heroes
@@ -1255,6 +1260,9 @@ impl<A: App> Runtime<A> {
                 }
                 if let Some(m) = mark {
                     s.fade(m.end..end, a * m.over);
+                }
+                if shadows[i] < 1.0 {
+                    s.fade_shadows(from..end, shadows[i]);
                 }
             }
             if let Some(m) = mark {

@@ -278,6 +278,12 @@ impl Widget for Overlay {
         let h = reach(dy, c.y, c.y + c.h, r.y, r.y + r.h) + shadow * dy.abs();
         (k > 0.0).then_some((-dx * k * w, -dy * k * h))
     }
+    fn shadow_opacity(&self, state: &mut State, now: Instant) -> Option<f32> {
+        // A popup's shadow fades in with its slide: until it is out, the clip
+        // toward its anchor would show cutting the shadow flat.
+        let slides = self.layer == Layer::Parent && self.slide.is_some();
+        slides.then(|| state.get::<OverlayState>().t.get(now))
+    }
     fn opacity(&self, state: &mut State, now: Instant) -> Option<(f32, bool)> {
         let since = state.get::<OverlayState>().since.filter(|_| self.fade)?;
         let t = anim::progress(since, now, MOTION);

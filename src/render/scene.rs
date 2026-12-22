@@ -51,6 +51,15 @@ impl Scene {
         }
     }
 
+    /// Scales the opacity of the shadows in `range` by `a`.
+    pub(crate) fn fade_shadows(&mut self, range: Range<usize>, a: f32) {
+        for i in &mut self.instances[range] {
+            if i.params[3] == 0.0 && i.params[2] > 0.0 {
+                i.color[3] *= a;
+            }
+        }
+    }
+
     /// Draws `over` after everything here.
     pub(crate) fn append(&mut self, over: Scene) {
         let n = self.instances.len();
