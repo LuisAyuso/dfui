@@ -1,6 +1,6 @@
 use dfui::taffy::{Dimension, Size, Style};
 use dfui::widgets::Styled;
-use dfui::{Color, Element, PaintCx, Rect, Widget};
+use dfui::{Color, Element, Fit, PaintCx, Rect, Widget};
 
 use crate::Player;
 
@@ -46,12 +46,8 @@ impl Widget for Video {
         cx.fill(r, 0.0, Color::BLACK);
         let frame = self.player.frame();
         if let Some(f) = &frame {
-            let (w, h) = if r.w / r.h.max(1.0) > f.aspect {
-                (r.h * f.aspect, r.h)
-            } else {
-                (r.w, r.w / f.aspect)
-            };
-            let fit = Rect::new(r.x + (r.w - w) / 2.0, r.y + (r.h - h) / 2.0, w, h);
+            let shape = Rect::new(0.0, 0.0, f.aspect, 1.0);
+            let (fit, _) = Fit::Contain.place(r, shape, (0.5, 0.5));
             cx.image(fit, &f.bitmap, 0.0, Color::WHITE);
         }
         if !self.player.ended() && (!self.player.paused() || frame.is_none()) {

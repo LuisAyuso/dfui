@@ -4,10 +4,10 @@ mod gpu;
 mod primitives;
 mod scene;
 
+pub use gpu::Host;
 #[cfg(not(target_arch = "wasm32"))]
 pub use gpu::gpu;
 pub use gpu::hdr;
-pub use gpu::Host;
 pub(crate) use gpu::*;
 pub use primitives::*;
 pub use scene::*;
@@ -17,6 +17,40 @@ mod tests {
     use super::gpu::scissor;
     use super::*;
     use crate::text::Text;
+
+    fn whole(b: &Bitmap) -> Rect {
+        Rect::new(0.0, 0.0, b.width() as f32, b.height() as f32)
+    }
+
+    #[test]
+    fn fit_places_and_crops() {
+        let area = Rect::new(10.0, 10.0, 100.0, 100.0);
+        let wide = Rect::new(0.0, 0.0, 200.0, 100.0);
+        let mid = (0.5, 0.5);
+        assert_eq!(Fit::Fill.place(area, wide, mid), (area, wide));
+        assert_eq!(
+            Fit::Contain.place(area, wide, mid),
+            (Rect::new(10.0, 35.0, 100.0, 50.0), wide)
+        );
+        assert_eq!(
+            Fit::Cover.place(area, wide, mid),
+            (area, Rect::new(50.0, 0.0, 100.0, 100.0))
+        );
+        assert_eq!(
+            Fit::Cover.place(area, wide, (1.0, 0.0)),
+            (area, Rect::new(100.0, 0.0, 100.0, 100.0))
+        );
+        // A crop of a sheet keeps its offset; a too-short picture leaves space.
+        let tile = Rect::new(32.0, 64.0, 50.0, 25.0);
+        assert_eq!(
+            Fit::Width.place(area, tile, (0.0, 0.0)),
+            (Rect::new(10.0, 10.0, 100.0, 50.0), tile)
+        );
+        assert_eq!(
+            Fit::Height.place(area, tile, (0.0, 0.0)),
+            (area, Rect::new(32.0, 64.0, 25.0, 25.0))
+        );
+    }
 
     #[test]
     fn color_helpers_blend_and_keep_alpha() {
@@ -81,7 +115,8 @@ mod tests {
         write([255, 0, 0, 255, 0, 0, 255, 255]);
         let all = Rect::new(0.0, 0.0, 40.0, 40.0);
         let mut s = Scene::default();
-        s.image(all, &Bitmap::from_texture(&texture), 0.0, Color::WHITE, all);
+        let bm = Bitmap::from_texture(&texture);
+        s.image(all, &bm, whole(&bm), 0.0, Color::WHITE, Filter::Linear, all);
         let mut text = Text::default();
         off.draw(&s, &mut text, 1.0, None);
         let img = off.read();
@@ -91,7 +126,8 @@ mod tests {
         // New contents in the same texture show on the next draw.
         write([0, 255, 0, 255, 0, 255, 0, 255]);
         let mut s = Scene::default();
-        s.image(all, &Bitmap::from_texture(&texture), 0.0, Color::WHITE, all);
+        let bm = Bitmap::from_texture(&texture);
+        s.image(all, &bm, whole(&bm), 0.0, Color::WHITE, Filter::Linear, all);
         off.draw(&s, &mut text, 1.0, None);
         assert_eq!(off.read().pixel(2, 20), [0, 255, 0, 255]);
     }
@@ -131,7 +167,8 @@ mod tests {
         );
         let all = Rect::new(0.0, 0.0, 40.0, 40.0);
         let mut s = Scene::default();
-        s.image(all, &Bitmap::from_texture(&texture), 0.0, Color::WHITE, all);
+        let bm = Bitmap::from_texture(&texture);
+        s.image(all, &bm, whole(&bm), 0.0, Color::WHITE, Filter::Linear, all);
         off.draw(&s, &mut Text::default(), 1.0, None);
         off.hdr10();
         let img = off.read();
@@ -139,6 +176,33 @@ mod tests {
         // ST 2084: 203 nits is code 0.5802, 1000 nits 0.7526.
         assert!(near(img.pixel(2, 20), 148), "{:?}", img.pixel(2, 20));
         assert!(near(img.pixel(37, 20), 192), "{:?}", img.pixel(37, 20));
+    }
+
+    #[test]
+    #[ignore = "needs a GPU"]
+    fn image_crop_does_not_bleed_and_nearest_stays_sharp() {
+        let bitmap = Bitmap::from_rgba8(2, 1, vec![255, 0, 0, 255, 0, 0, 255, 255]);
+        let all = Rect::new(0.0, 0.0, 40.0, 40.0);
+        let mut s = solid(Color::WHITE);
+        let top = Rect::new(0.0, 0.0, 40.0, 20.0);
+        let blue = Rect::new(1.0, 0.0, 1.0, 1.0);
+        s.image(top, &bitmap, blue, 0.0, Color::WHITE, Filter::Linear, all);
+        let bottom = Rect::new(0.0, 20.0, 40.0, 20.0);
+        s.image(
+            bottom,
+            &bitmap,
+            whole(&bitmap),
+            0.0,
+            Color::WHITE,
+            Filter::Nearest,
+            all,
+        );
+        let img = render_offscreen(&[(&s, None)], &mut Text::default(), (40, 40), 1.0);
+        for x in [0, 19, 20, 39] {
+            assert_eq!(img.pixel(x, 10), [0, 0, 255, 255], "crop at {x}");
+        }
+        assert_eq!(img.pixel(19, 30), [255, 0, 0, 255]);
+        assert_eq!(img.pixel(20, 30), [0, 0, 255, 255]);
     }
 
     #[test]
@@ -151,8 +215,10 @@ mod tests {
         s.image(
             Rect::new(0.0, 0.0, 40.0, 20.0),
             &bitmap,
+            whole(&bitmap),
             0.0,
             Color::WHITE,
+            Filter::Linear,
             all,
         );
         s.shape(
@@ -186,7 +252,15 @@ mod tests {
         );
         let scene = |bm: &Bitmap| {
             let mut s = Scene::default();
-            s.image(Rect::new(0.0, 0.0, 10.0, 10.0), bm, 0.0, Color::WHITE, ALL);
+            s.image(
+                Rect::new(0.0, 0.0, 10.0, 10.0),
+                bm,
+                whole(bm),
+                0.0,
+                Color::WHITE,
+                Filter::Linear,
+                ALL,
+            );
             (s, vec![(1, 0..1)])
         };
         let ((sa, na), (sb, nb), (sa2, na2)) = (scene(&a), scene(&b), scene(&a));

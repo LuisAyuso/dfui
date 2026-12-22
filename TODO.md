@@ -26,10 +26,10 @@ additive.
       offset against the device) and takes raw pointer events. A
       `tap(x, y)` with device-like insets, a way to save `Pixels` as PNG,
       and a clock widgets can read (a long-press test sleeps in real time).
-- [ ] Images: fit modes (`image(..).fit(..)`: contain, cover, fit width or
-      height each needed a custom widget). Decoding stays out of core: a
-      crate in `libs/` could decode on a thread pool, show a placeholder and
-      make mipmaps (apps downscale covers themselves).
+- [ ] Images: decoding stays out of core. A `dfui-image` crate in `libs/`
+      could decode on a thread pool behind per-format features, show a
+      placeholder, cache by key and make mipmaps (apps downscale covers
+      themselves; bitmaps drawn far below their size alias).
 - [ ] Numeric input: `Keyboard::Number` shows digits but doesn't filter or
       cap length. `number_input` follow-ups: step with Up/Down or drag like
       egui's `DragValue`, decimals.

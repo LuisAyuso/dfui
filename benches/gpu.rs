@@ -1,8 +1,8 @@
 use criterion::{Criterion, criterion_group, criterion_main};
-use dfui::{GpuBench, Rect};
+use dfui::{Fit, GpuBench, Rect};
 
 mod common;
-use common::{Cards, TextWall};
+use common::{Cards, Covers, TextWall};
 
 /// Phone-like target: 1080x2400 physical px at 2.625 scale.
 const SIZE: (u32, u32) = (1080, 2400);
@@ -26,6 +26,18 @@ fn frames(c: &mut Criterion) {
         c,
         "gpu/text_wall",
         GpuBench::new(TextWall, SIZE, SCALE),
+        None,
+    );
+    gpu_time(
+        c,
+        "gpu/covers",
+        GpuBench::new(Covers::new(Fit::Fill), SIZE, SCALE),
+        None,
+    );
+    gpu_time(
+        c,
+        "gpu/covers_cover",
+        GpuBench::new(Covers::new(Fit::Cover), SIZE, SCALE),
         None,
     );
     // The FPS meter's area on the Bench screen: what a partial frame redraws.

@@ -36,6 +36,10 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 
 ### Added
 
+- `image(..)` takes `fit(Fit::Contain | Cover | Width | Height)`,
+  `anchor(x, y)`, `crop(rect)` and `filter(Filter::Nearest)`; a crop doesn't
+  bleed in the pixels around it. `PaintCx::image_region` and `Fit::place` do
+  the same for a custom widget.
 - `dfui::platform`: `Driver` and the `Host` trait, for a backend that runs
   dfui from its own event loop and window. `dfui-android-glue` is one.
 - `Embedded` on Android, for a dfui view in a surface the app owns (an

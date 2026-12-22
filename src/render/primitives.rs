@@ -347,6 +347,64 @@ impl Bitmap {
     }
 }
 
+/// How a bitmap fills a box whose shape differs from its own.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Fit {
+    /// Stretched over the whole box, aspect ratio ignored.
+    #[default]
+    Fill,
+    /// Whole and as large as fits; the rest of the box stays empty.
+    Contain,
+    /// Covers the whole box; what sticks out is cut off.
+    Cover,
+    /// As wide as the box: cut off if taller, empty space if shorter.
+    Width,
+    /// As tall as the box: cut off if wider, empty space if narrower.
+    Height,
+}
+
+impl Fit {
+    /// Where `src`, a part of a bitmap in its pixels, lands in `area`: scaled,
+    /// placed by `anchor` (0 is left or top, 1 right or bottom) and cut to
+    /// `area`. Returns the box drawn into and the part of `src` it shows.
+    pub fn place(self, area: Rect, src: Rect, anchor: (f32, f32)) -> (Rect, Rect) {
+        let (sx, sy) = (area.w / src.w.max(1e-6), area.h / src.h.max(1e-6));
+        let (kx, ky) = match self {
+            Fit::Fill => (sx, sy),
+            Fit::Contain => (sx.min(sy), sx.min(sy)),
+            Fit::Cover => (sx.max(sy), sx.max(sy)),
+            Fit::Width => (sx, sx),
+            Fit::Height => (sy, sy),
+        };
+        let (kx, ky) = (kx.max(1e-6), ky.max(1e-6));
+        let (w, h) = (src.w * kx, src.h * ky);
+        let placed = Rect::new(
+            area.x + (area.w - w) * anchor.0,
+            area.y + (area.h - h) * anchor.1,
+            w,
+            h,
+        );
+        let dest = placed.intersect(&area);
+        let part = Rect::new(
+            src.x + (dest.x - placed.x) / kx,
+            src.y + (dest.y - placed.y) / ky,
+            dest.w / kx,
+            dest.h / ky,
+        );
+        (dest, part)
+    }
+}
+
+/// How a scaled bitmap's pixels are sampled.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Filter {
+    /// Smooth: blends neighboring pixels.
+    #[default]
+    Linear,
+    /// Sharp square pixels, for pixel art, QR codes or a zoomed-in photo.
+    Nearest,
+}
+
 /// A soft shadow: the shape's box moved by `offset`, its edge faded over `blur`.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Shadow {

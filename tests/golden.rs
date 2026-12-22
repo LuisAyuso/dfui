@@ -15,8 +15,8 @@ use dfui::widgets::{
     wait_bar, wait_text,
 };
 use dfui::{
-    App, Bench, Bitmap, Color, Element, Event, Font, PaintCx, Path, Radii, Radius, Rect, Role,
-    Rounding, Shadow, Shape, Text, Theme, Widget,
+    App, Bench, Bitmap, Color, Element, Event, Filter, Fit, Font, PaintCx, Path, Radii, Radius,
+    Rect, Role, Rounding, Shadow, Shape, Text, Theme, Widget,
 };
 use image::{Rgba, RgbaImage};
 
@@ -903,6 +903,39 @@ fn images_scaled_rounded_tinted() {
         .into()
     };
     check("image", &bench(v, (232.0, 112.0)).image(SCALE));
+}
+
+#[test]
+fn images_fit_anchored_cropped_nearest() {
+    // A 2:1 strip of the bitmap in square boxes, over a backdrop that shows
+    // what each fit leaves empty; then the checker corner blown up.
+    let v = || {
+        let strip = Rect::new(0.0, 8.0, 32.0, 16.0);
+        let tile = |fit: Fit| {
+            image(bitmap())
+                .crop(strip)
+                .fit(fit)
+                .width(48.0)
+                .height(48.0)
+        };
+        row([
+            tile(Fit::Fill).into(),
+            tile(Fit::Contain).into(),
+            tile(Fit::Cover).into(),
+            tile(Fit::Cover).anchor(0.0, 0.0).radius(12.0).into(),
+            tile(Fit::Height).anchor(1.0, 0.5).into(),
+            image(bitmap())
+                .crop(Rect::new(0.0, 0.0, 10.0, 10.0))
+                .filter(Filter::Nearest)
+                .width(48.0)
+                .into(),
+        ])
+        .gap(8.0)
+        .padding(8.0)
+        .bg(Color::hex(0xf5a524))
+        .into()
+    };
+    check("image_fit", &bench(v, (344.0, 64.0)).image(SCALE));
 }
 
 #[test]

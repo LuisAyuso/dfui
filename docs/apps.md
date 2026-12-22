@@ -129,7 +129,7 @@ match screen {
 | A toolbar or panel over something tappable | `block_pointer(child)`: a tapped button keeps its tap, but a tap between buttons reaches what lies under them |
 | Dialogs, menus, sheets | `dialog`, `drawer` (modal, left), `bottom_sheet`, `snackbar`, `tooltip`, `popup` |
 | A detail panel beside a list | `side_panel(child, width)`, not modal, over the right edge of its parent |
-| Images and icons | `image`, `icon`, the `icons` module, `svg2path` for your own |
+| Images and icons | `image` (`.fit(Fit::Cover)`, `.anchor`, `.crop`, `.filter(Filter::Nearest)`), `icon`, the `icons` module, `svg2path` for your own |
 | Maps, plots, video, a Bevy HUD | the crates in `libs/`: see [lib.md](lib.md) |
 
 Overlays opened from a handler go through `overlays(..)` and

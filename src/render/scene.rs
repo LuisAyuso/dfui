@@ -152,23 +152,38 @@ impl Scene {
         });
     }
 
-    /// `bitmap` stretched over `r`, with rounded corners, multiplied by `tint`.
+    /// `src`, a part of `bitmap` in its pixels, stretched over `r`, with
+    /// rounded corners, multiplied by `tint`.
+    #[allow(clippy::too_many_arguments)]
     pub fn image(
         &mut self,
         r: Rect,
         bitmap: &Bitmap,
+        src: Rect,
         radius: impl Into<Radius>,
         tint: Color,
+        filter: Filter,
         clip: Rect,
     ) {
+        let (w, h) = (bitmap.width().max(1) as f32, bitmap.height().max(1) as f32);
         self.bitmaps.push((self.instances.len(), bitmap.clone()));
         self.instances.push(Instance {
             rect: [r.x, r.y, r.w, r.h],
-            uv: radius.into().array(),
+            uv: [
+                src.x / w,
+                src.y / h,
+                (src.x + src.w) / w,
+                (src.y + src.h) / h,
+            ],
             color: tint.rgba(),
-            // Only for the damage diff: a different bitmap means different bytes.
-            border_color: [f32::from_bits(bitmap.0.id), 0.0, 0.0, 0.0],
-            params: [0.0, 0.0, 0.0, 2.0],
+            border_color: radius.into().array(),
+            // The id is only for the damage diff: a different bitmap means different bytes.
+            params: [
+                f32::from_bits(bitmap.0.id),
+                (filter == Filter::Nearest) as u8 as f32,
+                0.0,
+                2.0,
+            ],
             clip: [clip.x, clip.y, clip.w, clip.h],
         });
     }

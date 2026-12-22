@@ -8,7 +8,7 @@ use taffy::{AvailableSpace, Size, Style};
 
 use crate::hero::{Flight, Heroes, Mark};
 use crate::path::{Path, Quad, Shape};
-use crate::render::{Bitmap, Color, Rect, Scene};
+use crate::render::{Bitmap, Color, Filter, Rect, Scene};
 use crate::runtime::task::Task;
 use crate::text::{Font, Text, TextLayout};
 use crate::theme::{Elevation, Rounding, TextSize};
@@ -639,8 +639,24 @@ impl PaintCx<'_> {
 
     /// `bitmap` stretched over `r`, multiplied by `tint` ([`Color::WHITE`] keeps it as is).
     pub fn image(&mut self, r: Rect, bitmap: &Bitmap, radius: impl Into<Rounding>, tint: Color) {
+        let whole = Rect::new(0.0, 0.0, bitmap.width() as f32, bitmap.height() as f32);
+        self.image_region(r, bitmap, whole, radius, tint, Filter::Linear);
+    }
+
+    /// Like [`image`](Self::image), but only `src`, a part of `bitmap` in its
+    /// pixels, sampled with `filter`. [`Fit::place`](crate::Fit::place) works out both boxes.
+    pub fn image_region(
+        &mut self,
+        r: Rect,
+        bitmap: &Bitmap,
+        src: Rect,
+        radius: impl Into<Rounding>,
+        tint: Color,
+        filter: Filter,
+    ) {
         let radius = self.theme.round(radius);
-        self.scene.image(r, bitmap, radius, tint, self.clip);
+        self.scene
+            .image(r, bitmap, src, radius, tint, filter, self.clip);
     }
 
     /// Paints what `f` paints clipped to `r` as well.

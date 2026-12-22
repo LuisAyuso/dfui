@@ -30,10 +30,10 @@ struct Instance {
     // shape: _, border width, blur, kind 0
     // glyph: band header, horizontal bands, vertical bands, kind 1; border_color is
     // the mask's (header, horizontal bands, vertical bands, 1), or 0 for none
-    // image: _, _, _, kind 2
+    // image: bitmap id, nearest, _, kind 2
     // uv: glyph em-space quad corners; shadow: hole (x0, y0, x1, y1) left undrawn;
-    // shape and image: corner radii, clockwise from the top left
-    // border_color of a shadow: its corner radii
+    // shape: corner radii, clockwise from the top left; image: source rect (u0, v0, u1, v1)
+    // border_color of a shadow or image: its corner radii
     @location(4) params: vec4<f32>,
     @location(5) clip: vec4<f32>,
 }
@@ -89,8 +89,7 @@ fn vs(@builtin(vertex_index) vi: u32, inst: Instance) -> VsOut {
     out.pos = vec4(world / g.viewport * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 0.0, 1.0);
     out.local = world - (inst.rect.xy + inst.rect.zw * 0.5);
     // Extrapolates past the uv rect into the padding.
-    let uv = select(inst.uv, vec4(0.0, 0.0, 1.0, 1.0), inst.params.w > 1.5);
-    out.uv = uv.xy + (world - inst.rect.xy) / inst.rect.zw * (uv.zw - uv.xy);
+    out.uv = inst.uv.xy + (world - inst.rect.xy) / inst.rect.zw * (inst.uv.zw - inst.uv.xy);
     out.uv_rect = inst.uv;
     out.rect = inst.rect;
     out.color = inst.color;
@@ -165,10 +164,19 @@ fn ray_coverage(p_in: vec2<f32>, header: u32, band_count: f32, lo: f32, hi: f32,
 @fragment
 fn fs(in: VsOut) -> @location(0) vec4<f32> {
     if in.params.w > 1.5 {
-        // Explicit level: no mips, and sampling isn't in uniform control flow.
-        let s = textureSampleLevel(image, image_sampler, in.uv, 0.0);
+        let dims = vec2<f32>(textureDimensions(image));
+        let src = in.uv_rect;
+        // Half a texel inside the source rect, so pixels outside it don't bleed
+        // in; nearest snaps to the texel's center.
+        let h = 0.5 / dims;
+        var uv = clamp(in.uv, src.xy + h, src.zw - h);
+        if in.params.y > 0.5 {
+            uv = (floor(uv * dims) + 0.5) / dims;
+        }
+        // Explicit level: no mips, and this isn't uniform control flow.
+        let s = textureSampleLevel(image, image_sampler, uv, 0.0);
         let half = in.rect.zw * 0.5;
-        let d = sd_round_box(in.local, half, corner(in.local, half, in.uv_rect));
+        let d = sd_round_box(in.local, half, corner(in.local, half, in.border_color));
         let aa = max(length(vec2(dpdx(d), dpdy(d))), 1e-4);
         let coverage = clamp(0.5 - d / aa, 0.0, 1.0);
         return s * vec4(in.color.rgb * in.color.a, in.color.a) * coverage;

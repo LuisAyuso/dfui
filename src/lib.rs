@@ -26,7 +26,7 @@ pub use hero::Flight;
 pub use path::{Path, Shape};
 #[cfg(not(target_arch = "wasm32"))]
 pub use render::gpu;
-pub use render::{Bitmap, Color, Pixels, Placer, Radius, Rect, Shadow, hdr};
+pub use render::{Bitmap, Color, Filter, Fit, Pixels, Placer, Radius, Rect, Shadow, hdr};
 #[cfg(not(target_arch = "wasm32"))]
 pub use runtime::Embedded;
 #[cfg(not(target_arch = "wasm32"))]

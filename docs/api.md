@@ -312,6 +312,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `PaintCx::fill_bordered(&mut self, r: Rect, radius: impl Into<Rounding>, color: Color, border: f32, border_color: Color)`
 - `PaintCx::shadow(&mut self, r: Rect, radius: impl Into<Rounding>, s: impl Into<Elevation>)`
 - `PaintCx::image(&mut self, r: Rect, bitmap: &Bitmap, radius: impl Into<Rounding>, tint: Color)`: `bitmap` stretched over `r`, multiplied by `tint` ([`Color::WHITE`] keeps it as is).
+- `PaintCx::image_region(&mut self, r: Rect, bitmap: &Bitmap, src: Rect, radius: impl Into<Rounding>, tint: Color, filter: Filter)`: Like [`image`](Self::image), but only `src`, a part of `bitmap` in its pixels, sampled with `filter`.
 - `PaintCx::with_clip<R>(&mut self, r: Rect, f: impl FnOnce(&mut Self) -> R) -> R`: Paints what `f` paints clipped to `r` as well.
 - `PaintCx::truncate<'s>(&self, s: &'s str, font: Font, size: impl Into<TextSize>, max_width: f32, max_lines: usize) -> Cow<'s, str>`: `s` cut to fit `max_lines` lines of `max_width`, ending in "…" when cut.
 - `PaintCx::measure(&self, s: &str, font: Font, size: impl Into<TextSize>, max_width: Option<f32>) -> Rc<TextLayout>`: `s` laid out as `text` would draw it, for its `width` and `height`.
@@ -394,7 +395,11 @@ Every public function, method and type, with the first sentence of its docs. Sea
 ### src/widgets/image.rs
 
 - `struct Image`: A bitmap built by [`image`]; see there.
-- `fn image(bitmap: Bitmap) -> Image`: `bitmap` stretched over the widget's box.
+- `fn image(bitmap: Bitmap) -> Image`: `bitmap` stretched over the widget's box, or placed by [`Image::fit`].
+- `Image::fit(self, fit: Fit) -> Self`: How the picture fills a box of another shape: stretched (the default), letterboxed, cropped, or matching one side.
+- `Image::anchor(self, x: f32, y: f32) -> Self`: Where the picture sits in its box, as fractions of the free space: `(0.5, 0.5)` centers it (the default), `(0.0, 0.0)` is the top left.
+- `Image::crop(self, src: Rect) -> Self`: Shows only `src`, a part of the bitmap in its pixels, as if the bitmap were that part: a sprite from a sheet, or a crop.
+- `Image::filter(self, f: Filter) -> Self`: How pixels are sampled when scaled: [`Filter::Nearest`] keeps them sharp.
 - `Image::radius(self, r: impl Into<Rounding>) -> Self`: Rounds the image's corners, all alike or each its own.
 - `Image::tint(self, c: Color) -> Self`: Multiplies every pixel; `Color::WHITE.alpha(a)` fades the image.
 - `Image::hero(self, tag: impl std::hash::Hash) -> Self`: Shares the picture with other widgets under `tag`: it flies here from the one that showed it before; see [`PaintCx::hero`].

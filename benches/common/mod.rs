@@ -223,3 +223,32 @@ impl App for Typing {
             .into()
     }
 }
+
+/// A wall of album covers: 40 rounded bitmap tiles.
+pub struct Covers(pub dfui::Bitmap, pub dfui::Fit);
+
+impl Covers {
+    pub fn new(fit: dfui::Fit) -> Self {
+        let (w, h) = (256u32, 192u32);
+        let rgba = (0..w * h)
+            .flat_map(|i| [(i % w) as u8, (i / w) as u8, 160, 255])
+            .collect();
+        Covers(dfui::Bitmap::from_rgba8(w, h, rgba), fit)
+    }
+}
+
+impl App for Covers {
+    fn view(&self) -> Element {
+        let tile = || {
+            dfui::widgets::image(self.0.clone())
+                .fit(self.1)
+                .width(96.0)
+                .height(96.0)
+                .radius(8.0)
+        };
+        column((0..10).map(|_| row((0..4).map(|_| tile().into())).gap(8.0).into()))
+            .gap(8.0)
+            .padding(16.0)
+            .into()
+    }
+}
