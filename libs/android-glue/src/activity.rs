@@ -60,6 +60,15 @@ impl Host for Window {
     fn insets(&self) -> [i32; 4] {
         crate::insets(&self.app)
     }
+    fn has_clipboard(&self) -> bool {
+        true
+    }
+    fn get_clipboard(&self) -> Option<String> {
+        crate::clipboard::get(&self.app)
+    }
+    fn set_clipboard(&self, text: &str) {
+        crate::clipboard::set(&self.app, text);
+    }
 }
 
 pub(crate) fn run<A: App>(app: A, android: AndroidApp) {

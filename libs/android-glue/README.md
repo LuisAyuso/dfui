@@ -7,8 +7,8 @@
 Runs a [dfui](https://github.com/LuisAyuso/dfui) app as an Android
 `NativeActivity`: the event loop, touch and keys, the soft keyboard through
 a Java view with an `InputConnection` (embedded as dex, so apps need no Java
-of their own), system bar insets, and status bar icons that follow the
-app's background. It drives dfui through `dfui::platform`.
+of their own), the system clipboard, system bar insets, and status bar
+icons that follow the app's background. It drives dfui through `dfui::platform`.
 
 ```toml
 [target.'cfg(target_os = "android")'.dependencies]

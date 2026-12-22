@@ -118,6 +118,9 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Host::set_ime(&self, _keyboard: Option<crate::widget::Keyboard>)`: Shows the given soft keyboard, or hides it.
 - `Host::set_ime_area(&self, _rect: Rect)`: Where the focused text field's caret is, physical px, so an input method's candidate window opens beside it.
 - `Host::insets(&self) -> [i32; 4]`: Edges covered by system bars and cutouts, physical px: top, right, bottom, left.
+- `Host::has_clipboard(&self) -> bool`: Whether [`get_clipboard`](Host::get_clipboard) and [`set_clipboard`](Host::set_clipboard) reach the system clipboard; without, dfui keeps copied text in the app.
+- `Host::get_clipboard(&self) -> Option<String>`: The system clipboard's text.
+- `Host::set_clipboard(&self, _text: &str)`: Puts `text` on the system clipboard.
 
 ### src/render/primitives.rs
 

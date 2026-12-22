@@ -863,6 +863,18 @@ pub trait Host {
     fn insets(&self) -> [i32; 4] {
         [0; 4]
     }
+    /// Whether [`get_clipboard`](Host::get_clipboard) and
+    /// [`set_clipboard`](Host::set_clipboard) reach the system clipboard;
+    /// without, dfui keeps copied text in the app.
+    fn has_clipboard(&self) -> bool {
+        false
+    }
+    /// The system clipboard's text.
+    fn get_clipboard(&self) -> Option<String> {
+        None
+    }
+    /// Puts `text` on the system clipboard.
+    fn set_clipboard(&self, _text: &str) {}
 }
 
 pub(crate) struct Renderer {

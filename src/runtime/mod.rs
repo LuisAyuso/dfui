@@ -827,7 +827,10 @@ impl<A: App> Runtime<A> {
             self.next_frame = soonest(self.next_frame);
         }
         if let Some(t) = copied {
-            self.clipboard.set(t);
+            match self.renderer.as_ref().map(|r| r.window()) {
+                Some(w) if w.has_clipboard() => w.set_clipboard(&t),
+                _ => self.clipboard.set(t),
+            }
         }
         self.timers.extend(timers);
         // A tap that no widget claims for focus blurs the focused one.
@@ -902,7 +905,7 @@ impl<A: App> Runtime<A> {
         } else if shortcut("v") {
             // Pasting is typing the clipboard's text.
             if self.focused.is_some()
-                && let Some(t) = self.clipboard.get().map(|t| printable(&t))
+                && let Some(t) = self.pasted()
                 && !t.is_empty()
             {
                 self.dispatch(Event::Text(t));
@@ -915,6 +918,16 @@ impl<A: App> Runtime<A> {
                 self.dispatch(Event::Text(t));
             }
         }
+    }
+
+    /// The clipboard's text as it would be typed, from the window's system
+    /// clipboard if it has one.
+    fn pasted(&mut self) -> Option<String> {
+        let t = match self.renderer.as_ref().map(|r| r.window()) {
+            Some(w) if w.has_clipboard() => w.get_clipboard(),
+            _ => self.clipboard.get(),
+        };
+        t.map(|t| printable(&t))
     }
 
     /// Moves keyboard focus to the next (or previous) visible focusable widget, in tree order.

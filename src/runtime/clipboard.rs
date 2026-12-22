@@ -1,5 +1,5 @@
-/// The system clipboard on desktop; an in-app one on Android, the web and in tests.
-// ponytail: Android could use ClipboardManager over JNI once there's a touch selection UI.
+/// The system clipboard on desktop; an in-app one on the web, in tests and
+/// on a backend whose `Host` has no clipboard of its own.
 #[derive(Default)]
 pub(super) struct Clipboard {
     #[cfg(not(any(test, target_os = "android", target_arch = "wasm32")))]

@@ -48,8 +48,9 @@ Each hit by an app and decided on 2026-12-22; keep each additive.
 ## Text
 
 - [x] Text input: desktop IME composition through winit.
-- [ ] Text input: multi-line, keyboard-aware insets on Android, Android
-      system clipboard and touch selection handles. The IME caret sits at
+- [x] Android system clipboard, in `dfui-android-glue`.
+- [ ] Text input: multi-line, keyboard-aware insets on Android and touch
+      selection handles. The IME caret sits at
       the end of a composition, not where the input method puts it.
       Password fields only turn the IME off; `set_ime_purpose` is
       Wayland-only in winit 0.30.

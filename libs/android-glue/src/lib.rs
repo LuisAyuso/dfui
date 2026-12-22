@@ -15,6 +15,7 @@ pub use jni;
 pub use winit::platform::android::activity::AndroidApp;
 
 mod activity;
+mod clipboard;
 mod editor;
 
 /// Runs `app` until the activity is destroyed; call it from `android_main`.
