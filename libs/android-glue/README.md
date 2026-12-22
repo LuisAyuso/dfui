@@ -12,7 +12,7 @@ icons that follow the app's background. It drives dfui through `dfui::platform`.
 
 ```toml
 [target.'cfg(target_os = "android")'.dependencies]
-dfui-android-glue = "0.4"
+dfui-android-glue = "0.5"
 ```
 
 ```rust,ignore

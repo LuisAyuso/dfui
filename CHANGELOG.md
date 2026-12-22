@@ -3,7 +3,7 @@
 What changed in each release, breaking changes first. Releases before 0.4
 are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 
-## Unreleased
+## 0.5.0 (2026-12-22)
 
 ### Breaking
 

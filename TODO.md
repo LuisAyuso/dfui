@@ -8,8 +8,10 @@ Current performance numbers are in `docs/performance.md`.
 
 ## Release plan
 
-0.4.0 (bug fixes), 0.4.1 (additive API) and 0.4.2 (performance) are
-released. Every change notes a breaking one in `CHANGELOG.md` as it lands.
+0.4.0 (bug fixes), 0.4.1 (additive API), 0.4.2 (performance) and 0.5.0
+(theme, Android in `dfui-android-glue`, input methods and the edit menu)
+are released. Every change notes a breaking one in `CHANGELOG.md` as it
+lands.
 
 ## Next API work
 

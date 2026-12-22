@@ -51,11 +51,11 @@ members = [
 
 # dfui and its sibling crates release together from one `v*` tag; bump both lines.
 [workspace.package]
-version = "0.4.2"
+version = "0.5.0"
 
 [workspace.dependencies]
-dfui = { path = ".", version = "0.4.2" }
-dfui-android-glue = { path = "libs/android-glue", version = "0.4.2" }
+dfui = { path = ".", version = "0.5.0" }
+dfui-android-glue = { path = "libs/android-glue", version = "0.5.0" }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 wgpu = "30"

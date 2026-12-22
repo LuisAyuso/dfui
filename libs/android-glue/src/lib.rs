@@ -1,5 +1,6 @@
 //! Runs a dfui app as an Android `NativeActivity`, with the soft keyboard,
-//! system bar insets and appearance; [`with_activity`] calls into Java.
+//! the clipboard, system bar insets and appearance; [`with_activity`]
+//! calls into Java.
 //!
 //! Threads started by native code use the system class loader, so
 //! `FindClass` can't see the app's own classes from them; reach those by
