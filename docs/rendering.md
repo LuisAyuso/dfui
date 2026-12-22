@@ -78,11 +78,15 @@ An atlas was rejected: it caps total image size (a 2048² atlas holds 16 MiB
 of pixels), needs packing, gutters and eviction, and rules out per-image
 samplers or mips. Draw calls stay cheap next to glyph shading.
 
-- Textures are uploaded on first draw and kept by bitmap id with a `Weak`
-  back-reference; dropping the last `Bitmap` frees the texture next frame.
-  A new device (Android resume) starts empty and re-uploads from the CPU copy.
+- A bitmap's pixels are uploaded on first draw and its RAM copy dropped; the
+  texture lives in the `Bitmap` and goes with its last clone. Renderers keep
+  bind groups by bitmap id with a `Weak` back-reference.
+- One device serves the process: an Android suspend drops the surface but
+  keeps the device, so textures survive it. A texture on another device (a
+  lost one) isn't drawn.
 - The bitmap id is in the instance bytes, so swapping images damages the node.
-- Bitmaps larger than the device's texture limit are skipped with a warning.
+- Bitmaps larger than the device's texture limit are box-filtered down by a
+  whole factor on upload, with a warning.
 - No mipmaps: decode at roughly the display size, or minified images alias.
 
 ## Color and blending

@@ -76,6 +76,14 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 - `Event::Blur` and `TextInput::on_blur`: the focus left the widget.
 - `wait_text`: a line like "Loading…" with a bold wave running through it.
 
+### Other
+
+- A `Bitmap`'s pixels leave RAM once it is drawn: images no longer take
+  their size twice. The GPU device is kept across an Android suspend, so
+  they don't need re-uploading, and `gpu()` stays the same device.
+- A bitmap larger than the GPU's texture limit is drawn downscaled instead
+  of not at all.
+
 ## 0.4.2 (2026-12-20)
 
 ### Performance

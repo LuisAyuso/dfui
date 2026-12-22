@@ -1,5 +1,5 @@
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
 
 use crate::anim::Lerp;
 
@@ -263,7 +263,8 @@ impl Pixels {
 }
 
 /// Immutable RGBA8 pixels, cheap to clone and safe to build on any thread.
-/// Decoding is up to the app; the GPU copy lives until the last clone drops.
+/// Decoding is up to the app. The pixels leave RAM once uploaded, and the GPU
+/// copy lives until the last clone drops.
 #[derive(Clone)]
 pub struct Bitmap(pub(super) Arc<BitmapData>);
 
@@ -271,25 +272,35 @@ pub(super) struct BitmapData {
     pub(super) id: u32,
     pub(super) width: u32,
     pub(super) height: u32,
-    /// Premultiplied sRGB; empty for a `texture`.
-    pub(super) rgba: Box<[u8]>,
-    pub(super) texture: Option<View>,
+    pub(super) store: Mutex<Store>,
 }
 
-/// Keeps the compiler from re-deriving `Send`/`Sync` through wgpu's internals,
-/// which overflows its recursion limit in every crate that checks a `Bitmap`.
-pub(super) struct View(pub(super) wgpu::TextureView);
+pub(super) enum Store {
+    /// Premultiplied sRGB, not uploaded yet.
+    Ram(Box<[u8]>),
+    Gpu(Uploaded),
+}
+
+/// `device` is `None` for an app's texture, which is on the shared device.
+/// Wrapped so the compiler doesn't re-derive `Send`/`Sync` through wgpu's
+/// internals, which overflows its recursion limit in every crate that checks a
+/// `Bitmap`.
+pub(super) struct Uploaded {
+    pub(super) view: wgpu::TextureView,
+    pub(super) device: Option<wgpu::Device>,
+}
 
 // SAFETY: wgpu's handles are Send + Sync except on wasm with atomics.
 #[cfg(not(all(target_arch = "wasm32", target_feature = "atomics")))]
-unsafe impl Send for View {}
+unsafe impl Send for Uploaded {}
 #[cfg(not(all(target_arch = "wasm32", target_feature = "atomics")))]
-unsafe impl Sync for View {}
+unsafe impl Sync for Uploaded {}
 
 static NEXT_BITMAP: AtomicU32 = AtomicU32::new(1);
 
 impl Bitmap {
     /// Straight-alpha sRGB RGBA8, row-major, as image decoders produce it.
+    /// Larger than the GPU's texture limit, it is drawn downscaled.
     pub fn from_rgba8(width: u32, height: u32, mut rgba: Vec<u8>) -> Bitmap {
         assert_eq!(
             rgba.len() as u64,
@@ -302,13 +313,7 @@ impl Bitmap {
                 *c = ((*c as u32 * a + 127) / 255) as u8;
             }
         }
-        Bitmap(Arc::new(BitmapData {
-            id: NEXT_BITMAP.fetch_add(1, Ordering::Relaxed),
-            width,
-            height,
-            rgba: rgba.into(),
-            texture: None,
-        }))
+        Bitmap::new(width, height, Store::Ram(rgba.into()))
     }
 
     /// Draws `texture`, which the app keeps drawing into: an `Rgba8Unorm` or
@@ -327,12 +332,17 @@ impl Bitmap {
             "texture format {:?}",
             texture.format()
         );
+        let view = texture.create_view(&Default::default());
+        let store = Store::Gpu(Uploaded { view, device: None });
+        Bitmap::new(texture.width(), texture.height(), store)
+    }
+
+    fn new(width: u32, height: u32, store: Store) -> Bitmap {
         Bitmap(Arc::new(BitmapData {
             id: NEXT_BITMAP.fetch_add(1, Ordering::Relaxed),
-            width: texture.width(),
-            height: texture.height(),
-            rgba: Box::default(),
-            texture: Some(View(texture.create_view(&Default::default()))),
+            width,
+            height,
+            store: Mutex::new(store),
         }))
     }
 

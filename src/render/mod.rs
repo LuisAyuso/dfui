@@ -206,6 +206,38 @@ mod tests {
     }
 
     #[test]
+    fn shrink_averages_whole_blocks() {
+        let rgba = [10, 0, 0, 255, 30, 0, 0, 255, 99, 0, 0, 255];
+        assert_eq!(super::gpu::shrink((3, 1), &rgba, 4).0, (3, 1));
+        let (size, out) = super::gpu::shrink((3, 1), &rgba, 2);
+        assert_eq!(size, (2, 1));
+        assert_eq!(&*out, &[20, 0, 0, 255, 99, 0, 0, 255]);
+    }
+
+    #[test]
+    #[ignore = "needs a GPU"]
+    fn uploaded_bitmap_leaves_ram_and_draws_again() {
+        let bitmap = Bitmap::from_rgba8(1, 1, vec![0, 0, 255, 255]);
+        let all = Rect::new(0.0, 0.0, 4.0, 4.0);
+        let mut s = solid(Color::WHITE);
+        s.image(
+            all,
+            &bitmap,
+            whole(&bitmap),
+            0.0,
+            Color::WHITE,
+            Filter::Linear,
+            all,
+        );
+        for _ in 0..2 {
+            let img = render_offscreen(&[(&s, None)], &mut Text::default(), (4, 4), 1.0);
+            assert_eq!(img.pixel(2, 2), [0, 0, 255, 255]);
+            let store = bitmap.0.store.lock().unwrap();
+            assert!(matches!(*store, Store::Gpu(_)), "RAM copy kept");
+        }
+    }
+
+    #[test]
     #[ignore = "needs a GPU"]
     fn image_draws_in_painter_order_between_shapes() {
         // Left half red, right half half-transparent blue.

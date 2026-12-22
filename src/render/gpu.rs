@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Weak};
@@ -120,15 +121,45 @@ fn outline_group(
     })
 }
 
+/// The process's device, kept across renderers so uploaded bitmaps outlive an
+/// Android suspend. `adapter` is `None` for a host's device ([`Embed`]).
+// ponytail: a lost device isn't replaced; bitmaps uploaded to it stop drawing.
 #[cfg(not(target_arch = "wasm32"))]
-static SHARED: std::sync::Mutex<Option<(wgpu::Device, wgpu::Queue)>> = std::sync::Mutex::new(None);
+#[derive(Clone)]
+struct Shared {
+    adapter: Option<wgpu::Adapter>,
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+static SHARED: std::sync::Mutex<Option<Shared>> = std::sync::Mutex::new(None);
+
+#[cfg(not(target_arch = "wasm32"))]
+fn shared() -> std::sync::MutexGuard<'static, Option<Shared>> {
+    SHARED.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// The kept device, if its adapter can draw to `surface`.
+fn kept_for(_surface: &wgpu::Surface) -> Option<(wgpu::Adapter, wgpu::Device, wgpu::Queue)> {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let s = shared().clone()?;
+        let adapter = s.adapter.filter(|a| a.is_surface_supported(_surface))?;
+        return Some((adapter, s.device, s.queue));
+    }
+    #[allow(unreachable_code)]
+    None
+}
 
 /// The device and queue the window draws with, once it has them: textures for
-/// [`Bitmap::from_texture`] come from this device. It changes when the GPU is
-/// set up again, as on an Android resume.
+/// [`Bitmap::from_texture`] come from this device. It stays the same across an
+/// Android suspend.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn gpu() -> Option<(wgpu::Device, wgpu::Queue)> {
-    SHARED.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    shared()
+        .as_ref()
+        .map(|s| (s.device.clone(), s.queue.clone()))
 }
 
 static HDR: AtomicBool = AtomicBool::new(false);
@@ -275,15 +306,43 @@ impl Present {
     }
 }
 
-/// Uploads `rgba` (premultiplied) as a texture and binds it with `sampler`.
-fn image_group(
+/// `rgba` (premultiplied) box-filtered by the smallest whole factor that brings
+/// both sides within `max`.
+// ponytail: whole factors, so a bitmap just over the limit halves; a fractional filter would keep more.
+pub(super) fn shrink((w, h): (u32, u32), rgba: &[u8], max: u32) -> ((u32, u32), Cow<'_, [u8]>) {
+    let k = w.max(h).div_ceil(max.max(1)) as usize;
+    if k <= 1 {
+        return ((w, h), Cow::Borrowed(rgba));
+    }
+    let (w, h) = (w as usize, h as usize);
+    let (sw, sh) = (w.div_ceil(k), h.div_ceil(k));
+    let mut out = vec![0; sw * sh * 4];
+    for y in 0..sh {
+        for x in 0..sw {
+            let (mut sum, mut n) = ([0u32; 4], 0);
+            for sy in y * k..((y + 1) * k).min(h) {
+                for sx in x * k..((x + 1) * k).min(w) {
+                    let p = &rgba[(sy * w + sx) * 4..][..4];
+                    sum.iter_mut().zip(p).for_each(|(s, &c)| *s += c as u32);
+                    n += 1;
+                }
+            }
+            let o = &mut out[(y * sw + x) * 4..][..4];
+            o.iter_mut()
+                .zip(sum)
+                .for_each(|(o, s)| *o = ((s + n / 2) / n) as u8);
+        }
+    }
+    ((sw as u32, sh as u32), Cow::Owned(out))
+}
+
+/// Uploads `rgba` (premultiplied) as a texture.
+fn upload(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
-    layout: &wgpu::BindGroupLayout,
-    sampler: &wgpu::Sampler,
     (width, height): (u32, u32),
     rgba: &[u8],
-) -> wgpu::BindGroup {
+) -> wgpu::TextureView {
     let texture = device.create_texture_with_data(
         queue,
         &wgpu::TextureDescriptor {
@@ -304,12 +363,7 @@ fn image_group(
         wgpu::util::TextureDataOrder::LayerMajor,
         rgba,
     );
-    view_group(
-        device,
-        layout,
-        sampler,
-        &texture.create_view(&Default::default()),
-    )
+    texture.create_view(&Default::default())
 }
 
 fn view_group(
@@ -334,34 +388,32 @@ fn view_group(
     })
 }
 
-impl Gpu {
-    async fn new(adapter: &wgpu::Adapter) -> Result<Gpu, String> {
-        let format = canvas_format(adapter);
-        let (device, queue) = adapter
-            .request_device(&wgpu::DeviceDescriptor {
-                // Outline text needs fragment-stage storage buffers (GLES 3.1+/Vulkan/WebGPU).
-                required_limits: wgpu::Limits::downlevel_defaults()
-                    .using_resolution(adapter.limits()),
-                // Dmabuf import lets video decoders hand frames over without a
-                // copy, and 16-bit planes carry 10-bit video.
-                required_features: adapter.features()
-                    & (wgpu::Features::TIMESTAMP_QUERY
-                        | wgpu::Features::VULKAN_EXTERNAL_MEMORY_DMA_BUF
-                        | wgpu::Features::TEXTURE_FORMAT_16BIT_NORM),
-                // A UI allocates little; the default reserves large blocks up front.
-                memory_hints: wgpu::MemoryHints::MemoryUsage,
-                ..Default::default()
-            })
-            .await
-            .map_err(|e| format!("the GPU can't run dfui: {e}"))?;
-        // wgpu panics on any error by default; running out of memory isn't a bug.
-        device.on_uncaptured_error(Arc::new(|e| match e {
-            wgpu::Error::OutOfMemory { .. } => crate::runtime::startup_failed("out of GPU memory"),
-            e => panic!("wgpu error: {e}"),
-        }));
-        Ok(Gpu::with_device(device, queue, format))
-    }
+async fn request_device(adapter: &wgpu::Adapter) -> Result<(wgpu::Device, wgpu::Queue), String> {
+    let (device, queue) = adapter
+        .request_device(&wgpu::DeviceDescriptor {
+            // Outline text needs fragment-stage storage buffers (GLES 3.1+/Vulkan/WebGPU).
+            required_limits: wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits()),
+            // Dmabuf import lets video decoders hand frames over without a
+            // copy, and 16-bit planes carry 10-bit video.
+            required_features: adapter.features()
+                & (wgpu::Features::TIMESTAMP_QUERY
+                    | wgpu::Features::VULKAN_EXTERNAL_MEMORY_DMA_BUF
+                    | wgpu::Features::TEXTURE_FORMAT_16BIT_NORM),
+            // A UI allocates little; the default reserves large blocks up front.
+            memory_hints: wgpu::MemoryHints::MemoryUsage,
+            ..Default::default()
+        })
+        .await
+        .map_err(|e| format!("the GPU can't run dfui: {e}"))?;
+    // wgpu panics on any error by default; running out of memory isn't a bug.
+    device.on_uncaptured_error(Arc::new(|e| match e {
+        wgpu::Error::OutOfMemory { .. } => crate::runtime::startup_failed("out of GPU memory"),
+        e => panic!("wgpu error: {e}"),
+    }));
+    Ok((device, queue))
+}
 
+impl Gpu {
     /// Sets up on a device someone else made; it needs fragment-stage storage buffers.
     pub(crate) fn with_device(
         device: wgpu::Device,
@@ -443,7 +495,8 @@ impl Gpu {
             min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
-        let no_image = image_group(&device, &queue, &image_layout, &sampler, (1, 1), &[0; 4]);
+        let blank = upload(&device, &queue, (1, 1), &[0; 4]);
+        let no_image = view_group(&device, &image_layout, &sampler, &blank);
 
         let shader = device.create_shader_module(wgpu::include_wgsl!("../shader.wgsl"));
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -624,22 +677,34 @@ impl Gpu {
         for (_, b) in &scene.bitmaps {
             let d = &b.0;
             self.textures.entry(d.id).or_insert_with(|| {
-                let group = if let Some(view) = &d.texture {
-                    view_group(&self.device, &self.image_layout, &self.sampler, &view.0)
-                } else if d.width.max(d.height) > max || d.width == 0 || d.height == 0 {
-                    log::warn!("bitmap {}x{} exceeds {max}px, not drawn", d.width, d.height);
-                    self.no_image.clone()
-                } else {
-                    image_group(
-                        &self.device,
-                        &self.queue,
-                        &self.image_layout,
-                        &self.sampler,
-                        (d.width, d.height),
-                        &d.rgba,
-                    )
+                let weak = Arc::downgrade(&b.0);
+                if d.width == 0 || d.height == 0 {
+                    return (weak, self.no_image.clone());
+                }
+                let mut store = d.store.lock().unwrap_or_else(|e| e.into_inner());
+                if let Store::Ram(rgba) = &*store {
+                    let (size, rgba) = shrink((d.width, d.height), rgba, max);
+                    if size != (d.width, d.height) {
+                        log::warn!(
+                            "bitmap {}x{} exceeds {max}px, drawn at {size:?}",
+                            d.width,
+                            d.height
+                        );
+                    }
+                    let view = upload(&self.device, &self.queue, size, &rgba);
+                    let device = Some(self.device.clone());
+                    *store = Store::Gpu(Uploaded { view, device });
+                }
+                let group = match &*store {
+                    Store::Gpu(u) if u.device.as_ref().is_none_or(|d| *d == self.device) => {
+                        view_group(&self.device, &self.image_layout, &self.sampler, &u.view)
+                    }
+                    _ => {
+                        log::warn!("bitmap is on another GPU device, not drawn");
+                        self.no_image.clone()
+                    }
                 };
-                (Arc::downgrade(&b.0), group)
+                (weak, group)
             });
         }
 
@@ -845,13 +910,17 @@ impl Renderer {
         let surface = window
             .surface(&instance)
             .map_err(|e| format!("can't draw to this window: {e}"))?;
-        let adapter = instance
-            .request_adapter(&wgpu::RequestAdapterOptions {
-                compatible_surface: Some(&surface),
-                ..Default::default()
-            })
-            .await
-            .map_err(|e| format!("no usable GPU: {e}"))?;
+        let kept = kept_for(&surface);
+        let adapter = match &kept {
+            Some((adapter, ..)) => adapter.clone(),
+            None => instance
+                .request_adapter(&wgpu::RequestAdapterOptions {
+                    compatible_surface: Some(&surface),
+                    ..Default::default()
+                })
+                .await
+                .map_err(|e| format!("no usable GPU: {e}"))?,
+        };
         let caps = surface.get_capabilities(&adapter);
         // The canvas holds sRGB-encoded values already, so the screen format mustn't encode again.
         let sdr_format = caps
@@ -867,15 +936,22 @@ impl Renderer {
             .filter(|f| f.color_spaces.contains(wgpu::SurfaceColorSpaces::BT2100_PQ))
             .map(|f| f.format)
             .max_by_key(|f| *f == wgpu::TextureFormat::Rgb10a2Unorm);
-        let gpu = Gpu::new(&adapter).await?;
+        let (device, queue) = match kept {
+            Some((_, device, queue)) => (device, queue),
+            None => request_device(&adapter).await?,
+        };
+        let gpu = Gpu::with_device(device, queue, canvas_format(&adapter));
         log::info!(
             "canvas {:?}, screen {sdr_format:?}, HDR10 {hdr_format:?}",
             gpu.canvas_format
         );
         #[cfg(not(target_arch = "wasm32"))]
         {
-            *SHARED.lock().unwrap_or_else(|e| e.into_inner()) =
-                Some((gpu.device.clone(), gpu.queue.clone()));
+            *shared() = Some(Shared {
+                adapter: Some(adapter),
+                device: gpu.device.clone(),
+                queue: gpu.queue.clone(),
+            });
         }
         let hdr = hdr && hdr_format.is_some();
         HDR.store(hdr, Ordering::Relaxed);
@@ -1043,19 +1119,25 @@ pub(crate) struct Offscreen {
 
 impl Offscreen {
     pub(crate) fn new(size: (u32, u32)) -> Offscreen {
-        // Vulkan loaders and drivers (NVIDIA's) crash creating instances on
-        // several threads at once, as parallel tests do.
-        static SETUP: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        // One device for all, so a bitmap uploaded by one draws in the next.
+        // Setting it up once also dodges Vulkan drivers (NVIDIA's) that crash
+        // creating instances on several threads at once, as parallel tests do.
+        static DEVICE: std::sync::OnceLock<(wgpu::Adapter, wgpu::Device, wgpu::Queue)> =
+            std::sync::OnceLock::new();
         let format = wgpu::TextureFormat::Rgba8Unorm;
-        let gpu = {
-            let _setup = SETUP.lock().unwrap_or_else(|e| e.into_inner());
-            let instance = wgpu::Instance::new(
-                wgpu::InstanceDescriptor::new_without_display_handle_from_env(),
-            );
-            let adapter = pollster::block_on(instance.request_adapter(&Default::default()))
-                .expect("no GPU adapter");
-            pollster::block_on(Gpu::new(&adapter)).expect("request device")
-        };
+        let (adapter, device, queue) = DEVICE
+            .get_or_init(|| {
+                let instance = wgpu::Instance::new(
+                    wgpu::InstanceDescriptor::new_without_display_handle_from_env(),
+                );
+                let adapter = pollster::block_on(instance.request_adapter(&Default::default()))
+                    .expect("no GPU adapter");
+                let (device, queue) =
+                    pollster::block_on(request_device(&adapter)).expect("request device");
+                (adapter, device, queue)
+            })
+            .clone();
+        let gpu = Gpu::with_device(device, queue, canvas_format(&adapter));
         let target = gpu.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("offscreen"),
             size: wgpu::Extent3d {
@@ -1235,8 +1317,11 @@ impl Embed {
     ) -> Embed {
         #[cfg(not(target_arch = "wasm32"))]
         {
-            *SHARED.lock().unwrap_or_else(|e| e.into_inner()) =
-                Some((device.clone(), queue.clone()));
+            *shared() = Some(Shared {
+                adapter: None,
+                device: device.clone(),
+                queue: queue.clone(),
+            });
         }
         let mut gpu = Gpu::with_device(device, queue, wgpu::TextureFormat::Rgba16Float);
         // Its readback rides on our submits; the host submits here.
