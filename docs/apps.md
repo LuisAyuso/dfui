@@ -122,6 +122,7 @@ match screen {
 | A pulsing marker | `container(..).pulse(period)` |
 | A see-through subtree, or one fading in | `opacity(a, child)`; `.ease(d)` animates changes, `.from(0.0)` fades in on first show |
 | A subtree moved without relayout: following a drag, sliding in or away | `offset(dx, dy, child)`; taps follow it; `.ease(d)` animates changes, `.from(dx, dy)` slides in on first show |
+| Text in a custom widget: on a baseline, along a curve, word by word | `cx.text(..)` draws it; `cx.text_engine()` gives layouts, `ascent` and `glyph_paths` in the widget's fonts. Don't make a `Text::default()`: it loads the fonts again and ignores the theme |
 | A photo flying from a thumbnail to the page it opens | `image(b).hero(tag)` on both; `cx.hero` in a custom widget; `overlay(..).fade_in()` around it |
 | Your own typeface | `fonts: Fonts::new(REGULAR, BOLD)` in `App::theme`; `provide(Fonts::new(..), child)` for a subtree |
 | Screens with a header and Back | `page`, `on_back` |

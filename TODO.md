@@ -40,10 +40,6 @@ Each hit by an app and decided on 2026-12-22; keep each additive.
 - [ ] `drawer`, decided: `.width(w)` (280 px today) and `.right()` for the
       right edge; a docs example docking the drawer's content in a `row` on
       wide windows.
-- [ ] Text from `PaintCx`, decided: expose the `Text` it draws with, so a
-      custom widget has every `Text` method (`glyph_paths`, layouts) in the
-      theme's fonts, and add a font ascent. An app kept its own
-      `Text::default()` for these, loading the fonts twice.
 - [ ] Word positions, decided: `TextLayout::words()` (byte range and box of
       each word) and `lines()` (range and baseline of each line), at exact
       positions. An app re-implemented the greedy wrap for them, measuring

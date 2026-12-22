@@ -442,6 +442,13 @@ pub struct PaintCx<'a> {
 }
 
 impl PaintCx<'_> {
+    /// The text engine this widget paints with, in its theme's fonts and
+    /// sizes: layouts, [`ascent`](Text::ascent), and glyph outlines for text
+    /// drawn as paths, without loading the fonts again.
+    pub fn text_engine(&self) -> &Text {
+        self.text
+    }
+
     /// `size` in logical px, in this widget's theme.
     pub fn px(&self, size: impl Into<TextSize>) -> f32 {
         self.theme.text.style(size.into()).size

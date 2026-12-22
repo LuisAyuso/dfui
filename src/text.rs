@@ -318,8 +318,9 @@ impl Text {
         faces.len() - 1
     }
 
-    /// Baseline below the top of a line.
-    pub(crate) fn ascent(&self, font: Font, size: impl Into<TextSize>) -> f32 {
+    /// Baseline below the top of a line, logical px: text drawn at `y` sits
+    /// on `y + ascent`, e.g. to line a label up with a chart's tick.
+    pub fn ascent(&self, font: Font, size: impl Into<TextSize>) -> f32 {
         self.line(self.face_id(font), self.style(size)).0
     }
 
