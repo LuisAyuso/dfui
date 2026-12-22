@@ -345,6 +345,24 @@ fn segmented_and_tabs() {
 }
 
 #[test]
+fn narrow_tabs_shorten_then_scroll() {
+    const LABELS: [&str; 6] = ["Basics", "Controls", "Motion", "Cards", "Async", "Images"];
+    let v = || column([tabs(LABELS, 1).into()]).padding(8.0).into();
+    // Shortened to fit: the selected tab stays whole.
+    let mut frames = vec![bench(v, (316.0, 60.0)).image(SCALE)];
+    // Too narrow even shortened: dragged to its end.
+    let mut b = bench(v, (180.0, 60.0));
+    frames.push(b.image(SCALE));
+    b.event(Event::PointerDown { x: 150.0, y: 30.0 });
+    b.event(Event::PointerMove { x: 100.0, y: 30.0 });
+    b.event(Event::PointerMove { x: 0.0, y: 30.0 });
+    b.event(Event::PointerUp { x: 0.0, y: 30.0 });
+    b.settle();
+    frames.push(b.image(SCALE));
+    check("tabs_narrow", &strip(&frames));
+}
+
+#[test]
 fn text_inputs() {
     let v = || {
         column([

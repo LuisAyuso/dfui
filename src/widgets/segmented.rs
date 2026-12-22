@@ -10,6 +10,7 @@ use taffy::{AvailableSpace, LengthPercentage, Size, Style};
 use super::Styled;
 use super::label::weight;
 use crate::anim::{Animated, Lerp, ease};
+use crate::kinetic::Drag;
 use crate::render::Rect;
 use crate::text::{Font, Text};
 use crate::theme::{Ink, Role};
@@ -27,6 +28,9 @@ const SIZE: TextSize = TextSize::Label;
 const TAB_PAD: f32 = 5.0;
 /// Space between the segmented track and the selected option's indicator.
 const PAD: f32 = 4.0;
+/// Least width a tab other than the selected one shortens to, a few letters
+/// and "…"; past that the bar scrolls.
+const MIN_TAB: f32 = 40.0;
 
 #[derive(Clone, Copy, PartialEq, Hash)]
 enum Look {
@@ -42,6 +46,11 @@ struct SegState {
     at: Animated<f32>,
     /// Each tab label's weight: 0 regular, 1 bold.
     weight: Vec<Animated<f32>>,
+    /// How far a tab bar wider than its box is scrolled, px.
+    scroll: f32,
+    drag: Drag,
+    /// The selection last scrolled into view.
+    shown: Option<usize>,
 }
 
 /// A row of options with a sliding indicator under `selected`, whose label
@@ -77,7 +86,9 @@ pub fn segmented<S: Into<String>>(
 
 /// Tab bar with an underline; the app shows the selected tab's content. Each
 /// tab is as wide as its label, plus an equal share of the spare width; the
-/// selected label turns bold, morphing glyph by glyph.
+/// selected label turns bold, morphing glyph by glyph. Short of room, the
+/// other tabs cut their labels with "…" while the selected one stays whole,
+/// and past that the bar scrolls sideways.
 #[doc = example!("tabs")]
 pub fn tabs<S: Into<String>>(labels: impl IntoIterator<Item = S>, selected: usize) -> Segmented {
     Segmented {
@@ -127,12 +138,12 @@ impl Segmented {
         }
     }
 
-    /// The narrowest content width that keeps every label whole: segments
-    /// as wide as the widest bold label, with a little room each side.
+    /// The narrowest content width: segments as wide as the widest bold
+    /// label, with a little room each side; tabs scroll, so one tab.
     fn least(&self, text: &Text) -> f32 {
         let bold = |l: &String| text.layout(l, Font::BOLD, SIZE, None).width;
         match self.look {
-            Look::Tabs => self.labels.iter().map(|l| bold(l) + 2.0 * TAB_PAD).sum(),
+            Look::Tabs => MIN_TAB,
             Look::Segmented => {
                 let widest = self.labels.iter().map(bold).fold(0.0, f32::max);
                 (widest + 2.0 * PAD) * self.labels.len() as f32
@@ -140,39 +151,70 @@ impl Segmented {
         }
     }
 
-    /// Content box and each option's (x, width). Spare width is shared out
-    /// equally; when the options don't fit, they overflow (and are clipped).
-    // ponytail: no horizontal scrolling for tab bars wider than the window yet.
-    fn slots(&self, text: &Text, r: Rect) -> (Rect, Vec<(f32, f32)>) {
-        let c = self.content(r);
+    /// Each option's width in `room`. Spare width is shared out equally;
+    /// short of it, tabs other than the selected one shorten alike, down to
+    /// [`MIN_TAB`], and the bar overflows past that.
+    fn widths(&self, text: &Text, room: f32) -> Vec<f32> {
         let n = self.labels.len().max(1) as f32;
         let natural = match self.look {
             Look::Tabs => self.natural(text),
             Look::Segmented => vec![0.0; self.labels.len()],
         };
-        let extra = ((c.w - natural.iter().sum::<f32>()) / n).max(0.0);
-        let mut x = c.x;
-        let slots = natural
-            .into_iter()
-            .map(|w| {
-                let s = (x, w + extra);
-                x += w + extra;
-                s
-            })
+        let spare = room - natural.iter().sum::<f32>();
+        if spare >= 0.0 {
+            return natural.into_iter().map(|w| w + spare / n).collect();
+        }
+        let mut others: Vec<f32> = (natural.iter().enumerate())
+            .filter(|&(i, _)| i != self.selected)
+            .map(|(_, &w)| w)
             .collect();
-        (c, slots)
+        others.sort_by(f32::total_cmp);
+        // The widest tabs shorten to one cap, which spends what's left.
+        let mut budget = room - natural.get(self.selected).copied().unwrap_or(0.0);
+        let mut cap = f32::INFINITY;
+        for (j, &w) in others.iter().enumerate() {
+            let left = (others.len() - j) as f32;
+            if w * left > budget {
+                cap = budget / left;
+                break;
+            }
+            budget -= w;
+        }
+        let cap = cap.max(MIN_TAB);
+        (natural.iter().enumerate())
+            .map(|(i, &w)| if i == self.selected { w } else { w.min(cap) })
+            .collect()
     }
 
-    fn index_at(&self, text: &Text, r: Rect, x: f32) -> usize {
-        let (_, slots) = self.slots(text, r);
+    /// Content box, each option's (x, width) scrolled by `scroll`, and the
+    /// furthest the options scroll.
+    fn slots(&self, text: &Text, r: Rect, scroll: f32) -> (Rect, Vec<(f32, f32)>, f32) {
+        let c = self.content(r);
+        let widths = self.widths(text, c.w);
+        let max = (widths.iter().sum::<f32>() - c.w).max(0.0);
+        let mut x = c.x - scroll.clamp(0.0, max);
+        let slots = widths
+            .into_iter()
+            .map(|w| {
+                x += w;
+                (x - w, w)
+            })
+            .collect();
+        (c, slots, max)
+    }
+
+    fn index_at(&self, text: &Text, r: Rect, scroll: f32, x: f32) -> usize {
+        let (_, slots, _) = self.slots(text, r, scroll);
         let i = slots.iter().position(|&(sx, w)| x < sx + w);
         i.unwrap_or(slots.len()).min(slots.len().saturating_sub(1))
     }
 
-    /// A tab's label at weight `t`, centered in its slot.
+    /// A tab's label at weight `t`, centered in its slot and cut with "…"
+    /// to fit it.
     fn tab_label(&self, cx: &mut PaintCx, l: &str, t: f32, slot: (f32, f32), y: f32) {
         let c = cx.theme.muted.lerp(cx.color(self.accent), t);
-        weight(cx, l, WEIGHTS, SIZE, c, t, slot, y, true);
+        let l = cx.truncate(l, Font::DEFAULT, SIZE, slot.1 - 2.0 * TAB_PAD, 1);
+        weight(cx, &l, WEIGHTS, SIZE, c, t, slot, y, true);
     }
 }
 
@@ -225,8 +267,22 @@ impl Widget for Segmented {
     }
     fn paint(&self, cx: &mut PaintCx) {
         let (now, r) = (cx.now, cx.rect);
-        let (c, slots) = self.slots(cx.text, r);
         let s = cx.state.get::<SegState>();
+        let (_, slots, max) = self.slots(cx.text, r, 0.0);
+        if let Some(o) = s.drag.fling(now, max) {
+            s.scroll = o;
+        }
+        // A newly selected tab scrolls fully into view.
+        if s.shown != Some(self.selected)
+            && let Some(&(x, w)) = slots.get(self.selected)
+        {
+            let c = self.content(r);
+            s.scroll = s.scroll.max(x + w - c.x - c.w).min(x - c.x);
+            s.shown = Some(self.selected);
+        }
+        s.scroll = s.scroll.clamp(0.0, max);
+        let flinging = s.drag.flinging();
+        let (c, slots, _) = self.slots(cx.text, r, s.scroll);
         s.at.to(self.selected as f32, now, SLIDE, ease::out_cubic);
         s.weight.resize_with(self.labels.len(), Animated::default);
         let mut moving = s.at.running(now);
@@ -239,7 +295,7 @@ impl Widget for Segmented {
             })
             .collect();
         let at = s.at.get(now);
-        if moving {
+        if moving || flinging {
             cx.request_frame();
         }
         let Some(&last) = slots.last() else { return };
@@ -262,15 +318,14 @@ impl Widget for Segmented {
                     0.0,
                     cx.theme.divider,
                 );
-                cx.fill(
-                    Rect::new(x, r.y + r.h - 3.0, w, 3.0),
-                    1.5,
-                    cx.color(self.accent),
-                );
             }
         }
         let y = c.y + (c.h - cx.text.line_height(Font::DEFAULT, SIZE)) / 2.0;
         cx.with_clip(r, |cx| {
+            if self.look == Look::Tabs {
+                let line = Rect::new(x, r.y + r.h - 3.0, w, 3.0);
+                cx.fill(line, 1.5, cx.color(self.accent));
+            }
             for ((l, &slot), t) in self.labels.iter().zip(&slots).zip(weights) {
                 match self.look {
                     Look::Tabs => self.tab_label(cx, l, t, slot, y),
@@ -297,15 +352,30 @@ impl Widget for Segmented {
             }
             return;
         }
-        let r = cx.rect;
-        match *ev {
+        let (r, now) = (cx.rect, cx.now);
+        let (_, _, max) = self.slots(cx.text, r, 0.0);
+        cx.with_state(|s: &mut SegState, cx| match *ev {
             Event::PointerDown { x, y } if cx.hit(x, y) => {
-                let i = self.index_at(cx.text, r, x);
-                cx.state.get::<SegState>().pressed = Some(i);
+                // Catching a fling isn't a tap on a tab.
+                let caught = s.drag.flinging();
+                s.pressed = (!caught).then(|| self.index_at(cx.text, r, s.scroll, x));
+                s.drag.down(x, s.scroll, now);
+            }
+            Event::PointerMove { x, .. } if max > 0.0 => {
+                if let Some(o) = s.drag.moved(x, now) {
+                    s.scroll = o.clamp(0.0, max);
+                    s.pressed = None;
+                    cx.capture();
+                    cx.request_redraw();
+                }
             }
             Event::PointerUp { x, y } => {
-                let pressed = cx.state.get::<SegState>().pressed.take();
-                let i = self.index_at(cx.text, r, x);
+                let pressed = s.pressed.take();
+                if s.drag.up(x, s.scroll, now) {
+                    cx.request_redraw();
+                    return;
+                }
+                let i = self.index_at(cx.text, r, s.scroll, x);
                 if cx.hit(x, y)
                     && pressed == Some(i)
                     && i != self.selected
@@ -314,9 +384,18 @@ impl Widget for Segmented {
                     f(cx, i);
                 }
             }
-            Event::Cancel => cx.state.get::<SegState>().pressed = None,
+            Event::Wheel { x, y, dx, dy } if max > 0.0 && cx.hit(x, y) => {
+                s.drag.stop();
+                s.scroll = (s.scroll + if dx != 0.0 { dx } else { dy }).clamp(0.0, max);
+                cx.request_redraw();
+                cx.stop();
+            }
+            Event::Cancel => {
+                s.pressed = None;
+                s.drag.cancel();
+            }
             _ => {}
-        }
+        })
     }
 }
 
@@ -332,7 +411,7 @@ mod tests {
         let t = tabs(labels, 0);
         let text = Text::default();
         let r = Rect::new(20.0, 0.0, 371.0, 44.0);
-        let (_, slots) = t.slots(&text, r);
+        let (_, slots, _) = t.slots(&text, r, 0.0);
         let (first, last) = (slots[0], slots[slots.len() - 1]);
         assert!(
             first.0 >= r.x && last.0 + last.1 <= r.x + r.w + 0.01,
@@ -344,8 +423,36 @@ mod tests {
             // The middle and both ends of the drawn label pick this tab.
             let mid = x + w / 2.0;
             for px in [mid, mid - label / 2.0 + 1.0, mid + label / 2.0 - 1.0] {
-                assert_eq!(t.index_at(&text, r, px), i, "{l} at {px}");
+                assert_eq!(t.index_at(&text, r, 0.0, px), i, "{l} at {px}");
             }
+        }
+    }
+
+    #[test]
+    fn short_of_room_other_tabs_shorten_then_the_bar_scrolls() {
+        let labels = ["Basics", "Controls", "Motion", "Cards", "Async", "Images"];
+        let text = Text::default();
+        let bold = |l: &str| text.layout(l, Font::BOLD, SIZE, None).width;
+        for (room, scrolls) in [(330.0, false), (200.0, true)] {
+            let t = tabs(labels, 1);
+            let r = Rect::new(0.0, 0.0, room, 44.0);
+            let (_, slots, max) = t.slots(&text, r, 0.0);
+            assert!(
+                slots[1].1 >= bold("Controls"),
+                "the selected one stays whole"
+            );
+            let others = slots.iter().enumerate().filter(|&(i, _)| i != 1);
+            let natural = t.natural(&text);
+            let floor = |i: usize| natural[i].min(MIN_TAB) - 0.01;
+            assert!(others.clone().all(|(i, s)| s.1 >= floor(i)));
+            assert_eq!(max > 0.0, scrolls, "at {room}");
+            if !scrolls {
+                let end = slots[5].0 + slots[5].1;
+                assert!((end - room).abs() < 0.01, "fills {room} exactly: {end}");
+                assert!(others.clone().any(|(i, s)| s.1 < natural[i]));
+            }
+            // Scrolled to its end, the last tab is under the bar's right edge.
+            assert_eq!(t.index_at(&text, r, max, room - 1.0), 5);
         }
     }
 }

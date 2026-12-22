@@ -96,21 +96,9 @@ impl Screen {
         ])
         .align(AlignItems::CENTER)
         .gap(12.0);
-        // Tab bars don't scroll, so a phone gets chips that wrap.
-        let pages: Element = if dfui::window_size().0 < 560.0 {
-            row(PAGES.iter().enumerate().map(|(i, &l)| {
-                choice_chip(l, self.tab == i)
-                    .on_click(h.with(move |ui| ui.tab = i))
-                    .into()
-            }))
-            .wrap()
-            .gap(8.0)
-            .into()
-        } else {
-            tabs(PAGES, self.tab)
-                .on_change(h.set(|ui, v| ui.tab = v))
-                .into()
-        };
+        let pages: Element = tabs(PAGES, self.tab)
+            .on_change(h.set(|ui, v| ui.tab = v))
+            .into();
 
         let page = match self.tab {
             0 => self.basics(h),

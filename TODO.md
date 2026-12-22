@@ -23,10 +23,6 @@ Each hit by an app and decided on 2026-12-22; keep each additive.
       `advance` covers a long press. No PNG writer: apps encode `Pixels`.
 - [ ] Drag on a `number_input` to change it, like egui's `DragValue`,
       once an app asks.
-- [ ] `tabs` that don't fit, decided: tabs other than the selected one
-      shorten their labels with an ellipsis, the selected one keeps its full
-      text; if they still don't fit, the bar scrolls sideways. Then the demo
-      uses `tabs` at every width instead of wrapping chips on a phone.
 - [ ] `list_row(title)`, decided: `.subtitle(..)` (muted, smaller),
       `.leading(..)` (icon, avatar), `.trailing(..)` (chevron, switch, time,
       icon buttons), `.on_click(..)` with the press highlight; title and

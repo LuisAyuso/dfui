@@ -35,6 +35,9 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
   (letters, a minus with no negatives, digits past the range's or
   `decimals`' length) and shows at most 10 decimals, so float noise like
   `0.30000000000000004` reads 0.3. Use `text_input` for free text.
+- A `tabs` bar's least width is one tab, not all its labels, since it now
+  shortens and scrolls: in a `row` it can shrink. Give it `.fill_width()`
+  or a `width` to keep it wide.
 - `drawer(..)` returns a `Drawer`, which takes `modal`, `on_dismiss` and
   `open` like an `Overlay`. `Handle<Overlays>::show` takes either; where an
   `Overlay` is needed by type, e.g. a function returning one, add `.into()`.
@@ -91,6 +94,9 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
   fonts, and `Text::ascent`, where the baseline sits below a line's top.
 - `Text::wrap`: where `layout` puts each word and line, at exact positions,
   to highlight, hit-test or animate words.
+- `tabs` short of room cut the other tabs' labels with "…", keeping the
+  selected one whole, and scroll sideways past that, instead of clipping.
+  The demo uses `tabs` at every width.
 - `Drawer::width(w)` and `Drawer::right()` for a narrower or wider drawer
   along either edge; its example docks the same content in a `row` on wide
   windows.
