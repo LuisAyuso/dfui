@@ -127,6 +127,8 @@ fn outline_group(
 #[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone)]
 struct Shared {
+    /// The instance `adapter` came from: a surface made by another can't use it.
+    instance: Option<wgpu::Instance>,
     adapter: Option<wgpu::Adapter>,
     device: wgpu::Device,
     queue: wgpu::Queue,
@@ -907,6 +909,13 @@ impl Renderer {
         window: Box<dyn Host>,
         hdr: bool,
     ) -> Result<Renderer, String> {
+        // The kept device's instance, so an activity Android starts again in
+        // the same process keeps its device and the bitmaps on it.
+        #[cfg(not(target_arch = "wasm32"))]
+        let instance = shared()
+            .as_ref()
+            .and_then(|s| s.instance.clone())
+            .unwrap_or(instance);
         let surface = window
             .surface(&instance)
             .map_err(|e| format!("can't draw to this window: {e}"))?;
@@ -948,6 +957,7 @@ impl Renderer {
         #[cfg(not(target_arch = "wasm32"))]
         {
             *shared() = Some(Shared {
+                instance: Some(instance.clone()),
                 adapter: Some(adapter),
                 device: gpu.device.clone(),
                 queue: gpu.queue.clone(),
@@ -1318,6 +1328,7 @@ impl Embed {
         #[cfg(not(target_arch = "wasm32"))]
         {
             *shared() = Some(Shared {
+                instance: None,
                 adapter: None,
                 device: device.clone(),
                 queue: queue.clone(),
