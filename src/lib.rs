@@ -33,13 +33,14 @@ pub use runtime::Embedded;
 pub use runtime::platform;
 pub use runtime::quit;
 pub use runtime::task::{Notifier, Sleep, sleep};
+pub use runtime::{Bench, insets, window_size};
 pub use source::{Cache, Latest, cached, polled};
 #[cfg(not(target_arch = "wasm32"))]
 pub use source::{Wanted, blocking};
 pub use wgpu;
 // Hooks for the benches and golden tests, outside the semver guarantee.
 #[doc(hidden)]
-pub use runtime::{Bench, GpuBench, insets, snapshot, window_size};
+pub use runtime::{GpuBench, snapshot};
 /// Layout styles. Its version is part of dfui's: a taffy upgrade is a breaking change.
 pub use taffy;
 pub use text::{Font, Fonts, Text, TextLayout, TextLine, TextWord, Wrapped};

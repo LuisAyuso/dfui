@@ -148,15 +148,20 @@ Every public function, method and type, with the first sentence of its docs. Sea
 
 ### src/runtime/bench.rs
 
-- `Bench::new(app: A, viewport: (f32, f32)) -> Self`
+- `struct Bench<A: App>(Runtime<A>)`: Drives an app without a window, for tests and benchmarks: taps, drags, typing and keys go through the real runtime, time is a virtual clock that only moves through [`advance`](Bench::advance) and [`settle`](Bench::settle), and [`shot`](Bench::shot) renders the frame on the GPU.
+- `Bench::new(app: A, viewport: (f32, f32)) -> Self`: `app` in a window of `viewport` logical px, built, laid out and painted.
 - `Bench::frame(&mut self) -> usize`: One full CPU frame as after a state change; returns the instance count.
 - `Bench::update(&mut self, f: impl FnOnce(&mut A)) -> usize`: Changes the app, then one full CPU frame.
 - `Bench::paint(&mut self) -> usize`: Paint and damage diff, as after an event that kept the tree, plus the rebuild a widget asked for while painting (a list scrolled past its rows).
 - `Bench::resize(&mut self, viewport: (f32, f32)) -> usize`: A window resize to `viewport` (logical px): layout and paint, and a rebuild if a view read [`window_size`](crate::window_size).
-- `Bench::event(&mut self, ev: Event)`
+- `Bench::event(&mut self, ev: Event)`: Delivers `ev` as a window would; [`tap`](Bench::tap), [`drag`](Bench::drag), [`type_text`](Bench::type_text) and [`key`](Bench::key) cover the usual ones.
+- `Bench::tap(&mut self, x: f32, y: f32)`: A press and release at (`x`, `y`), with no time between them.
+- `Bench::drag(&mut self, from: (f32, f32), to: (f32, f32), over: Duration)`: A press at `from`, moved in a straight line to `to` over `over` in 60 Hz steps, then released; a fast drag flings what it scrolls.
+- `Bench::type_text(&mut self, s: &str)`: Types `s` into the focused widget, e.g. a `text_input` tapped first.
+- `Bench::key(&mut self, k: Key)`: Presses `k`, e.g. [`Key::Enter`]; Android's back is `event(Event::Back)`.
+- `Bench::insets(&mut self, insets: [f32; 4]) -> usize`: System bars covering the window's edges, logical px: top, right, bottom, left, as [`insets`](crate::insets) reports them; views rebuild.
 - `Bench::advance(&mut self, d: Duration)`: Moves the clock forward by `d`, through every frame, wake and timer due on the way, as a window would.
 - `Bench::settle(&mut self)`: Advances until no frame, wake or timer is pending and `blocking` work the app started has finished, waiting for that work in real time.
-- `Bench::gpu(self, scale: f32) -> GpuBench`: The current frame as a [`GpuBench`] at `scale` physical px per logical px, e.g. once [`Bench::settle`] has let content stream in.
 - `Bench::shot(&mut self, scale: f32) -> Pixels`: Renders the current frame offscreen at `scale` physical px per logical px.
 - `GpuBench::new<A: App>(app: A, size: (u32, u32), scale: f32) -> Self`
 - `GpuBench::draw(&mut self, damage: Option<Rect>) -> Duration`: Redraws everything, or only `damage` (logical px) as a partial frame.

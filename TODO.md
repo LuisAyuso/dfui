@@ -15,12 +15,6 @@ released. Every change notes a breaking one in `CHANGELOG.md` as it lands.
 
 Each hit by an app and decided on 2026-12-22; keep each additive.
 
-- [ ] Public headless test driver, from `Bench` (`event`, `advance`,
-      `shot`), which reproduced real crashes by tapping through screens.
-      Decided: make it public and documented; add `tap(x, y)` (and drag,
-      typing); settable system-bar insets (taps needed a −24 px offset
-      against the device); widgets read time from dfui's clock, so
-      `advance` covers a long press. No PNG writer: apps encode `Pixels`.
 - [ ] Drag on a `number_input` to change it, like egui's `DragValue`,
       once an app asks.
 - [ ] Async follow-ups: task modifier on `stateful` (results into its own

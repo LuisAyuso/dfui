@@ -5,17 +5,19 @@ use web_time::Instant;
 use crate::App;
 use crate::render::{Offscreen, Pixels, Rect, Scene, damage, render_offscreen};
 use crate::text::Text;
-use crate::widget::Event;
+use crate::widget::{Event, Key};
 
 use super::{Runtime, task};
 
-/// CPU side of frames for benchmarks and golden tests: rebuild, layout, paint
-/// and damage diff, through the real runtime but without a window, on a
-/// virtual clock that only moves through `advance` and `settle`.
-#[doc(hidden)]
+/// Drives an app without a window, for tests and benchmarks: taps, drags,
+/// typing and keys go through the real runtime, time is a virtual clock that
+/// only moves through [`advance`](Bench::advance) and [`settle`](Bench::settle),
+/// and [`shot`](Bench::shot) renders the frame on the GPU. Coordinates are
+/// logical px from the window's top left.
 pub struct Bench<A: App>(Runtime<A>);
 
 impl<A: App> Bench<A> {
+    /// `app` in a window of `viewport` logical px, built, laid out and painted.
     pub fn new(app: A, viewport: (f32, f32)) -> Self {
         task::set_clock(Some(Instant::now()));
         let mut rt = Runtime::new(app);
@@ -64,8 +66,54 @@ impl<A: App> Bench<A> {
         self.paint()
     }
 
+    /// Delivers `ev` as a window would; [`tap`](Bench::tap),
+    /// [`drag`](Bench::drag), [`type_text`](Bench::type_text) and
+    /// [`key`](Bench::key) cover the usual ones.
     pub fn event(&mut self, ev: Event) {
         self.0.dispatch(ev);
+    }
+
+    /// A press and release at (`x`, `y`), with no time between them.
+    pub fn tap(&mut self, x: f32, y: f32) {
+        self.event(Event::PointerDown { x, y });
+        self.event(Event::PointerUp { x, y });
+    }
+
+    /// A press at `from`, moved in a straight line to `to` over `over` in
+    /// 60 Hz steps, then released; a fast drag flings what it scrolls.
+    pub fn drag(&mut self, from: (f32, f32), to: (f32, f32), over: Duration) {
+        let step = Duration::from_micros(16_667);
+        let n = (over.as_secs_f32() / step.as_secs_f32()).ceil().max(1.0) as u32;
+        self.event(Event::PointerDown {
+            x: from.0,
+            y: from.1,
+        });
+        for i in 1..=n {
+            self.advance(over / n);
+            let t = i as f32 / n as f32;
+            let (x, y) = (from.0 + (to.0 - from.0) * t, from.1 + (to.1 - from.1) * t);
+            self.event(Event::PointerMove { x, y });
+        }
+        self.event(Event::PointerUp { x: to.0, y: to.1 });
+    }
+
+    /// Types `s` into the focused widget, e.g. a `text_input` tapped first.
+    pub fn type_text(&mut self, s: &str) {
+        self.event(Event::Text(s.into()));
+    }
+
+    /// Presses `k`, e.g. [`Key::Enter`]; Android's back is
+    /// `event(Event::Back)`.
+    pub fn key(&mut self, k: Key) {
+        self.event(Event::Key(k));
+    }
+
+    /// System bars covering the window's edges, logical px: top, right,
+    /// bottom, left, as [`insets`](crate::insets) reports them; views rebuild.
+    pub fn insets(&mut self, insets: [f32; 4]) -> usize {
+        self.0.insets = insets;
+        super::INSETS.set(insets);
+        self.frame()
     }
 
     /// Moves the clock forward by `d`, through every frame, wake and timer
@@ -126,6 +174,7 @@ impl<A: App> Bench<A> {
 
     /// The current frame as a [`GpuBench`] at `scale` physical px per
     /// logical px, e.g. once [`Bench::settle`] has let content stream in.
+    #[doc(hidden)]
     pub fn gpu(mut self, scale: f32) -> GpuBench {
         let rt = &mut self.0;
         let size = (

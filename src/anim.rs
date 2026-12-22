@@ -102,7 +102,7 @@ impl<T: Lerp + Default> Default for Animated<T> {
         Animated {
             from: T::default(),
             to: T::default(),
-            start: Instant::now(),
+            start: crate::runtime::task::now(),
             duration: Duration::ZERO,
             ease: ease::linear,
             fresh: true,

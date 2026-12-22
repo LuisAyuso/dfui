@@ -97,6 +97,9 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 - `tabs` short of room cut the other tabs' labels with "…", keeping the
   selected one whole, and scroll sideways past that, instead of clipping.
   The demo uses `tabs` at every width.
+- `Bench` is public and documented, a test driver for apps: `tap`,
+  `drag`, `type_text`, `key` and `insets` on top of `event`, `advance`,
+  `settle` and `shot`; a long press works under `advance`.
 - `list_row(title)`: a list row with `subtitle`, `leading`, `trailing` and
   `on_click`, its text cut to one line so the trailing part stays on screen.
 - `Drawer::width(w)` and `Drawer::right()` for a narrower or wider drawer

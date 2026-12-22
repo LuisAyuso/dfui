@@ -175,6 +175,26 @@ works out the other roles.
 Widgets take roles (`Role::Accent`, `Role::Muted`, ...) or plain colors.
 `docs/theming.md` has the details.
 
+## Testing
+
+`Bench` drives an app without a window: taps, drags, typing and keys go
+through the real runtime, on a virtual clock that moves only when the test
+says so, so a long press or an animation takes no real time:
+
+```rust,ignore
+let mut b = Bench::new(MyApp::default(), (411.0, 800.0));
+b.insets([24.0, 0.0, 48.0, 0.0]); // the phone's system bars
+b.tap(100.0, 200.0);
+b.type_text("Innsbruck");
+b.key(Key::Enter);
+b.drag((200.0, 600.0), (200.0, 200.0), Duration::from_millis(300));
+b.settle(); // until animations, timers and `blocking` work are done
+let png = b.shot(2.0); // RGBA `Pixels`, rendered on the GPU
+```
+
+`b.update(|app| ..)` changes the app between steps and `b.advance(d)` moves
+the clock by `d`. Coordinates are logical px, the same as the window's.
+
 ## Not there yet
 
 These are on the roadmap (`TODO.md`); build a stand-in if you need one:
