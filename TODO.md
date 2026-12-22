@@ -51,9 +51,9 @@ Each hit by an app and decided on 2026-12-22; keep each additive.
 - [x] Android system clipboard, in `dfui-android-glue`.
 - [x] Edit menu: long press or right click in a text field.
 - [ ] Text input: multi-line, keyboard-aware insets on Android and touch
-      selection handles. The edit menu also opens on a long press with a
-      mouse, and always offers paste, even with nothing on the clipboard;
-      it doesn't animate. The IME caret sits at
+      selection handles. The edit menu always offers paste, even with
+      nothing on the clipboard, and doesn't animate; a pen on Linux is a
+      mouse to winit 0.30, so it opens the menu with its side button only. The IME caret sits at
       the end of a composition, not where the input method puts it.
       Password fields only turn the IME off; `set_ime_purpose` is
       Wayland-only in winit 0.30.

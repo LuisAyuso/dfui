@@ -230,6 +230,7 @@ impl<A: App> Runtime<A> {
                 ..
             } => {
                 let (x, y) = self.cursor;
+                self.mouse = true;
                 self.dispatch(match state {
                     ElementState::Pressed => Event::PointerDown { x, y },
                     ElementState::Released => Event::PointerUp { x, y },

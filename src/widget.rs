@@ -749,6 +749,9 @@ pub struct EventCx<'a> {
     pub focused: bool,
     /// Shift is held: arrows and clicks extend a selection.
     pub shift: bool,
+    /// The press came from a mouse, which opens menus with a right click
+    /// rather than a long press.
+    pub(crate) mouse: bool,
     pub state: &'a mut State,
     pub(crate) text: &'a Text,
     pub(crate) updates: &'a mut Vec<Update>,

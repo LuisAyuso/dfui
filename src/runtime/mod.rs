@@ -183,6 +183,8 @@ pub(crate) struct Runtime<A: App> {
     ime_shown: Option<Rect>,
     /// A text field's open cut, copy and paste bar.
     menu: Option<edit_menu::Menu>,
+    /// The last press came from a mouse rather than a finger.
+    mouse: bool,
     mods: ModifiersState,
     instance: Option<wgpu::Instance>,
     renderer: Option<Renderer>,
@@ -311,6 +313,7 @@ impl<A: App> Runtime<A> {
             ime_area: None,
             ime_shown: None,
             menu: None,
+            mouse: false,
             #[cfg(test)]
             ime_requests: Vec::new(),
             mods: ModifiersState::empty(),
@@ -767,6 +770,7 @@ impl<A: App> Runtime<A> {
                 content: p.content,
                 focused: self.focused == Some(id),
                 shift: self.mods.shift_key(),
+                mouse: self.mouse,
                 state: states.entry(id).or_default(),
                 text: &self.text,
                 updates: &mut updates,
@@ -1086,6 +1090,7 @@ impl<A: App> Runtime<A> {
                 self.fingers.push((id, (x, y)));
                 self.finger_shift = (0.0, 0.0);
                 self.two_fingers = false;
+                self.mouse = false;
                 self.dispatch(Event::PointerDown { x, y });
             }
             (TouchPhase::Started, None) if self.fingers.len() == 1 => {

@@ -426,12 +426,12 @@ impl Widget for TextInput {
                 select(cx, at, keep);
                 cx.state.get::<Caret>().dragging = true;
                 cx.focus(self.keyboard);
-                if editable {
+                if editable && !cx.mouse {
                     cx.state.get::<Caret>().press = Some((*x, *y, cx.now));
                     cx.wake_at(cx.now + LONG_PRESS);
                 }
             }
-            // Held still: selects the word under the finger and opens the edit menu.
+            // A finger held still selects the word under it and opens the edit menu.
             Event::Timer => {
                 let c = cx.state.get::<Caret>();
                 let Some((x, y, _)) = c.press.filter(|p| cx.now >= p.2 + LONG_PRESS) else {

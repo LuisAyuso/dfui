@@ -384,6 +384,14 @@ fn the_edit_menu_cuts_copies_and_pastes() {
     assert!(rt.menu.is_none(), "an item closes the menu");
     assert_eq!(rt.clipboard.get().as_deref(), Some("hello"));
 
+    // A mouse held still is a slow click: no menu.
+    rt.mouse = true;
+    rt.dispatch(Event::PointerDown { x: 20.0, y: 20.0 });
+    task::set_clock(Some(t + Duration::from_millis(1200)));
+    rt.fire_timers();
+    rt.dispatch(Event::PointerUp { x: 20.0, y: 20.0 });
+    assert!(rt.menu.is_none(), "only a finger's long press opens it");
+
     // A right click at the end: nothing selected, so paste and select all.
     rt.dispatch(Event::Key(Key::End));
     rt.dispatch(Event::ContextMenu { x: 290.0, y: 20.0 });
