@@ -23,11 +23,6 @@ Each hit by an app and decided on 2026-12-22; keep each additive.
       `advance` covers a long press. No PNG writer: apps encode `Pixels`.
 - [ ] Drag on a `number_input` to change it, like egui's `DragValue`,
       once an app asks.
-- [ ] `list_row(title)`, decided: `.subtitle(..)` (muted, smaller),
-      `.leading(..)` (icon, avatar), `.trailing(..)` (chevron, switch, time,
-      icon buttons), `.on_click(..)` with the press highlight; title and
-      subtitle truncate to one line so trailing stays on screen; 56/72 px
-      minimum height. In `list` or a `column`.
 - [ ] Async follow-ups: task modifier on `stateful` (results into its own
       state), async event handlers (`cx.spawn`), sync provider reads in
       `stateful` builds, Suspense-style boundaries.

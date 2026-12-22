@@ -9,10 +9,10 @@ use dfui::anim::Morph;
 use dfui::taffy::{AlignItems, AvailableSpace, Size};
 use dfui::widgets::{
     Overlay, Shown, Styled, badge, bottom_sheet, button, checkbox, chip, choice_chip, column,
-    container, dialog, drawer, dropdown, heading, icon, icon_button, image, opacity, overlays,
-    page, progress, provide, radio, row, scroll, segmented, side_panel, slider, snackbar, spacer,
-    spinner, stacked_progress, stateful, stateful_with, tabs, text, text_input, toggle, tooltip,
-    wait_bar, wait_text,
+    container, dialog, drawer, dropdown, heading, icon, icon_button, image, list_row, opacity,
+    overlays, page, progress, provide, radio, row, scroll, segmented, side_panel, slider, snackbar,
+    spacer, spinner, stacked_progress, stateful, stateful_with, tabs, text, text_input, toggle,
+    tooltip, wait_bar, wait_text,
 };
 use dfui::{
     App, Bench, Bitmap, Color, Element, Event, Filter, Fit, Font, PaintCx, Path, Radii, Radius,
@@ -360,6 +360,40 @@ fn narrow_tabs_shorten_then_scroll() {
     b.settle();
     frames.push(b.image(SCALE));
     check("tabs_narrow", &strip(&frames));
+}
+
+#[test]
+fn list_rows() {
+    let v = || {
+        let avatar = container(text("A").color(Role::OnAccent))
+            .bg(Role::Accent)
+            .radius(20.0)
+            .width(40.0)
+            .height(40.0)
+            .align(AlignItems::CENTER)
+            .justify(dfui::taffy::JustifyContent::CENTER);
+        column([
+            list_row("Anna Berger")
+                .subtitle("See you at the station at eight, the train leaves at quarter past")
+                .leading(avatar)
+                .trailing(text("09:41").color(Role::Muted))
+                .on_click(|_| {})
+                .into(),
+            list_row("Wi-Fi").trailing(toggle(true)).into(),
+            list_row("A title long enough that it has to be cut short")
+                .trailing(text("›").color(Role::Muted))
+                .on_click(|_| {})
+                .into(),
+        ])
+        .into()
+    };
+    let mut b = bench(v, (300.0, 200.0));
+    let mut frames = vec![b.image(SCALE)];
+    // Held on the last row.
+    b.event(Event::PointerDown { x: 100.0, y: 170.0 });
+    b.settle();
+    frames.push(b.image(SCALE));
+    check("list_row", &strip(&frames));
 }
 
 #[test]

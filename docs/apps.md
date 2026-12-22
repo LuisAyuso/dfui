@@ -104,13 +104,14 @@ match screen {
 | For | Use |
 |---|---|
 | Text, headings | `text`, `heading` |
-| Buttons | `button`, `icon_button`; `.list_item()` for a clickable row |
+| Buttons | `button`, `icon_button` |
+| Rows of a list: title, subtitle, icon, chevron or switch | `list_row(title).subtitle(..).leading(..).trailing(..).on_click(..)`; `button(..).list_item()` for a clickable row of your own layout |
 | Text and number fields | `text_input`, `number_input` |
 | On/off | `toggle` (acts at once), `checkbox` (an option in a form) |
 | One of several | `radio`, `segmented`, `tabs`, `dropdown` |
 | A value in a range | `slider` |
 | Progress | `progress` (eases to new values; `.ease(d)` sets how fast), `spinner`, `wait_bar`, `wait_text("Loading…")` |
-| Long lists and tables | `list` (virtualized, items `Keyed`), `table`, `tree_view` |
+| Long lists and tables | `list` (virtualized, items `Keyed`), `table` (`.striped()`, `.highlight(i)`), `tree_view` |
 | Scrolling | `scroll`; `list` scrolls by itself; `revealed(i == current, row)` on each row keeps the current one in view |
 | Boxes, colors, borders | `container(..).bg(..).radius(..).border(..)`, `chip`, `badge` |
 | Sizes that match dfui's | `.size(TextSize::Label)`, `.radius(Rounding::Medium)`, set by `Theme::text` and `Theme::radius`; `tokens::motion`, `tokens::CONTROL_HEIGHT` |
@@ -129,7 +130,7 @@ match screen {
 | A layout that depends on the window, e.g. two pages in landscape | `let (w, h) = dfui::window_size();` in `view`: reading it rebuilds the app on resize |
 | Tabs or pages that keep their state while hidden | `column([offstage(tab != 0, a).fill().into(), offstage(tab != 1, b).fill().into()])` |
 | A toolbar or panel over something tappable | `block_pointer(child)`: a tapped button keeps its tap, but a tap between buttons reaches what lies under them |
-| Dialogs, menus, sheets | `dialog`, `drawer` (modal, left), `bottom_sheet`, `snackbar`, `tooltip`, `popup` |
+| Dialogs, menus, sheets | `dialog`, `drawer` (modal; `.width(w)`, `.right()`), `bottom_sheet`, `snackbar`, `tooltip`, `popup` |
 | A detail panel beside a list | `side_panel(child, width)`, not modal, over the right edge of its parent |
 | Images and icons | `image` (`.fit(Fit::Cover)`, `.anchor`, `.crop`, `.filter(Filter::Nearest)`), `icon`, the `icons` module, `svg2path` for your own |
 | Maps, plots, video, a Bevy HUD | the crates in `libs/`: see [lib.md](lib.md) |
@@ -178,7 +179,7 @@ Widgets take roles (`Role::Accent`, `Role::Muted`, ...) or plain colors.
 
 These are on the roadmap (`TODO.md`); build a stand-in if you need one:
 
-- `drawer` from the right or without a scrim: use `side_panel`.
+- `drawer` without a scrim: use `side_panel`.
 
 ## When you hand-roll something
 

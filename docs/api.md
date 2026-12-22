@@ -427,6 +427,15 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `fn list<M, F, E>(model: M, row: F) -> List`: A virtualized list of `model`'s items, each drawn by `row`.
 - `List::animate(self, on: bool) -> Self`: Whether inserts, removals and moves animate (on by default).
 
+### src/widgets/list_row.rs
+
+- `struct ListRow`: A list row built by [`list_row`]; see there.
+- `fn list_row(title: impl Into<String>) -> ListRow`: One row of a list: a title, and optionally a muted subtitle below it, something leading (an icon, an avatar) and something trailing (a chevron, a switch, a time).
+- `ListRow::subtitle(self, s: impl Into<String>) -> Self`: A second line under the title, smaller and muted.
+- `ListRow::leading(self, e: impl Into<Element>) -> Self`: Before the title, e.g. an icon or an avatar.
+- `ListRow::trailing(self, e: impl Into<Element>) -> Self`: At the end of the row, e.g. a chevron, a switch or a time.
+- `ListRow::on_click(self, f: impl Fn(&mut EventCx) + 'static) -> Self`: Makes the whole row tappable, with a press highlight.
+
 ### src/widgets/mod.rs
 
 - `trait Styled: Sized`: Flex-layout modifiers shared by every widget that owns a [`Style`].
