@@ -55,7 +55,7 @@ the window through the `Host` trait.
 | `runtime/platform.rs` | `Driver` and `Host`: the runtime for a backend that owns its own event loop and window, as `dfui-android-glue` does. |
 | `runtime/task.rs` | Widget-owned futures/streams, polling, `sleep` timers, the event-loop waker. |
 | `runtime/clipboard.rs` | System clipboard on desktop, in-app elsewhere. |
-| `runtime/bench.rs` | `Bench`, `GpuBench` and `snapshot`, through the real runtime without a window. |
+| `runtime/bench.rs` | `Bench` and `GpuBench`, through the real runtime without a window. |
 | `render/` | `primitives` (`Color`/`Rect`/`Shadow`/`Bitmap`), `scene` (`Scene`, damage), `gpu` (wgpu setup, the single render pass, GPU timestamp timing, offscreen rendering). |
 | `shader.wgsl` | Vertex expands instances to quads; fragment does SDF shapes (kind 0) and outline glyphs (kind 1). |
 | `text.rs` | `Font` handles (bundled DejaVu Sans as default and fallback), per-word shaping with harfrust, greedy word wrap, lazy glyph outline building. |
@@ -242,8 +242,9 @@ Details and design decisions, including partial redraws: `rendering.md`.
 
 - Unit tests sit next to the code (`layout`, `outline`, `text`, `runtime`
   dispatch).
-- `dfui::snapshot(app, size, scale)` renders one frame offscreen to `Pixels`.
-  `tests/golden.rs` compares those against the PNGs in `tests/golden/`.
+- `Bench` drives an app without a window and `Bench::shot` renders a frame
+  offscreen to `Pixels`. `tests/golden.rs` compares those against the PNGs
+  in `tests/golden/`.
 - `tests/patterns.rs` drives usual app patterns with input events.
 
 ## Known limits

@@ -38,9 +38,9 @@ pub use source::{Cache, Latest, cached, polled};
 #[cfg(not(target_arch = "wasm32"))]
 pub use source::{Wanted, blocking};
 pub use wgpu;
-// Hooks for the benches and golden tests, outside the semver guarantee.
+// Hook for the benches, outside the semver guarantee.
 #[doc(hidden)]
-pub use runtime::{GpuBench, snapshot};
+pub use runtime::GpuBench;
 /// Layout styles. Its version is part of dfui's: a taffy upgrade is a breaking change.
 pub use taffy;
 pub use text::{Font, Fonts, Text, TextLayout, TextLine, TextWord, Wrapped};

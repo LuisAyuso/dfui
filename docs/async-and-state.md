@@ -132,7 +132,7 @@ with `cargo check --target wasm32-unknown-unknown`:
 - `EventLoopExtWebSys::spawn_app` instead of `run_app`; window into a canvas
   with `WindowAttributesExtWebSys::with_canvas`/`with_append`.
 - WebGPU only: `shader.wgsl` reads `var<storage>` buffers in the fragment
-  stage, which WebGL2 lacks. Docs pages fall back to a `snapshot()` PNG.
+  stage, which WebGL2 lacks. Docs pages fall back to a PNG.
 - Web-only deps go under `[target.'cfg(target_arch = "wasm32")'.dependencies]`
   rather than a cargo feature: the target already decides, and native builds
   never compile them.

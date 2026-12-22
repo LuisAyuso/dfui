@@ -38,6 +38,10 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 - A `tabs` bar's least width is one tab, not all its labels, since it now
   shortens and scrolls: in a `row` it can shrink. Give it `.fill_width()`
   or a `width` to keep it wide.
+- `dfui::snapshot` is gone. Use `Bench`: `let mut b = Bench::new(app,
+  (w, h))` in logical px, `b.advance(Duration::from_secs(2))`, then
+  `b.shot(scale)`; `b.key(..)` and `b.tap(..)` before the shot replace
+  driving the app by hand.
 - `drawer(..)` returns a `Drawer`, which takes `modal`, `on_dismiss` and
   `open` like an `Overlay`. `Handle<Overlays>::show` takes either; where an
   `Overlay` is needed by type, e.g. a function returning one, add `.into()`.

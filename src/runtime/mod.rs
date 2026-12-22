@@ -101,7 +101,7 @@ mod stress;
 mod tests;
 mod winit_app;
 
-pub use bench::{Bench, GpuBench, snapshot};
+pub use bench::{Bench, GpuBench};
 use clipboard::Clipboard;
 #[cfg(not(target_arch = "wasm32"))]
 pub use embed::Embedded;

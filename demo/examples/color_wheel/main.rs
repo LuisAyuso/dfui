@@ -667,7 +667,9 @@ mod tests {
             });
             let (theme, tones) = lab.0.lock().scheme.apply();
             std::fs::write(format!("{dir}/{name}.rs"), code(&theme, &tones)).unwrap();
-            let p = dfui::snapshot(lab, (1200, 1500), 1.0);
+            let mut b = dfui::Bench::new(lab, (1200.0, 1500.0));
+            b.advance(std::time::Duration::from_secs(2));
+            let p = b.shot(1.0);
             image::save_buffer(
                 format!("{dir}/{name}.png"),
                 &p.rgba,

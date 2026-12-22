@@ -1198,11 +1198,18 @@ mod tests {
                     tab,
                     ..Demo::default()
                 };
-                let img = dfui::snapshot(demo, (824, 1900), 2.0);
+                let img = shot(demo, (412.0, 950.0), 2.0);
                 let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../target");
                 save(img, &format!("{dir}/demo-{name}-{look}.png"));
             }
         }
+    }
+
+    /// `app` once its builders have resolved and animations come to rest.
+    fn shot(app: impl App, size: (f32, f32), scale: f32) -> dfui::Pixels {
+        let mut b = dfui::Bench::new(app, size);
+        b.advance(std::time::Duration::from_secs(2));
+        b.shot(scale)
     }
 
     fn save(p: dfui::Pixels, path: &str) {
@@ -1225,7 +1232,7 @@ mod tests {
     #[test]
     #[ignore = "needs a GPU; writes target/ladder.png"]
     fn ladder() {
-        let img = dfui::snapshot(Ladder, (1200, 640), 1.0);
+        let img = shot(Ladder, (1200.0, 640.0), 1.0);
         save(
             img,
             concat!(env!("CARGO_MANIFEST_DIR"), "/../target/ladder.png"),

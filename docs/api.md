@@ -165,7 +165,6 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Bench::shot(&mut self, scale: f32) -> Pixels`: Renders the current frame offscreen at `scale` physical px per logical px.
 - `GpuBench::new<A: App>(app: A, size: (u32, u32), scale: f32) -> Self`
 - `GpuBench::draw(&mut self, damage: Option<Rect>) -> Duration`: Redraws everything, or only `damage` (logical px) as a partial frame.
-- `fn snapshot<A: App>(app: A, size: (u32, u32), scale: f32) -> Pixels`: Renders `app` offscreen at `size` physical pixels, e.g. for golden tests, after two seconds on a virtual clock: ready builders have resolved and animations come to rest.
 
 ### src/runtime/embed.rs
 

@@ -64,9 +64,16 @@ fn view() -> Element {
     column([p.into()]).padding(8.0).fill().into()
 }
 
+/// `view` at 2x once it has come to rest.
+fn shot(view: fn() -> Element, size: (f32, f32)) -> dfui::Pixels {
+    let mut b = dfui::Bench::new(view, size);
+    b.advance(std::time::Duration::from_secs(2));
+    b.shot(2.0)
+}
+
 #[test]
 fn legend_and_rules() {
-    let p = dfui::snapshot(view, (720, 440), 2.0);
+    let p = shot(view, (360.0, 220.0));
     check(
         "legend_and_rules",
         &RgbaImage::from_raw(p.width, p.height, p.rgba).unwrap(),
@@ -91,7 +98,7 @@ fn days() -> Element {
 
 #[test]
 fn time_axis_and_gaps() {
-    let p = dfui::snapshot(days, (720, 300), 2.0);
+    let p = shot(days, (360.0, 150.0));
     check(
         "time_axis_and_gaps",
         &RgbaImage::from_raw(p.width, p.height, p.rgba).unwrap(),

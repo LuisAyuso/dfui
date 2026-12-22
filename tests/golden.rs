@@ -1113,6 +1113,8 @@ fn snapshot_shows_resolved_builders() {
             .into()
         }
     }
-    let p = dfui::snapshot(Late, (10, 10), 1.0);
+    let mut b = Bench::new(Late, (10.0, 10.0));
+    b.advance(Duration::from_secs(2));
+    let p = b.shot(1.0);
     assert_eq!(&p.rgba[(5 * 10 + 5) * 4..][..3], &[255, 0, 0]);
 }
