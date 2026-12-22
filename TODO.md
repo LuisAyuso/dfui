@@ -11,46 +11,48 @@ Current performance numbers are in `docs/performance.md`.
 0.4.0 (bug fixes), 0.4.1 (additive API) and 0.4.2 (performance) are
 released. Every change notes a breaking one in `CHANGELOG.md` as it lands.
 
-## Later API candidates
+## Next API work
 
-Open candidates, each hit by an app; pick by demand and keep each
-additive.
+Each hit by an app and decided on 2026-12-22; keep each additive.
 
-- [ ] Async results into a model: an app drains an mpsc channel inside its
-      `watch` build. A documented pattern (or a channel source that applies
-      results to a `stateful`) for "spawn work, merge result into app state".
-- [ ] Public headless test driver (needs design decisions; no new
-      dependencies, so no PNG crate): `Bench` (`event`, `advance`, `shot`)
-      reproduced real crashes by tapping through screens, but it is
-      `#[doc(hidden)]`, has no system-bar insets (taps needed a −24 px
-      offset against the device) and takes raw pointer events. A
-      `tap(x, y)` with device-like insets, a way to save `Pixels` as PNG,
-      and a clock widgets can read (a long-press test sleeps in real time).
-- [ ] Images: decoding stays out of core. A `dfui-image` crate in `libs/`
-      could decode on a thread pool behind per-format features, show a
-      placeholder, cache by key and make mipmaps (apps downscale covers
-      themselves; bitmaps drawn far below their size alias).
-- [ ] Numeric input: `Keyboard::Number` shows digits but doesn't filter or
-      cap length. `number_input` follow-ups: step with Up/Down or drag like
-      egui's `DragValue`, decimals.
-- [ ] `tabs`: a tab bar can't scroll when its labels don't fit
-      (`segmented.rs`).
-- [ ] List row: title, subtitle, trailing actions.
-- [ ] Striped grid of plain rows: `table` needs a `Keyed` model; a
-      `grid(rows)` with column widths and a highlighted row would do for
-      computed rows like a payment schedule. Rows that line up only by a
-      fixed `width` on every cell wrap a cell that's too narrow (unless
-      `max_lines(1)`), and a shorter last cell shifts the row.
-- [ ] `drawer` is modal, 280 px and left edge only.
-- [ ] An animated offset/translate for a widget: a side panel slides by
-      returning its offset from `Widget::scroll` and calling
-      `request_placement`.
-- [ ] Text metrics from `PaintCx`: sizes and line heights follow the theme
-      (`cx.text(.., TextSize::Body, ..)`), but there is no font ascent and no
-      `glyph_paths` (an app kept its own `Text::default()` for it).
-- [ ] Word positions of a wrapped layout: `TextLayout::glyphs` is private, so
-      an app re-implemented the greedy wrap, measuring at 1000 px because
-      `layout` rounds widths up to whole px.
+- [ ] Public headless test driver, from `Bench` (`event`, `advance`,
+      `shot`), which reproduced real crashes by tapping through screens.
+      Decided: make it public and documented; add `tap(x, y)` (and drag,
+      typing); settable system-bar insets (taps needed a −24 px offset
+      against the device); widgets read time from dfui's clock, so
+      `advance` covers a long press. No PNG writer: apps encode `Pixels`.
+- [ ] `number_input`, decided: drop keys that can't be part of a number,
+      cap the length, `.decimals(n)` to show and round (`0.1 + 0.2` shows
+      float noise today), Up/Down with `.step(x)`. Dragging like egui's
+      `DragValue` waits for an app to ask.
+- [ ] `tabs` that don't fit, decided: tabs other than the selected one
+      shorten their labels with an ellipsis, the selected one keeps its full
+      text; if they still don't fit, the bar scrolls sideways. Then the demo
+      uses `tabs` at every width instead of wrapping chips on a phone.
+- [ ] `list_row(title)`, decided: `.subtitle(..)` (muted, smaller),
+      `.leading(..)` (icon, avatar), `.trailing(..)` (chevron, switch, time,
+      icon buttons), `.on_click(..)` with the press highlight; title and
+      subtitle truncate to one line so trailing stays on screen; 56/72 px
+      minimum height. In `list` or a `column`.
+- [ ] `table`, decided: `.striped()` for alternating row backgrounds and
+      `.highlight(row)` to mark one (the current month of a payment
+      schedule), instead of a separate `grid`. Rows still implement `Keyed`.
+- [ ] `drawer`, decided: `.width(w)` (280 px today) and `.right()` for the
+      right edge; a docs example docking the drawer's content in a `row` on
+      wide windows.
+- [ ] Offset for any widget, decided: `.offset(x, y)` moves it when drawn
+      (layout unchanged, taps follow it, no rebuild: for drags) and an
+      animated variant eases to a new value over `Theme::motion`.
+      `side_panel` and `drawer` then use it instead of their own `scroll`
+      offset and `request_placement`.
+- [ ] Text from `PaintCx`, decided: expose the `Text` it draws with, so a
+      custom widget has every `Text` method (`glyph_paths`, layouts) in the
+      theme's fonts, and add a font ascent. An app kept its own
+      `Text::default()` for these, loading the fonts twice.
+- [ ] Word positions, decided: `TextLayout::words()` (byte range and box of
+      each word) and `lines()` (range and baseline of each line), at exact
+      positions. An app re-implemented the greedy wrap for them, measuring
+      at 1000 px because `layout` rounds widths up to whole px.
 
 ## Benchmarks
 
@@ -92,6 +94,8 @@ Not planned for a release yet, by topic.
 
 ## Overlays and navigation
 
+- [ ] Swipe from the edge to open a `drawer`, drag to close, the slide
+      following the finger.
 - [ ] Hero follow-ups: move an app's flying title onto `PaintCx::hero`
       (its glyph morph stays in the app); any element as a hero needs its
       painted instances scaled; no fade-out for an overlay that a picture
@@ -190,6 +194,16 @@ From `docs/design-rules.md`, measured with `cargo test -p dfui audit --
       yet); the demo's job runner uses OS threads, so the demo isn't on the
       web; system clipboard and IME on the web; write the site's
       introduction and concepts pages.
+
+## dfui-image
+
+For a later release, with the other libs.
+
+- [ ] Decoding stays out of core. A `dfui-image` crate in `libs/` could
+      decode on a thread pool behind per-format features, show a
+      placeholder and cache by key. Mipmaps need texture mip levels in core
+      (apps downscale covers themselves; bitmaps drawn far below their size
+      alias).
 
 ## dfui-plot
 
