@@ -3,10 +3,10 @@ use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::rc::Rc;
 
-use taffy::{AlignItems, JustifyContent};
+use taffy::{AlignItems, FlexDirection, JustifyContent, Style};
 
 use super::list::{List, Rows, Thunk};
-use super::{Stateful, Styled, button, column, container, row, spacer, stateful, text};
+use super::{Stateful, Styled, button, column, container, opacity, row, spacer, stateful, text};
 use crate::model::ListModel;
 use crate::theme::Role;
 use crate::widget::Element;
@@ -63,6 +63,8 @@ struct Sorted<M: ListModel> {
     model: Rc<M>,
     order: Vec<usize>,
     columns: Rc<Vec<Column<M::Item>>>,
+    striped: bool,
+    highlight: Option<usize>,
 }
 
 impl<M> Rows for Sorted<M>
@@ -79,24 +81,96 @@ where
     fn row(&self, i: usize) -> Thunk {
         let item = self.model.with(self.order[i], Clone::clone);
         let columns = self.columns.clone();
+        let highlit = self.highlight == Some(self.order[i]);
+        let bg = if highlit {
+            Role::Selected
+        } else {
+            Role::Surface
+        };
+        let stripe = self.striped && i % 2 == 1 && !highlit;
         Rc::new(move || {
             let cells = columns.iter().map(|c| c.sized((c.cell)(&item)));
-            column([
-                row(cells)
-                    .align(AlignItems::CENTER)
-                    .bg(Role::Surface)
-                    .into(),
-                spacer().height(1.0).bg(Role::Divider).into(),
-            ])
-            .into()
+            // A faint wash of ink darkens a light surface and lightens a dark one.
+            let tint = stripe.then(|| {
+                let wash = spacer().grow(1.0).bg(Role::Ink);
+                opacity(0.05, wash).absolute().inset(0.0).into()
+            });
+            let line = row(cells).align(AlignItems::CENTER).into();
+            let divider = spacer().height(1.0).bg(Role::Divider).into();
+            column(tint.into_iter().chain([line, divider]))
+                .bg(bg)
+                .into()
         })
     }
+}
+
+/// A table built by [`table`]; see there.
+pub struct Table<M: ListModel> {
+    model: M,
+    columns: Vec<Column<M::Item>>,
+    striped: bool,
+    highlight: Option<usize>,
+    style: Style,
 }
 
 /// `model`'s items as rows of `columns`, under a header that sorts by the
 /// sortable ones, the sorted one's title bold. Rows are a virtualized `list`; bound its height the same way.
 #[doc = example!("table")]
-pub fn table<M>(model: M, columns: Vec<Column<M::Item>>) -> Stateful<TableSort>
+pub fn table<M>(model: M, columns: Vec<Column<M::Item>>) -> Table<M>
+where
+    M: ListModel + 'static,
+    M::Item: Clone + 'static,
+{
+    Table {
+        model,
+        columns,
+        striped: false,
+        highlight: None,
+        style: Style {
+            flex_direction: FlexDirection::Column,
+            ..Style::default()
+        },
+    }
+}
+
+impl<M: ListModel> Table<M> {
+    /// Every other row shaded, for long rows of numbers.
+    pub fn striped(mut self) -> Self {
+        self.striped = true;
+        self
+    }
+    /// Marks the item at `index` in the model, wherever sorting puts it, in
+    /// [`Role::Selected`], e.g. the current month of a payment schedule.
+    pub fn highlight(mut self, index: usize) -> Self {
+        self.highlight = Some(index);
+        self
+    }
+}
+
+impl<M: ListModel> Styled for Table<M> {
+    fn style_mut(&mut self) -> &mut Style {
+        &mut self.style
+    }
+}
+
+impl<M> From<Table<M>> for Element
+where
+    M: ListModel + 'static,
+    M::Item: Clone + 'static,
+{
+    fn from(t: Table<M>) -> Self {
+        let mut s = build(t.model, t.columns, t.striped, t.highlight);
+        *s.style_mut() = t.style;
+        s.into()
+    }
+}
+
+fn build<M>(
+    model: M,
+    columns: Vec<Column<M::Item>>,
+    striped: bool,
+    highlight: Option<usize>,
+) -> Stateful<TableSort>
 where
     M: ListModel + 'static,
     M::Item: Clone + 'static,
@@ -157,6 +231,8 @@ where
             model: model.clone(),
             order,
             columns: columns.clone(),
+            striped,
+            highlight,
         };
         column([
             row(header).bg(Role::Track).into(),

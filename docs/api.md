@@ -612,7 +612,10 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Column::width(self, w: f32) -> Self`: Fixed width, logical px, instead of a share of what's left.
 - `Column::sort_by(self, cmp: impl Fn(&T, &T) -> Ordering + 'static) -> Self`: Tapping the header sorts by `cmp`, then reversed, then unsorted.
 - `struct TableSort(Option<(usize, bool)>, RefCell<Vec<usize>>)`: Column and direction a table is sorted by, and the last sorted order.
-- `fn table<M>(model: M, columns: Vec<Column<M::Item>>) -> Stateful<TableSort>`: `model`'s items as rows of `columns`, under a header that sorts by the sortable ones, the sorted one's title bold.
+- `struct Table<M: ListModel>`: A table built by [`table`]; see there.
+- `fn table<M>(model: M, columns: Vec<Column<M::Item>>) -> Table<M>`: `model`'s items as rows of `columns`, under a header that sorts by the sortable ones, the sorted one's title bold.
+- `Table::striped(self) -> Self`: Every other row shaded, for long rows of numbers.
+- `Table::highlight(self, index: usize) -> Self`: Marks the item at `index` in the model, wherever sorting puts it, in [`Role::Selected`], e.g. the current month of a payment schedule.
 
 ### src/widgets/text_input.rs
 

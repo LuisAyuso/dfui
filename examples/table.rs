@@ -40,10 +40,15 @@ fn view() -> Element {
             .width(96.0)
             .sort_by(|a, b| a.goals.cmp(&b.goals)),
     ];
-    column([table(players(), columns).fill().into()])
+    // Every other row shaded, and the top scorer marked wherever sorting puts it.
+    column([table(players(), columns)
+        .striped()
+        .highlight(2)
         .fill()
-        .padding(16.0)
-        .into()
+        .into()])
+    .fill()
+    .padding(16.0)
+    .into()
 }
 
 fn main() {

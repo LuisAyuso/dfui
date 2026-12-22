@@ -35,6 +35,8 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
   (letters, a minus with no negatives, digits past the range's or
   `decimals`' length) and shows at most 10 decimals, so float noise like
   `0.30000000000000004` reads 0.3. Use `text_input` for free text.
+- `table(..)` returns a `Table` instead of a `Stateful<TableSort>`; its
+  layout modifiers are the same. Only code that names the type changes.
 - `Handle<Overlays>::confirm` draws its `ok` button in `danger`. For a
   question that destroys nothing, show a `dialog` of your own.
 
@@ -86,6 +88,8 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
   fonts, and `Text::ascent`, where the baseline sits below a line's top.
 - `Text::wrap`: where `layout` puts each word and line, at exact positions,
   to highlight, hit-test or animate words.
+- `Table::striped` shades every other row and `Table::highlight(index)`
+  marks one item wherever sorting puts it.
 - `NumberInput::decimals(n)` shows and rounds to `n` decimals, and
   `NumberInput::step(x)` lets Up and Down change the value by `x`.
 

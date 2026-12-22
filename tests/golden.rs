@@ -236,6 +236,35 @@ fn table_header_turns_bold_when_sorting() {
 }
 
 #[test]
+fn table_stripes_and_highlight_follow_sorting() {
+    #[derive(Clone)]
+    struct Item(u64, &'static str);
+    impl dfui::model::Keyed for Item {
+        fn key(&self) -> u64 {
+            self.0
+        }
+    }
+    let view = || {
+        let names = ["Pear", "Apple", "Fig", "Kiwi", "Date"];
+        let items: Vec<Item> = (names.iter().enumerate())
+            .map(|(i, n)| Item(i as u64, n))
+            .collect();
+        let name =
+            dfui::widgets::Column::new("Name", |i: &Item| text(i.1)).sort_by(|a, b| a.1.cmp(b.1));
+        let t = dfui::widgets::table(items, vec![name])
+            .striped()
+            .highlight(0);
+        column([t.fill().into()]).fill().into()
+    };
+    let mut b = bench(view, (160.0, 260.0));
+    let mut frames = vec![b.image(SCALE)];
+    tap(&mut b, 30.0, 10.0);
+    b.settle();
+    frames.push(b.image(SCALE));
+    check("table_striped", &strip(&frames));
+}
+
+#[test]
 fn toggle_off_on() {
     let v = || {
         row([toggle(false).into(), toggle(true).into()])

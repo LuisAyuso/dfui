@@ -81,7 +81,7 @@ pub use segmented::{Segmented, segmented, tabs};
 pub use slider::{Slider, slider};
 pub use stateful::{Stateful, stateful, stateful_with};
 pub use store::Store;
-pub use table::{Column, TableSort, table};
+pub use table::{Column, Table, TableSort, table};
 pub use text_input::{TextInput, text_input};
 pub use toggle::{Checkbox, Toggle, checkbox, toggle};
 pub use tree::{Expanded, tree_view};

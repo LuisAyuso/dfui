@@ -32,9 +32,6 @@ Each hit by an app and decided on 2026-12-22; keep each additive.
       icon buttons), `.on_click(..)` with the press highlight; title and
       subtitle truncate to one line so trailing stays on screen; 56/72 px
       minimum height. In `list` or a `column`.
-- [ ] `table`, decided: `.striped()` for alternating row backgrounds and
-      `.highlight(row)` to mark one (the current month of a payment
-      schedule), instead of a separate `grid`. Rows still implement `Keyed`.
 - [ ] `drawer`, decided: `.width(w)` (280 px today) and `.right()` for the
       right edge; a docs example docking the drawer's content in a `row` on
       wide windows.
