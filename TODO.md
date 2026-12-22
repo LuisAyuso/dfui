@@ -21,10 +21,8 @@ Each hit by an app and decided on 2026-12-22; keep each additive.
       typing); settable system-bar insets (taps needed a −24 px offset
       against the device); widgets read time from dfui's clock, so
       `advance` covers a long press. No PNG writer: apps encode `Pixels`.
-- [ ] `number_input`, decided: drop keys that can't be part of a number,
-      cap the length, `.decimals(n)` to show and round (`0.1 + 0.2` shows
-      float noise today), Up/Down with `.step(x)`. Dragging like egui's
-      `DragValue` waits for an app to ask.
+- [ ] Drag on a `number_input` to change it, like egui's `DragValue`,
+      once an app asks.
 - [ ] `tabs` that don't fit, decided: tabs other than the selected one
       shorten their labels with an ellipsis, the selected one keeps its full
       text; if they still don't fit, the bar scrolls sideways. Then the demo

@@ -32,6 +32,9 @@ struct Caret {
 
 const BLINK: Duration = Duration::from_millis(500);
 
+/// Whether an edit from the first value to the second may happen.
+type Accept = Box<dyn Fn(&str, &str) -> bool>;
+
 /// Single-line controlled text field: shows `value`, reports edits via `on_change`.
 pub struct TextInput {
     value: String,
@@ -44,6 +47,8 @@ pub struct TextInput {
     on_change: Option<OnChange<String>>,
     on_submit: Option<Handler>,
     on_blur: Option<Handler>,
+    on_arrow: Option<OnChange<Key>>,
+    accept: Option<Accept>,
     style: Style,
 }
 
@@ -61,6 +66,8 @@ pub fn text_input(value: impl Into<String>) -> TextInput {
         on_change: None,
         on_submit: None,
         on_blur: None,
+        on_arrow: None,
+        accept: None,
         style: Style {
             padding: taffy::Rect {
                 left: LengthPercentage::length(12.0),
@@ -91,6 +98,16 @@ impl TextInput {
     /// Called when the focus leaves the field, by a tap elsewhere or Tab.
     pub fn on_blur(mut self, f: impl Fn(&mut EventCx) + 'static) -> Self {
         self.on_blur = Some(Box::new(f));
+        self
+    }
+    /// Edits `f(old, new)` refuses leave the value and caret as they were.
+    pub(crate) fn accept(mut self, f: impl Fn(&str, &str) -> bool + 'static) -> Self {
+        self.accept = Some(Box::new(f));
+        self
+    }
+    /// Takes Up and Down while focused, which otherwise go on to the screen.
+    pub(crate) fn on_arrow(mut self, f: impl Fn(&mut EventCx, Key) + 'static) -> Self {
+        self.on_arrow = Some(Box::new(f));
         self
     }
     /// Hint shown in [`Role::Muted`] while the value is empty.
@@ -302,6 +319,11 @@ impl Widget for TextInput {
                 return;
             }
             // Up and Down go on to the screen, e.g. to move between fields.
+            if let (Key::Up | Key::Down, Some(f)) = (k, &self.on_arrow) {
+                f(cx, *k);
+                cx.stop();
+                return;
+            }
             if !matches!(k, Key::Up | Key::Down) {
                 cx.stop();
             }
@@ -322,6 +344,9 @@ impl Widget for TextInput {
         let replace = |cx: &mut EventCx, range: Range<usize>, with: &str| {
             let mut v = self.value.clone();
             v.replace_range(self.byte(range.start)..self.byte(range.end), with);
+            if self.accept.as_ref().is_some_and(|ok| !ok(&self.value, &v)) {
+                return;
+            }
             let at = range.start + with.chars().count();
             select(cx, at, at);
             cx.state.get::<Caret>().seen = v.clone();

@@ -5,12 +5,14 @@ use taffy::{FlexDirection, Style};
 
 use super::{Styled, stateful, text_input};
 use crate::theme::Role;
-use crate::widget::{Element, EventCx, Keyboard, OnChange};
+use crate::widget::{Element, EventCx, Key, Keyboard, OnChange};
 
 /// A field for a number in `range`; see [`number_input`].
 pub struct NumberInput {
     value: f64,
     range: RangeInclusive<f64>,
+    decimals: Option<u32>,
+    step: Option<f64>,
     on_change: Option<Rc<OnChange<f64>>>,
     style: Style,
 }
@@ -18,12 +20,16 @@ pub struct NumberInput {
 /// Text field for a number. What's typed stays as typed ("3.", "-", "2" on
 /// the way to "2026") and shows red while it isn't a number in range;
 /// `on_change` gets each value that is. Enter, or leaving the field, clamps
-/// the draft into range.
+/// the draft into range. Keys that can't make a number are ignored: letters,
+/// a minus when the range has no negatives, digits past what the range and
+/// [`decimals`](NumberInput::decimals) allow.
 #[doc = example!("number_input")]
 pub fn number_input(value: f64) -> NumberInput {
     NumberInput {
         value,
         range: f64::NEG_INFINITY..=f64::INFINITY,
+        decimals: None,
+        step: None,
         on_change: None,
         style: Style {
             flex_direction: FlexDirection::Column,
@@ -38,6 +44,19 @@ impl NumberInput {
         self.range = r;
         self
     }
+    /// Shows the value with `n` decimals, "12.50", and reports values rounded
+    /// to them; 0 takes whole numbers only. Without it the value shows at
+    /// most 10 decimals, so `0.1 + 0.2` shows as 0.3.
+    pub fn decimals(mut self, n: u32) -> Self {
+        self.decimals = Some(n);
+        self
+    }
+    /// Up and Down add and take `step` while the field is focused, within
+    /// the range.
+    pub fn step(mut self, step: f64) -> Self {
+        self.step = Some(step);
+        self
+    }
     /// Called with each valid value typed, and the clamped one on Enter or
     /// when the field is left.
     pub fn on_change(mut self, f: impl Fn(&mut EventCx, f64) + 'static) -> Self {
@@ -48,6 +67,67 @@ impl NumberInput {
 
 fn parse(s: &str) -> Option<f64> {
     s.trim().parse::<f64>().ok().filter(|v| v.is_finite())
+}
+
+/// Whether `to` is `from` with one stretch of it removed.
+fn deletes(from: &str, to: &str) -> bool {
+    let start = from
+        .bytes()
+        .zip(to.bytes())
+        .take_while(|(a, b)| a == b)
+        .count();
+    to.len() < from.len() && from.ends_with(&to[start..])
+}
+
+struct Rules {
+    range: RangeInclusive<f64>,
+    decimals: Option<u32>,
+}
+
+impl Rules {
+    fn show(&self, v: f64) -> String {
+        // + 0.0 turns -0 into 0.
+        let v = v + 0.0;
+        match self.decimals {
+            Some(n) => format!("{v:.*}", n as usize),
+            None => {
+                let s = format!("{v:.10}");
+                s.trim_end_matches('0').trim_end_matches('.').to_owned()
+            }
+        }
+    }
+
+    /// `v` rounded to the decimals and clamped into range.
+    fn fit(&self, v: f64) -> f64 {
+        let v = match self.decimals {
+            Some(n) => {
+                let k = 10f64.powi(n as i32);
+                (v * k).round() / k
+            }
+            None => v,
+        };
+        v.max(*self.range.start()).min(*self.range.end())
+    }
+
+    /// Whether typing may leave `s` in the field: on its way to a number.
+    fn accepts(&self, s: &str) -> bool {
+        let (lo, hi) = (*self.range.start(), *self.range.end());
+        let s = match s.strip_prefix('-') {
+            Some(rest) if lo < 0.0 => rest,
+            _ => s,
+        };
+        let biggest = lo.abs().max(hi.abs());
+        let int_cap = match biggest.is_finite() {
+            true => (biggest.trunc() as u64).to_string().len(),
+            false => 15,
+        };
+        let frac_cap = self.decimals.unwrap_or(10) as usize;
+        let digits = |p: &str, cap: usize| p.len() <= cap && p.bytes().all(|b| b.is_ascii_digit());
+        match s.split_once('.') {
+            Some((int, frac)) => frac_cap > 0 && digits(int, int_cap) && digits(frac, frac_cap),
+            None => digits(s, int_cap),
+        }
+    }
 }
 
 impl Styled for NumberInput {
@@ -61,29 +141,33 @@ impl From<NumberInput> for Element {
         let NumberInput {
             value,
             range,
+            decimals,
+            step,
             on_change,
             style,
         } = n;
-        let range = Rc::new(range);
+        let rules = Rc::new(Rules { range, decimals });
         // The draft and the value it was typed over; another value (set by
         // the app, or this field's value adjusted by it) replaces the draft.
         let mut s = stateful(move |draft: &Option<(f64, String)>, h| {
             let shown = match draft {
                 Some((v, s)) if *v == value => s.clone(),
-                _ => value.to_string(),
+                _ => rules.show(value),
             };
-            let valid = parse(&shown).is_some_and(|v| range.contains(&v));
-            let (r, f) = (range.clone(), on_change.clone());
-            let (f2, f3) = (on_change.clone(), on_change.clone());
-            let clamped = parse(&shown)
-                .unwrap_or(value)
-                .max(*range.start())
-                .min(*range.end());
+            let typed = parse(&shown);
+            let valid = typed.is_some_and(|v| rules.range.contains(&v));
+            let (r, f) = (rules.clone(), on_change.clone());
+            let (f2, f3, f4) = (on_change.clone(), on_change.clone(), on_change.clone());
+            let clamped = rules.fit(typed.unwrap_or(value));
             let edited = matches!(draft, Some((v, _)) if *v == value);
+            let (r2, base) = (rules.clone(), typed.unwrap_or(value));
+            let r3 = rules.clone();
             let mut field = text_input(shown)
                 .keyboard(Keyboard::Number)
+                // Deleting is always fine, even from a value longer than allowed.
+                .accept(move |old, new| deletes(old, new) || r3.accepts(new))
                 .on_change(move |cx, s| {
-                    let v = parse(&s).filter(|v| r.contains(v));
+                    let v = parse(&s).filter(|v| r.range.contains(v)).map(|v| r.fit(v));
                     if let (Some(v), Some(f)) = (v, &f) {
                         f(cx, v);
                     }
@@ -105,6 +189,15 @@ impl From<NumberInput> for Element {
                     }
                     cx.update(h, |d: &mut Option<(f64, String)>| *d = None);
                 });
+            if let Some(step) = step {
+                field = field.on_arrow(move |cx, k| {
+                    let to = r2.fit(base + if k == Key::Up { step } else { -step });
+                    if let Some(f) = f4.as_ref().filter(|_| to != value) {
+                        f(cx, to);
+                    }
+                    cx.update(h, |d: &mut Option<(f64, String)>| *d = None);
+                });
+            }
             if !valid {
                 field = field.color(Role::Danger);
             }
@@ -112,5 +205,31 @@ impl From<NumberInput> for Element {
         });
         *s.style_mut() = style;
         s.into()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shows_without_float_noise_or_with_set_decimals() {
+        let rules = |decimals| Rules {
+            range: f64::NEG_INFINITY..=f64::INFINITY,
+            decimals,
+        };
+        assert_eq!(rules(None).show(0.1 + 0.2), "0.3");
+        assert_eq!(rules(None).show(2026.0), "2026");
+        assert_eq!(rules(None).show(-0.0), "0");
+        assert_eq!(rules(Some(2)).show(12.5), "12.50");
+        assert_eq!(rules(Some(0)).show(2.6), "3");
+    }
+
+    #[test]
+    fn only_removing_a_stretch_counts_as_deleting() {
+        assert!(deletes("12345", "125"));
+        assert!(deletes("12345", ""));
+        assert!(!deletes("15.00", "-"));
+        assert!(!deletes("12", "12"));
     }
 }

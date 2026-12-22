@@ -123,7 +123,14 @@ fn number_input_keeps_out_of_range_drafts_until_valid() {
         assert_eq!(*root::<f64, _>(&mut rt), year, "after {typed}");
     }
     rt.dispatch(Event::Text("9".into()));
-    assert_eq!(*root::<f64, _>(&mut rt), 2026.0, "20269 is out of range");
+    assert_eq!(
+        *root::<f64, _>(&mut rt),
+        2026.0,
+        "no fifth digit below 2100"
+    );
+    rt.dispatch(Event::Key(Key::SelectAll));
+    rt.dispatch(Event::Text("3000".into()));
+    assert_eq!(*root::<f64, _>(&mut rt), 2026.0, "3000 is out of range");
     rt.dispatch(Event::Key(Key::Enter));
     assert_eq!(*root::<f64, _>(&mut rt), 2100.0, "Enter clamps");
     rt.dispatch(Event::Text("x".into()));
@@ -132,6 +139,83 @@ fn number_input_keeps_out_of_range_drafts_until_valid() {
         2100.0,
         "typed after the clamped value"
     );
+}
+
+struct Price(f64, Option<u32>);
+
+impl App for Price {
+    fn view(&self) -> Element {
+        let (start, decimals) = (self.0, self.1);
+        crate::widgets::stateful_with(
+            move || start,
+            move |&p: &f64, h| {
+                let mut n = number_input(p).range(0.0..=100.0).step(0.25);
+                if let Some(d) = decimals {
+                    n = n.decimals(d);
+                }
+                n.on_change(h.set(|ui, v| *ui = v))
+            },
+        )
+        .into()
+    }
+}
+
+fn typed(rt: &mut Runtime<Price>, keys: &[&str]) -> f64 {
+    rt.dispatch(Event::PointerDown { x: 10.0, y: 10.0 });
+    rt.dispatch(Event::PointerUp { x: 10.0, y: 10.0 });
+    rt.dispatch(Event::Key(Key::SelectAll));
+    for k in keys {
+        rt.dispatch(Event::Text((*k).into()));
+    }
+    *root::<f64, _>(rt)
+}
+
+#[test]
+fn number_input_ignores_keys_that_cannot_make_a_number() {
+    let mut rt = Runtime::new(Price(0.0, Some(2)));
+    rt.viewport = (200.0, 200.0);
+    rt.relayout();
+    assert_eq!(typed(&mut rt, &["1", "a", "5"]), 15.0, "a letter");
+    assert_eq!(
+        typed(&mut rt, &["-", "7"]),
+        7.0,
+        "a minus below no negatives"
+    );
+    assert_eq!(
+        typed(&mut rt, &["1", "0", "0", "0"]),
+        100.0,
+        "a fourth digit"
+    );
+    assert_eq!(
+        typed(&mut rt, &["1", ".", "2", "5", "9"]),
+        1.25,
+        "a third decimal"
+    );
+    let mut rt = Runtime::new(Price(0.0, Some(0)));
+    rt.viewport = (200.0, 200.0);
+    rt.relayout();
+    assert_eq!(
+        typed(&mut rt, &["4", ".", "5"]),
+        45.0,
+        "a point with no decimals"
+    );
+}
+
+#[test]
+fn number_input_rounds_to_its_decimals_and_steps() {
+    let mut rt = Runtime::new(Price(12.5, Some(2)));
+    rt.viewport = (200.0, 200.0);
+    rt.relayout();
+    rt.dispatch(Event::PointerDown { x: 10.0, y: 10.0 });
+    rt.dispatch(Event::PointerUp { x: 10.0, y: 10.0 });
+    rt.dispatch(Event::Key(Key::Up));
+    assert_eq!(*root::<f64, _>(&mut rt), 12.75);
+    rt.dispatch(Event::Key(Key::Down));
+    rt.dispatch(Event::Key(Key::Down));
+    assert_eq!(*root::<f64, _>(&mut rt), 12.25);
+    assert_eq!(typed(&mut rt, &["9", "9", ".", "9"]), 99.9);
+    rt.dispatch(Event::Key(Key::Up));
+    assert_eq!(*root::<f64, _>(&mut rt), 100.0, "within the range");
 }
 
 #[test]

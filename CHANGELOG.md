@@ -31,6 +31,10 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 - A pressed label that wraps stays regular instead of turning bold.
 - `number_input` clamps a draft out of range when the field is left, not only
   on Enter, and shows one in the theme's `danger`.
+- `number_input` ignores keys that can't make a number in its range
+  (letters, a minus with no negatives, digits past the range's or
+  `decimals`' length) and shows at most 10 decimals, so float noise like
+  `0.30000000000000004` reads 0.3. Use `text_input` for free text.
 - `Handle<Overlays>::confirm` draws its `ok` button in `danger`. For a
   question that destroys nothing, show a `dialog` of your own.
 
@@ -82,6 +86,8 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
   fonts, and `Text::ascent`, where the baseline sits below a line's top.
 - `Text::wrap`: where `layout` puts each word and line, at exact positions,
   to highlight, hit-test or animate words.
+- `NumberInput::decimals(n)` shows and rounds to `n` decimals, and
+  `NumberInput::step(x)` lets Up and Down change the value by `x`.
 
 ### Other
 
