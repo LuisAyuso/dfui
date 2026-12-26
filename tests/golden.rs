@@ -15,8 +15,9 @@ use dfui::widgets::{
     tooltip, wait_bar, wait_text,
 };
 use dfui::{
-    App, Bench, Bitmap, Color, Element, Event, Filter, Fit, Font, PaintCx, Path, Radii, Radius,
-    Rect, Role, Rounding, Shadow, Shape, Text, Theme, Widget,
+    App, Bench, Bitmap, Color, Direction, EditItem, EditMenu, Element, Event, Filter, Fit, Font,
+    MenuLayout, PaintCx, Path, Radii, Radius, Rect, Role, Rounding, Shadow, Shape, Text,
+    Theme, Widget, icons,
 };
 use image::{Rgba, RgbaImage};
 
@@ -441,6 +442,48 @@ fn edit_menu() {
     b.advance(Duration::from_millis(600));
     b.event(Event::PointerUp { x: 120.0, y: 92.0 });
     check("edit_menu", &b.image(SCALE));
+}
+
+/// A text field whose edit menu shows labels, icons or both.
+struct Labelled(MenuLayout, Direction);
+
+impl App for Labelled {
+    fn view(&self) -> Element {
+        let f = stateful_with(
+            || "Copy this word".to_string(),
+            |v: &String, h| text_input(v.clone()).on_change(h.set(|ui, v| *ui = v)),
+        );
+        provide(self.1, column([f.into()]).padding_xy(16.0, 72.0)).into()
+    }
+    fn edit_menu(&self) -> EditMenu {
+        EditMenu {
+            layout: self.0,
+            cut: EditItem::IconText(icons::cut(), "Cut".into()),
+            copy: EditItem::Text("Copy".into()),
+            select_all: EditItem::IconText(icons::select_all(), "Select all".into()),
+            ..EditMenu::default()
+        }
+    }
+}
+
+#[test]
+fn edit_menu_labels() {
+    let shot = |layout, direction, x: f32| {
+        let mut b = Bench::new(Labelled(layout, direction), (360.0, 330.0));
+        b.event(Event::PointerDown { x, y: 92.0 });
+        b.advance(Duration::from_millis(600));
+        b.event(Event::PointerUp { x, y: 92.0 });
+        // Hovering lights an item of the column.
+        b.event(Event::PointerMove { x, y: 150.0 });
+        b.image(SCALE)
+    };
+    let frames = [
+        shot(MenuLayout::Horizontal, Direction::Ltr, 120.0),
+        shot(MenuLayout::Vertical, Direction::Ltr, 120.0),
+        shot(MenuLayout::Horizontal, Direction::Rtl, 260.0),
+        shot(MenuLayout::Vertical, Direction::Rtl, 260.0),
+    ];
+    check("edit_menu_labels", &strip(&frames));
 }
 
 #[test]

@@ -241,6 +241,8 @@ GPU opportunities, from reading `shader.wgsl` (unmeasured; time each with
 
 - [ ] Test hooks in production code: `ime_requests` on `Runtime` and the
       settable clock.
+- [ ] Bless `edit_menu_labels` again on the reference machine: it was made on
+      a laptop, whose GPU draws a few pixels differently.
 - [ ] Goldens only run on the reference machine (a tolerance or a pinned
       software GPU would let CI run them); pattern tests use fixed
       coordinates. Fold the demo's `#[ignore]` snapshot tests into them.
