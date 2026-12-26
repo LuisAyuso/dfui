@@ -48,6 +48,13 @@ fn frames(c: &mut Criterion) {
         GpuBench::new(TextWall, SIZE, SCALE),
         Some(meter),
     );
+    // Next to nothing redrawn: the pass from the canvas to the screen.
+    gpu_time(
+        c,
+        "gpu/present",
+        GpuBench::new(TextWall, SIZE, SCALE),
+        Some(Rect::new(0.0, 0.0, 1.0, 1.0)),
+    );
 }
 
 criterion_group!(benches, frames);

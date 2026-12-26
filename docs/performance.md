@@ -88,6 +88,53 @@ a partial frame is ~15× cheaper than a full one on the phone. The phone holds
 Boot: runtime and first layout without a window (`startup/cards_10`) 504 µs
 desktop, 450 µs phone.
 
+### A laptop with an integrated GPU
+
+Surface Pro, i5-7300U with an Intel HD 620 (Mesa 26.3.3), measured on 27 Dec
+2026 at `d4fb54e`. **This machine scales its clocks and throttles**: it has
+no fan, and ran on the charger with the `powersave` governor and the
+`balanced` profile. Read the numbers as what such a laptop gives, not as
+a baseline to compare commits with, nor like for like with the desktop,
+which ran on `performance`.
+
+GPU per frame, same scenes and size as above, over two runs that agree
+within 4%:
+
+| Bench | HD 620 | GPU clock (of 1100 MHz) |
+|---|---|---|
+| `gpu/cards_10` | 4.5 ms | ~1000 MHz |
+| `gpu/text_wall` | 4.8 ms | ~1000 MHz |
+| `gpu/covers` | 3.9 ms | ~900–1000 MHz |
+| `gpu/covers_cover` | 3.9 ms | ~800–900 MHz |
+| `gpu/text_wall_partial` | 2.2 ms | ~300–430 MHz |
+
+The clock drops when there is little to draw, so the partial frame looks
+dearer than it is: don't divide it by the full one. Full frames fit a 60 Hz
+budget (16.7 ms) three times over.
+
+CPU per frame:
+
+| Bench | 10 cards | 100 cards | 1000 cards |
+|---|---|---|---|
+| `frame/cards` | 62 µs | 388 µs | 7.06 ms |
+| `frame/edit` | 95 µs | 519 µs | 7.81 ms |
+| `frame/scroll` | 42 µs | 65 µs | 303 µs |
+| `frame/filter` | | 238 µs | 4.12 ms |
+| `frame/sort` | | 450 µs | 8.05 ms |
+| `frame/resize` | 96 µs | 584 µs | 7.49 ms |
+| `frame/pointer_move` | 0.24 µs | 1.1 µs | 9.6 µs |
+
+| Bench | 1000 rows | 100 000 rows |
+|---|---|---|
+| `list/frame` | 108 µs | 724 µs |
+| `list/scroll` | 61 µs | 113 µs |
+| `table/frame` | 179 µs | 917 µs |
+| `table/frame_sorted` | 190 µs | 2.06 ms |
+| `table/scroll` | 91 µs | 159 µs |
+
+A keystroke costs 15 µs alone and 115 µs beside 100 cards; a paragraph
+4.8 µs, 74 ns cached; a changed word 2.8 µs; `startup/cards_10` 745 µs.
+
 ## uibench
 
 [uibench](https://github.com/LuisAyuso/uibench) has one coding agent per
