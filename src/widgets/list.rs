@@ -532,6 +532,13 @@ impl Widget for List {
                 corrected = true;
             }
         }
+        // Rows measured shorter than their estimate end the list earlier.
+        let past = s.scroll.offset - s.scroll.link.span.get().max;
+        if past > 0.5 {
+            s.scroll.offset -= past;
+            s.scroll.drag.shift(-past);
+            corrected = true;
+        }
         let (offset, vh) = (s.scroll.offset, s.viewport());
         let mut y = s.top - offset;
         let mut anchor = None;

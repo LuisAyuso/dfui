@@ -245,6 +245,11 @@ GPU opportunities, from reading `shader.wgsl` (unmeasured; time each with
 
 ## Testing and tooling
 
+- [x] Property tests for wrapping (`src/text.rs`), carets in several rows
+      (`src/caret.rs`) and scrolling (`src/runtime/scrollbar_tests.rs`), next
+      to the one for the tree (`src/runtime/stress.rs`).
+- [ ] Property tests don't cover `table`, `tree`, sideways or nested scrolls,
+      or an input method composing.
 - [ ] Test hooks in production code: `ime_requests` on `Runtime` and the
       settable clock.
 - [ ] Bless `edit_menu_labels`, `text_input_lines`, `scrollbars`,

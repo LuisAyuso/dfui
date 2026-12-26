@@ -1,0 +1,11 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 3278f24c83fe779fddfdbc064e41527f45ea1592129ac3bf0415b5f576f86162 # shrinks to s = "extraordinarily", width = 28.360567, rtl = true
+cc 8a49ef6b52eeff4f682545184f2048abd22ecfe6fc5f839c84b90a1ea0fcae66 # shrinks to s = "אבגדהוזחטיכלמנ  ", width = 147.28944, rtl = false
+cc bfc6016261d97be1cff6389dd3b5b94750479d797e1b72e40ee0533f8197a4c4 # shrinks to s = "extraordinarily    שלום word \n", width = 137.82391, rtl = true
+cc fc4eaa46dc06ba4bb68aebaecdff185cd6cc5c6602163b19923469e74a91c0c2 # shrinks to s = "extraordinarily.", width = 30.45548, rtl = true
+cc d021224354d0b93a3b39c72f671d6115c4ea52a7e2fd037074b437f9dd0e99c1 # shrinks to s = "שלוםword👍aextraordinarily.", width = 141.42412, rtl = false

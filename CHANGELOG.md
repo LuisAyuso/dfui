@@ -57,6 +57,13 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
   `Shape::mirrored` turn arrows around; `direction()` on `PaintCx`, `EventCx`
   and `Text` tells a widget which way it reads.
 
+### Other
+
+- A list flung to its end no longer rests a little past it when its last rows
+  are shorter than the others.
+- Text starting with a space wraps after it when the first word doesn't fit,
+  and words of mixed direction keep to the line where they are cut.
+
 ## 0.5.0 (2026-12-22)
 
 ### Breaking

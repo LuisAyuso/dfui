@@ -726,17 +726,17 @@ impl Text {
         out
     }
 
-    /// `word` cut into parts no wider than `max`, as `width` gives them, or
-    /// `None` if it fits. A line narrower than a letter leaves it whole.
+    /// `word` cut into parts no wider than `max`, as `width` gives them from
+    /// their first byte and text, or `None` if it fits. A line narrower than a letter leaves it whole.
     fn split_word<'a>(
         &self,
         word: &'a str,
         size: f32,
         max: f32,
-        width: impl Fn(&str) -> f32,
+        width: impl Fn(usize, &str) -> f32,
     ) -> Option<Vec<&'a str>> {
         // Hardly a letter is wider than 1.5 em: most words need no measuring.
-        if max < size || word.len() as f32 * size * 1.5 <= max || width(word) <= max {
+        if max < size || word.len() as f32 * size * 1.5 <= max || width(0, word) <= max {
             return None;
         }
         // Nor narrower than an eighth.
@@ -746,7 +746,8 @@ impl Text {
             let ends: Vec<usize> = (rest.grapheme_indices(true).take(most))
                 .map(|(i, g)| i + g.len())
                 .collect();
-            let n = ends.partition_point(|&e| width(&rest[..e]) <= max).max(1);
+            let at = word.len() - rest.len();
+            let n = (ends.partition_point(|&e| width(at, &rest[..e]) <= max)).max(1);
             let (part, after) = rest.split_at(ends[n - 1]);
             parts.push(part);
             rest = after;
@@ -779,7 +780,7 @@ impl Text {
             let (mut start, mut end) = (at, at);
             let mut wrapped = false;
             let parts = line.split(' ').enumerate().flat_map(|(i, word)| {
-                let width = |w: &str| self.shaped(face, w, None).advance * size;
+                let width = |_: usize, w: &str| self.shaped(face, w, None).advance * size;
                 parts(i, word, self.split_word(word, size, max, width))
             });
             for Part {
@@ -792,7 +793,7 @@ impl Text {
                 let first = glyphs.len();
                 clusters.clear();
                 let ww = self.word(face, word, size, &mut glyphs, &mut clusters);
-                if cut || x > 0.0 && x + space + ww > max {
+                if cut || spaced && x + space + ww > max {
                     if let Some(o) = out.as_deref_mut() {
                         o.lines.push(TextLine {
                             range: start..end,
@@ -1025,10 +1026,8 @@ impl Text {
             let parts = text.split(' ').enumerate().flat_map(|(i, word)| {
                 let from = start;
                 start += word.len() + 1;
-                // Parts are measured from the word's start, as levels hardly
-                // change what a letter takes.
-                let width = |w: &str| {
-                    let p = self.pieces(face, size, w, 0, &levels[from..]);
+                let width = |at: usize, w: &str| {
+                    let p = self.pieces(face, size, w, 0, &levels[from + at..]);
                     p.iter().map(|p| p.width).sum()
                 };
                 parts(i, word, self.split_word(word, size, max, width))
@@ -1043,7 +1042,7 @@ impl Text {
                 let from = at - first;
                 let mut pieces = self.pieces(face, size, word, at, &levels[from..]);
                 let ww: f32 = pieces.iter().map(|p| p.width).sum();
-                if cut || l.width > 0.0 && l.width + space + ww > max {
+                if cut || spaced && l.width + space + ww > max {
                     lines.push(std::mem::replace(&mut l, line(at)));
                     wrapped = true;
                 } else if spaced {
@@ -1241,9 +1240,25 @@ impl Text {
     }
 }
 
+/// Words of both directions, long ones, accents, emoji, spaces and line breaks.
+#[cfg(test)]
+pub(crate) fn mixed_text() -> impl proptest::strategy::Strategy<Value = String> {
+    use proptest::prelude::*;
+    let part = prop_oneof![
+        4 => Just(" "),
+        1 => Just("\n"),
+        8 => proptest::sample::select(vec![
+            "a", "word", "extraordinarily", "https://example.org/a/b", "e\u{301}", "ü",
+            "אב", "שלום", "אבגדהוזחטיכלמנ", "سلام", "لا", "12", "3,5", "(", ")", ".", "👍", "-",
+        ]),
+    ];
+    proptest::collection::vec(part, 0..14).prop_map(|p| p.concat())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::prelude::*;
 
     #[test]
     fn words_and_lines_follow_the_wrap() {
@@ -1289,6 +1304,47 @@ mod tests {
         let two = t.layout("hello world", Font::DEFAULT, 20.0, Some(one.width - 1.0));
         assert!(two.height > one.height);
         assert!(two.width < one.width);
+    }
+
+    proptest! {
+        #[test]
+        fn wrapping_loses_nothing_and_keeps_to_the_width(
+            s in mixed_text(),
+            width in 20.0..200.0f32,
+            rtl in any::<bool>(),
+        ) {
+            let t = Text::default();
+            t.set_rtl(rtl);
+            let w = t.wrap(&s, Font::DEFAULT, 16.0, Some(width));
+            let mut at = 0;
+            for l in &w.lines {
+                prop_assert!(at <= l.range.start && l.range.start <= l.range.end);
+                let skipped = &s[at..l.range.start];
+                prop_assert!(skipped.chars().all(|c| c == ' ' || c == '\n'), "lost {skipped:?}");
+                at = l.range.end;
+                let line = &s[l.range.clone()];
+                // Alone, a letter wider than the line sticks out.
+                let one = line.graphemes(true).count() <= 1;
+                prop_assert!(l.width <= width + 0.01 || one, "{line:?} is {} wide", l.width);
+            }
+            prop_assert!(s[at..].chars().all(|c| c == ' ' || c == '\n'), "lost {:?}", &s[at..]);
+            for word in &w.words {
+                prop_assert!(w.lines[word.line].range.start <= word.range.start);
+                prop_assert!(word.range.end <= w.lines[word.line].range.end);
+            }
+            let l = t.layout(&s, Font::DEFAULT, 16.0, Some(width));
+            let lines = t.line_height(Font::DEFAULT, 16.0) * w.lines.len() as f32;
+            prop_assert_eq!(l.height, lines.ceil());
+        }
+
+        #[test]
+        fn cut_text_fits(s in mixed_text(), width in 40.0..200.0f32, lines in 1..4usize) {
+            let t = Text::default();
+            let cut = t.truncate(&s, Font::DEFAULT, 16.0, width, lines);
+            let l = t.layout(&cut, Font::DEFAULT, 16.0, Some(width));
+            let most = t.line_height(Font::DEFAULT, 16.0) * lines as f32 + 1.0;
+            prop_assert!(l.width <= width && l.height <= most, "{cut:?}");
+        }
     }
 
     #[test]

@@ -40,6 +40,9 @@ impl Cell {
     }
 }
 
+/// Room for the caret itself after a row's last letter.
+const CARET: f32 = 2.0;
+
 /// One unwrapped line, laid out as [`Text::layout`] draws it.
 pub(crate) struct CaretLine {
     /// In reading order.
@@ -52,6 +55,8 @@ pub(crate) struct CaretLine {
     width: f32,
     /// The interface reads right to left, so the line keeps to the right.
     rtl: bool,
+    /// Its paragraph does, so spaces at its end are on the left.
+    para_rtl: bool,
 }
 
 impl CaretLine {
@@ -90,6 +95,7 @@ impl CaretLine {
             start,
             width,
             rtl: text.direction() == Direction::Rtl,
+            para_rtl: row.rtl,
         }
     }
 
@@ -172,8 +178,7 @@ impl CaretLine {
     /// How far to scroll the line in a box `width` wide to show a caret at
     /// `s`. Negative for a line that keeps to the right edge.
     fn shift(&self, s: Spot, width: f32) -> f32 {
-        // Room for the caret itself.
-        let over = |x: f32| x + 2.0 - width;
+        let over = |x: f32| x + CARET - width;
         match self.rtl {
             true => over(self.width).min(self.x(s)),
             false => over(self.x(s)).max(0.0),
@@ -185,6 +190,16 @@ impl CaretLine {
 const LTR_MARK: &str = "\u{200e}";
 const RTL_MARK: &str = "\u{200f}";
 const MARK_LEN: usize = LTR_MARK.len();
+
+/// What `s` needs in front to be drawn in a paragraph that reads right to
+/// left, or doesn't.
+fn mark(text: &Text, s: &str, rtl: bool) -> &'static str {
+    match !s.is_empty() && text.reads_rtl(s) != rtl {
+        true if rtl => RTL_MARK,
+        true => LTR_MARK,
+        false => "",
+    }
+}
 
 struct Row {
     /// Its part of the whole text, without the line break after it.
@@ -215,16 +230,14 @@ impl Rows {
         let mut rows = Vec::new();
         let mut row = |s: &str, chars: Range<usize>, wraps: bool, rtl: bool| {
             // Wrapped, a row may start with a word of the other direction.
-            let mark = width.is_some() && !s.is_empty() && text.reads_rtl(s) != rtl;
-            let first = match mark {
-                true if rtl => RTL_MARK,
-                true => LTR_MARK,
-                false => "",
+            let first = match width {
+                Some(_) => mark(text, s, rtl),
+                None => "",
             };
             rows.push(Row {
                 chars,
                 text: format!("{first}{s}"),
-                mark,
+                mark: !first.is_empty(),
                 wraps,
                 rtl,
             });
@@ -235,7 +248,7 @@ impl Rows {
                 let mut at = 0;
                 for p in s.split('\n') {
                     let rtl = text.reads_rtl(p);
-                    let parts = wrap(text, p, font, size, width);
+                    let parts = wrap(text, p, rtl, font, size, width - CARET);
                     let last = parts.len() - 1;
                     for (i, part) in parts.into_iter().enumerate() {
                         let n = part.chars().count();
@@ -294,11 +307,15 @@ impl Rows {
     }
 
     /// How far left of a box `width` wide `line` starts, with the caret at
-    /// `s`: one row scrolls to show it, wrapped ones fit.
+    /// `s`: one row scrolls to show it, wrapped ones fit but for the spaces at
+    /// their end, which hang out on the side their paragraph ends.
     pub(crate) fn shift(&self, line: &CaretLine, s: Spot, width: f32) -> f32 {
-        match (self.single, line.rtl) {
-            (true, _) => line.shift(s, width),
-            (false, true) => line.width + 2.0 - width,
+        let over = line.width + CARET - width;
+        match (line.rtl, line.para_rtl) {
+            _ if self.single => line.shift(s, width),
+            (true, true) => over,
+            (true, false) => over.min(0.0),
+            (false, true) => over.max(0.0),
             (false, false) => 0.0,
         }
     }
@@ -310,7 +327,7 @@ impl Rows {
         let x = line.x(s) - self.shift(&line, s, width);
         match self.single {
             true => x,
-            false => x.min(width - 2.0).max(0.0),
+            false => x.min(width - CARET).max(0.0),
         }
     }
 
@@ -422,22 +439,35 @@ impl Rows {
     }
 }
 
-/// `s`, without line breaks, cut into rows at most `width` wide. A row keeps
+/// `s`, a paragraph that reads right to left if `rtl`, cut into rows at most `width` wide. A row keeps
 /// the spaces it wraps at, which may hang out of it.
-fn wrap<'a>(text: &Text, s: &'a str, font: Font, size: f32, width: f32) -> Vec<&'a str> {
-    let (boxes, _) = text.char_boxes(s, font, size);
+fn wrap<'a>(text: &Text, s: &'a str, rtl: bool, font: Font, size: f32, width: f32) -> Vec<&'a str> {
+    let measure = |s: &str| -> Vec<f32> {
+        let first = mark(text, s, rtl);
+        let (boxes, _) = text.char_boxes(&format!("{first}{s}"), font, size);
+        let boxes = boxes.iter().skip(first.chars().count());
+        boxes.map(|c| c.right - c.left).collect()
+    };
+    let mut widths = measure(s);
+    let mut char = 0;
+    let letters: Vec<(usize, usize, &str)> = (s.grapheme_indices(true))
+        .map(|(b, g)| {
+            let at = char;
+            char += g.chars().count();
+            (b, at, g)
+        })
+        .collect();
     let mut out = Vec::new();
     // Bytes where the row starts and where it could wrap, and the widths since.
     let (mut start, mut space) = (0, 0);
     let (mut x, mut since) = (0.0f32, 0.0f32);
-    let mut char = 0;
-    for (b, g) in s.grapheme_indices(true) {
-        let n = g.chars().count();
-        let w: f32 = boxes[char..char + n].iter().map(|c| c.right - c.left).sum();
-        char += n;
+    let mut i = 0;
+    while let Some(&(b, at, g)) = letters.get(i) {
+        let w: f32 = widths[at..at + g.chars().count()].iter().sum();
         if g == " " {
             x += w;
             (space, since) = (b + 1, 0.0);
+            i += 1;
             continue;
         }
         if x + w > width && space > start {
@@ -446,11 +476,27 @@ fn wrap<'a>(text: &Text, s: &'a str, font: Font, size: f32, width: f32) -> Vec<&
         }
         // A word longer than a row.
         if x + w > width && b > start {
-            out.push(&s[start..b]);
-            (start, x, since) = (b, 0.0, 0.0);
+            let mut end = i;
+            // Letters beside a cut lose their kerning, or join differently.
+            let wide = |end: usize| {
+                let row = &s[start..letters[end].0];
+                measure(row).iter().sum::<f32>() > width
+            };
+            while letters[end - 1].0 > start && wide(end) {
+                end -= 1;
+            }
+            let (from, first, _) = letters[end];
+            let word = s[from..].split(' ').next().unwrap_or("");
+            let again = measure(word);
+            widths[first..first + again.len()].copy_from_slice(&again);
+            out.push(&s[start..letters[end].0]);
+            (start, x, since) = (letters[end].0, 0.0, 0.0);
+            i = end;
+            continue;
         }
         x += w;
         since += w;
+        i += 1;
     }
     out.push(&s[start..]);
     out
@@ -459,6 +505,8 @@ fn wrap<'a>(text: &Text, s: &'a str, font: Font, size: f32, width: f32) -> Vec<&
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::text::mixed_text;
+    use proptest::prelude::*;
 
     fn line_in(t: &Text, s: &str) -> CaretLine {
         Rows::new(t, s, Font::DEFAULT, 20.0, None).line(t, 0)
@@ -574,7 +622,7 @@ mod tests {
         assert_eq!(texts(&rows(&t, "", 100.0)), [""]);
         assert_eq!(texts(&rows(&t, "a\n\nb\n", 100.0)), ["a", "", "b", ""]);
         let w = |s: &str| t.char_boxes(s, Font::DEFAULT, 20.0).1;
-        let two = w("one two") + 0.5;
+        let two = w("one two") + CARET + 0.5;
         assert_eq!(
             texts(&rows(&t, "one two one", two)),
             ["one two ", "one"],
@@ -595,7 +643,7 @@ mod tests {
     #[test]
     fn rows_keep_their_paragraphs_direction() {
         let t = Text::default();
-        let width = t.char_boxes("אבגד", Font::DEFAULT, 20.0).1 + 1.0;
+        let width = t.char_boxes("אבגד", Font::DEFAULT, 20.0).1 + CARET + 1.0;
         let r = rows(&t, "אבגד one", width);
         assert_eq!(r.len(), 2);
         assert!(r.rows[1].mark, "starts with an English word");
@@ -630,6 +678,126 @@ mod tests {
         }
     }
 
+    /// Every spot a caret can be at, but for those after spaces that hang out
+    /// of the box and the one after the space a row wraps at: clicks and
+    /// arrows go before that one.
+    fn spots(t: &Text, r: &Rows, s: &str, width: f32) -> Vec<Spot> {
+        let mut at = vec![0];
+        for g in s.graphemes(true) {
+            at.push(at[at.len() - 1] + g.chars().count());
+        }
+        let both = |pos| [false, true].map(|lead| Spot { pos, lead });
+        let hangs = |s: &Spot| {
+            let i = r.row_of(*s);
+            let (row, line) = (&r.rows[i], r.line(t, i));
+            let x = line.x(*s) - r.shift(&line, *s, width);
+            row.wraps && s.pos == row.chars.end && row.text.ends_with(' ')
+                || !(-0.01..=width - CARET + 0.01).contains(&x)
+        };
+        let all = at.into_iter().flat_map(both);
+        all.filter(|s| !hangs(s)).collect()
+    }
+
+    proptest! {
+        #[test]
+        fn rows_hold_all_text_and_keep_to_the_width(
+            s in mixed_text(), width in 20.0..200.0f32, rtl in any::<bool>(),
+        ) {
+            let t = Text::default();
+            t.set_rtl(rtl);
+            let r = rows(&t, &s, width);
+            let chars: Vec<char> = s.chars().collect();
+            let mut at = 0;
+            for (i, row) in r.rows.iter().enumerate() {
+                prop_assert_eq!(row.chars.start, at);
+                let text: String = chars[row.chars.clone()].iter().collect();
+                prop_assert_eq!(&row.text[if row.mark { MARK_LEN } else { 0 }..], &text);
+                let line = r.line(&t, i);
+                let shift = r.shift(&line, Spot::default(), width);
+                let letters = text.trim_end_matches(' ').chars().count() + at;
+                let one = text.trim().graphemes(true).count() <= 1;
+                for c in line.cells.iter().filter(|c| c.chars.end <= letters) {
+                    let (left, right) = (c.left - shift, c.right - shift);
+                    // Widths are rounded up to whole pixels.
+                    let inside = left >= -1.0 && right <= width + 1.0;
+                    prop_assert!(inside || one, "{text:?} has a letter at {left}..{right}");
+                }
+                at = row.chars.end + usize::from(!row.wraps && i + 1 < r.len());
+            }
+            prop_assert_eq!(at, chars.len());
+        }
+
+        #[test]
+        fn a_click_on_the_caret_leaves_it_there(
+            s in mixed_text(), width in 20.0..200.0f32, rtl in any::<bool>(),
+        ) {
+            let t = Text::default();
+            t.set_rtl(rtl);
+            let r = rows(&t, &s, width);
+            for spot in spots(&t, &r, &s, width) {
+                let (row, x) = (r.row_of(spot), r.x(&t, spot, width));
+                prop_assert!((0.0..=width).contains(&x), "{spot:?} at {x}");
+                let again = r.at(&t, row, x, spot, width);
+                prop_assert_eq!(r.row_of(again), row, "{:?} to {:?}", spot, again);
+                let back = r.x(&t, again, width);
+                prop_assert!((back - x).abs() < 0.6, "{spot:?} at {x}, {again:?} at {back}");
+            }
+        }
+
+        #[test]
+        fn up_and_down_move_by_one_row(
+            s in mixed_text(), width in 20.0..200.0f32, rtl in any::<bool>(),
+        ) {
+            let t = Text::default();
+            t.set_rtl(rtl);
+            let r = rows(&t, &s, width);
+            for spot in spots(&t, &r, &s, width) {
+                let (row, x) = (r.row_of(spot), r.x(&t, spot, width));
+                let down = r.rows_from(&t, spot, 1, x, width);
+                if row + 1 == r.len() {
+                    prop_assert_eq!(down.pos, s.chars().count());
+                    continue;
+                }
+                prop_assert_eq!(r.row_of(down), row + 1);
+                let up = r.rows_from(&t, down, -1, x, width);
+                prop_assert_eq!(r.row_of(up), row);
+                let back = r.x(&t, up, width);
+                prop_assert!((back - x).abs() < 0.6, "{spot:?} at {x}, back at {back}");
+            }
+        }
+
+        #[test]
+        fn an_arrow_held_down_reaches_the_last_row(
+            s in mixed_text(), width in 20.0..200.0f32, rtl in any::<bool>(),
+        ) {
+            let t = Text::default();
+            t.set_rtl(rtl);
+            let r = rows(&t, &s, width);
+            // Paragraphs of both directions turn an arrow around between them.
+            if r.rows.iter().any(|x| x.rtl != r.rows[0].rtl) {
+                return Ok(());
+            }
+            let forward = !r.rows[0].rtl;
+            for (right, last) in [(forward, r.len() - 1), (!forward, 0)] {
+                let mut at = match right == forward {
+                    true => r.row_edge(&t, Spot::default(), false),
+                    false => r.end(r.len() - 1),
+                };
+                let mut seen = vec![at];
+                loop {
+                    let next = r.step(&t, at, right);
+                    if next == at {
+                        break;
+                    }
+                    prop_assert!(!seen.contains(&next), "{next:?} again after {seen:?}");
+                    seen.push(next);
+                    at = next;
+                }
+                prop_assert_eq!(r.row_of(at), last, "stuck after {:?}", seen);
+            }
+        }
+    }
+
     #[test]
     fn up_and_down_keep_the_column() {
         let t = Text::default();
@@ -645,7 +813,7 @@ mod tests {
         assert_eq!(r.rows_from(&t, from, -1, x, 200.0).pos, 0);
         assert_eq!(r.rows_from(&t, short, 5, x, 200.0).pos, 11);
         // End stays in a row that wraps, before the space it wraps at.
-        let width = t.char_boxes("one two", Font::DEFAULT, 20.0).1 + 0.5;
+        let width = t.char_boxes("one two", Font::DEFAULT, 20.0).1 + CARET + 0.5;
         let r = rows(&t, "one two one", width);
         let end = r.row_edge(&t, Spot::default(), true);
         assert_eq!((end.pos, r.row_of(end)), (7, 0));

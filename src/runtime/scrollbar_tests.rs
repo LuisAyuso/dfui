@@ -4,6 +4,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
+use proptest::prelude::*;
 use taffy::Direction;
 
 use crate::model::Keyed;
@@ -351,4 +352,129 @@ fn dragging_through_a_long_list_always_shows_rows() {
         let end = rows.iter().map(|r| r.y + r.h).fold(f32::MIN, f32::max);
         assert!(top <= 0.0 && end >= 199.0, "at {y}: {top}..{end}");
     }
+}
+
+/// Something a user or the app does to a scroller.
+#[derive(Clone, Debug)]
+enum Act {
+    /// Dragged by this over so many ms, by a finger or the mouse, from its
+    /// right edge, where the scrollbar is, or beside it.
+    Drag(f32, u64, bool, bool),
+    Wheel(f32),
+    Wait(u64),
+    /// Its content gets this many rows.
+    Rows(usize),
+}
+
+fn act() -> impl Strategy<Value = Act> {
+    prop_oneof![
+        3 => (-400.0..400.0f32, 1..300u64, any::<bool>(), any::<bool>())
+            .prop_map(|(by, ms, mouse, edge)| {
+                // No finger is faster than 8 px/ms; a list shows a frame or
+                // two without rows when flung past those it has built.
+                Act::Drag(by, ms.max((by.abs() / 8.0) as u64), mouse, edge)
+            }),
+        2 => (-300.0..300.0f32).prop_map(Act::Wheel),
+        2 => (0..600u64).prop_map(Act::Wait),
+        1 => (0..80usize).prop_map(Act::Rows),
+    ]
+}
+
+/// A page, a list or a text field of so many rows, 200 px tall.
+struct Any(u8, Rc<RefCell<Vec<It>>>, Scrollbar);
+
+impl App for Any {
+    fn view(&self) -> Element {
+        let n = self.1.borrow().len();
+        let page: Element = match self.0 {
+            0 => {
+                let rows = (0..n).map(|_| spacer().height(30.0).into());
+                scroll(column(rows)).scrollbar(self.2).height(200.0).into()
+            }
+            1 => list(self.1.clone(), |it: &It| {
+                spacer().height(30.0 + (it.0 % 3) as f32 * 15.0)
+            })
+            .animate(false)
+            .scrollbar(self.2)
+            .height(200.0)
+            .into(),
+            _ => text_input(vec!["line"; n.max(1)].join("\n"))
+                .lines(8..=8)
+                .scrollbar(self.2)
+                .on_change(|_, _| {})
+                .into(),
+        };
+        column([page]).into()
+    }
+}
+
+proptest! {
+    #[test]
+    fn scrollers_stay_in_range_settle_and_never_show_a_gap(
+        kind in 0..3u8,
+        rows in 0..80usize,
+        always in any::<bool>(),
+        acts in proptest::collection::vec(act(), 1..12),
+    ) {
+        let fill = |n: usize| (0..n as u64).map(It).collect::<Vec<_>>();
+        let items = Rc::new(RefCell::new(fill(rows)));
+        let show = if always { Scrollbar::Always } else { Scrollbar::Auto };
+        let mut b = Bench::new(Any(kind, items.clone(), show), (200.0, 300.0));
+        b.settle();
+        // Where the content shows, whether it has come to rest or not.
+        let covered = |b: &mut Bench<Any>, slack: f32| -> Result<(), TestCaseError> {
+            let heights = [30.0, 45.0, 60.0];
+            let placed: Vec<Rect> = b.0.placed.iter().map(|p| p.rect).collect();
+            let rows: Vec<&Rect> = placed.iter().filter(|r| heights.contains(&r.h)).collect();
+            let top = rows.iter().map(|r| r.y).fold(f32::MAX, f32::min);
+            let end = rows.iter().map(|r| r.y + r.h).fold(f32::MIN, f32::max);
+            // Short content has nothing to cover the rest with.
+            if kind < 2 && b.0.app.1.borrow().len() >= 7 {
+                prop_assert!(top <= slack && end >= 199.0 - slack, "rows at {top}..{end}");
+            }
+            Ok(())
+        };
+        for a in &acts {
+            match *a {
+                Act::Drag(by, ms, mouse, edge) => {
+                    let x = if edge { 195.0 } else { 80.0 };
+                    match mouse {
+                        true => b.hover(x, 100.0),
+                        false => b.0.mouse = false,
+                    }
+                    b.drag((x, 100.0), (x, 100.0 + by), Duration::from_millis(ms));
+                }
+                Act::Wheel(dy) => b.event(Event::Wheel { x: 80.0, y: 100.0, dx: 0.0, dy }),
+                Act::Wait(ms) => b.advance(Duration::from_millis(ms)),
+                Act::Rows(n) => {
+                    *items.borrow_mut() = fill(n);
+                    b.frame();
+                }
+            }
+            // Past an end there is a gap, but less than the box.
+            b.advance(Duration::from_millis(40));
+            covered(&mut b, 190.0)?;
+        }
+        // Out of a text field, whose caret blinks on. Panics if it never
+        // comes to rest.
+        b.tap(100.0, 290.0);
+        b.settle();
+        covered(&mut b, 0.5)?;
+    }
+}
+
+#[test]
+fn a_list_flung_to_its_end_rests_there() {
+    let items = Rc::new(RefCell::new((0..3).map(It).collect::<Vec<_>>()));
+    let mut b = Bench::new(Any(1, items.clone(), Scrollbar::Auto), (200.0, 300.0));
+    b.settle();
+    // The new rows count with an estimate until they are built.
+    *items.borrow_mut() = (0..19).map(It).collect();
+    b.frame();
+    b.drag((80.0, 100.0), (80.0, -160.0), Duration::from_millis(1));
+    b.settle();
+    let rows = b.0.placed.iter().map(|p| p.rect);
+    let rows = rows.filter(|r| [30.0, 45.0, 60.0].contains(&r.h));
+    let end = rows.map(|r| r.y + r.h).fold(f32::MIN, f32::max);
+    assert!((end - 200.0).abs() < 0.5, "the last row ends at {end}");
 }

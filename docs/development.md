@@ -13,6 +13,14 @@ scripts/android-bench.sh gpu       # same benches on the connected phone (or cpu
 
 `scripts/android-bench.sh` needs the Android setup in [android.md](android.md).
 
+## Property tests
+
+Some tests run on random input: `src/runtime/stress.rs` (trees and edits, see
+`docs/tree.md`), wrapping in `src/text.rs`, carets in `src/caret.rs` and
+scrolling in `src/runtime/scrollbar_tests.rs`. 256 cases run by default, more
+with `PROPTEST_CASES=20000 cargo test -p dfui --lib caret`. A failure is
+shrunk and saved in `proptest-regressions/`; commit that file with the fix.
+
 ## Golden images
 
 `tests/golden.rs` renders widgets offscreen on a virtual clock and compares
