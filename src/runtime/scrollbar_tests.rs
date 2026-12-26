@@ -1,6 +1,6 @@
 //! The scrollbar, driven through the runtime.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -203,7 +203,7 @@ fn a_bar_that_stays_never_covers_content() {
 }
 
 /// A field of four lines on a page that scrolls, showing two.
-struct Notes;
+struct Notes(Rc<Cell<Option<bool>>>);
 
 impl App for Notes {
     fn view(&self) -> Element {
@@ -222,11 +222,14 @@ impl App for Notes {
         ];
         scroll(column(page).padding_right(20.0)).into()
     }
+    fn fullscreen_changed(&self, on: bool) {
+        self.0.set(Some(on));
+    }
 }
 
 #[test]
 fn a_finger_scrolls_a_field_and_taps_place_its_caret() {
-    let mut b = Bench::new(Notes, (200.0, 300.0));
+    let mut b = Bench::new(Notes(Rc::default()), (200.0, 300.0));
     b.settle();
     let caret = |b: &mut Bench<Notes>| {
         b.paint();
@@ -300,6 +303,19 @@ fn content_bounces_at_its_ends() {
     b.event(wheel(0.0, 40.0));
     b.advance(Duration::from_millis(80));
     assert_eq!(start - top(&b), 300.0);
+}
+
+#[test]
+fn apps_hear_when_fullscreen_changes() {
+    let heard = Rc::new(Cell::new(None));
+    let mut b = Bench::new(Notes(heard.clone()), (200.0, 300.0));
+    b.0.fullscreen_is(false);
+    assert_eq!(heard.take(), None, "nothing changed");
+    b.0.fullscreen_is(true);
+    assert_eq!(heard.take(), Some(true));
+    assert!(crate::fullscreen() && b.0.rebuild_due);
+    b.0.fullscreen_is(false);
+    assert_eq!(heard.take(), Some(false));
 }
 
 #[derive(Clone)]

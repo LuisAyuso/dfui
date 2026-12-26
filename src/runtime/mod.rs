@@ -637,8 +637,12 @@ impl<A: App> Runtime<A> {
             return;
         };
         let on = r.window().fullscreen();
-        if on != FULLSCREEN.get() {
-            FULLSCREEN.set(on);
+        self.fullscreen_is(on);
+    }
+
+    fn fullscreen_is(&mut self, on: bool) {
+        if on != FULLSCREEN.replace(on) {
+            self.app.fullscreen_changed(on);
             // Views may show or hide a fullscreen toggle.
             self.rebuild_due = true;
         }

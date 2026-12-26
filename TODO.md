@@ -123,10 +123,7 @@ From `docs/design-rules.md`, measured with `cargo test -p dfui audit --
 
 ## Android and platform
 
-- [ ] An `App` callback for when the window manager enters or leaves
-      fullscreen, like `App::resumed`: comics flips a flag for
-      `App::fullscreen`, which goes stale when the window leaves on its own.
-      `fullscreen()` reports it today, but only to views.
+- [x] `App::fullscreen_changed`, also when the window manager changes it.
 - [ ] Build and try `dfui-android-glue` on a device: the multi-line keyboard
       type and the clipboard check were written without compiling them. Build
       the other crates in `libs/` against this release too.

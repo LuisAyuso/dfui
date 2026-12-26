@@ -32,6 +32,8 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
   track with a thumb as long as the part in view, for the mouse to drag. They
   slide in while used and out when left alone; `.scrollbar(Scrollbar::Always)`
   keeps one in a strip beside the content, `Scrollbar::Hidden` removes it.
+- `App::fullscreen_changed`: the window became fullscreen or left it, also
+  through the window manager.
 - `Bench::hover` moves a mouse, as opposed to a finger.
 - `text_input(..).lines(2..=5)`: a field that wraps, takes line breaks and
   grows with its text, then scrolls, by a finger too. It asks for `Keyboard::Multiline`.

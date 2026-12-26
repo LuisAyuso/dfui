@@ -65,6 +65,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `App::size(&self) -> Option<(f32, f32)>`: Inner size of the desktop window in logical px, read when it opens; `None` leaves it to the system.
 - `App::fullscreen(&self) -> bool`: Shows the desktop window borderless fullscreen.
 - `App::resumed(&self)`: The window is on screen again after being minimized, fully covered or in the background, e.g. to refresh old data.
+- `App::fullscreen_changed(&self, _on: bool)`: The desktop window became fullscreen or left it, through [`fullscreen`](Self::fullscreen) or the window manager, e.g. to clear the flag `fullscreen` returns when the user left it another way.
 - `App::decorations(&self) -> bool`: Gives the desktop window a title bar and border, read when it opens; false for a kiosk or a window that draws its own.
 - `App::zoom(&self) -> f32`: Multiplies the window's scale factor, so everything grows or shrinks, e.g. for a user's size setting.
 - `App::hdr(&self) -> bool`: Shows bitmaps' values above 1.0 (from [`Bitmap::from_texture`] with `Rgba16Float`) brighter than SDR white, on screens that take HDR10.

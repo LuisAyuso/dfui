@@ -114,6 +114,11 @@ pub trait App: 'static {
     /// Wayland and Windows desktops don't report a hidden window, so there it
     /// never runs.
     fn resumed(&self) {}
+    /// The desktop window became fullscreen or left it, through
+    /// [`fullscreen`](Self::fullscreen) or the window manager, e.g. to clear
+    /// the flag `fullscreen` returns when the user left it another way.
+    /// Views rebuild after it. Not called on the web and Android.
+    fn fullscreen_changed(&self, _on: bool) {}
     /// Gives the desktop window a title bar and border, read when it opens;
     /// false for a kiosk or a window that draws its own.
     fn decorations(&self) -> bool {
