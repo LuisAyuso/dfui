@@ -548,7 +548,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `struct Shown`: One overlay shown through [`Overlays`], passed to its builder.
 - `Shown::close(self, cx: &mut EventCx)`: Animates it out, then removes it.
 - `Handle::show<O: Into<Overlay>>(self, cx: &mut EventCx, build: impl Fn(Shown) -> O + 'static)`: Shows the overlay `build` returns, rebuilt with the rest of the tree.
-- `Handle::confirm(self, cx: &mut EventCx, title: impl Into<String>, body: impl Into<String>, ok: impl Into<String>, on_ok: impl Fn(&mut EventCx) + 'static)`: Asks before deleting or the like: a dialog with `title`, `body`, Cancel and `ok` in [`Role::Danger`].
+- `Handle::confirm(self, cx: &mut EventCx, title: impl Into<String>, body: impl Into<String>, ok: impl Into<String>, cancel: impl Into<String>, on_ok: impl Fn(&mut EventCx) + 'static)`: Asks before deleting or the like: a dialog with `title`, `body` and two buttons, labelled `ok`, in [`Role::Danger`], and `cancel`.
 - `fn overlays<E: Into<Element>>(content: impl Fn(Handle<Overlays>) -> E + 'static) -> Stateful<Overlays>`: Hosts `content` and the overlays its handlers show through the handle.
 - `struct OnBack(Handler)`: Runs `f` on Escape or the Android back button, unless an overlay takes it first, and keeps the app open.
 - `fn on_back(f: impl Fn(&mut EventCx) + 'static) -> OnBack`: Handles Back for the screen it's placed in; see [`OnBack`].

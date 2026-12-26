@@ -1120,7 +1120,14 @@ fn confirm_runs_on_ok_only() {
             stateful(move |n: &u32, h| {
                 button(text(format!("Deleted {n}"))).on_click(move |cx| {
                     let done = h.with(|ui| *ui += 1);
-                    ov.confirm(cx, "Delete it?", "This can't be undone.", "Delete", done);
+                    ov.confirm(
+                        cx,
+                        "Delete it?",
+                        "This can't be undone.",
+                        "Delete",
+                        "Cancel",
+                        done,
+                    );
                 })
             })
         })

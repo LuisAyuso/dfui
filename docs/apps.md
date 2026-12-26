@@ -177,9 +177,8 @@ Widgets take roles (`Role::Accent`, `Role::Muted`, ...) or plain colors.
 
 ## Localization
 
-dfui takes any string and has one text of its own, the Cancel of
-`Overlays::confirm` (build a `dialog` for other languages), so translate with
-whichever crate you like; no dfui crate is needed. [`i18n-embed`](https://docs.rs/i18n-embed)
+dfui has no texts of its own and takes any string, so translate with whichever
+crate you like; no dfui crate is needed. [`i18n-embed`](https://docs.rs/i18n-embed)
 with [`i18n-embed-fl`](https://docs.rs/i18n-embed-fl) works well: messages and
 plurals in [Fluent](https://projectfluent.org) files, a compile error for an
 unknown message, and the fallback language for one not yet translated.

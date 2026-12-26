@@ -5,6 +5,14 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 
 ## Unreleased
 
+### Breaking
+
+- `Handle<Overlays>::confirm` takes the label of its Cancel button after
+  `ok`, so apps can translate it: write
+  `ov.confirm(cx, title, body, "Delete", "Cancel", on_ok)`.
+
+### Added
+
 - `number_input(..).decimal_separator(',')` for languages with a decimal
   comma.
 - `fullscreen()`: whether the window is fullscreen now, also when the window

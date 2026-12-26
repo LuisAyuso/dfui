@@ -687,7 +687,8 @@ mod font_tests {
     impl App for Paced {
         fn view(&self) -> Element {
             overlays(|ov| {
-                button(text("Open")).on_click(move |cx| ov.confirm(cx, "Sure?", "", "Yes", |_| {}))
+                button(text("Open"))
+                    .on_click(move |cx| ov.confirm(cx, "Sure?", "", "Yes", "No", |_| {}))
             })
             .fill()
             .into()

@@ -14,8 +14,8 @@ use dfui::widgets::{
     toggle, tooltip, tree_view, wait_bar, wait_text,
 };
 use dfui::{
-    Animated, App, Bitmap, Color, Element, Elevation, Font, Handle, PaintCx, Path, Rect, Role,
-    Scope, Theme, Widget,
+    Animated, App, Bitmap, Color, Element, Elevation, EventCx, Font, Handle, PaintCx, Path, Rect,
+    Role, Scope, Theme, Widget,
 };
 use futures_channel::{mpsc, oneshot};
 
@@ -1084,38 +1084,6 @@ fn controls() -> Element {
     .into()
 }
 
-/// Like `Overlays::confirm`, whose Cancel is always in English.
-fn confirm_delete(ov: Handle<Overlays>, me: Shown) -> Overlay {
-    let buttons = row([
-        button(text(tr!("cancel")).color(Role::Ink))
-            .color(Role::Surface)
-            .flat()
-            .on_click(move |cx| me.close(cx))
-            .into(),
-        button(text(tr!("delete")))
-            .color(Role::Danger)
-            .flat()
-            .on_click(move |cx| {
-                me.close(cx);
-                ov.show(cx, |_| snackbar(tr!("deleted")));
-            })
-            .into(),
-    ])
-    .gap(8.0)
-    .justify(JustifyContent::FLEX_END);
-    dialog(
-        column([
-            text(tr!("delete-title")).size(20.0).into(),
-            text(tr!("delete-body"))
-                .size(14.0)
-                .color(Role::Muted)
-                .into(),
-            buttons.into(),
-        ])
-        .gap(12.0),
-    )
-}
-
 /// What opens over the page.
 fn popups(ov: Handle<Overlays>) -> Element {
     fn body(title: &str, me: Shown) -> Element {
@@ -1145,7 +1113,9 @@ fn popups(ov: Handle<Overlays>) -> Element {
         button(text(tr!("delete-more")))
             .color(Role::Danger)
             .on_click(move |cx| {
-                ov.show(cx, move |me| confirm_delete(ov, me));
+                let done = move |cx: &mut EventCx| ov.show(cx, |_| snackbar(tr!("deleted")));
+                let (title, body) = (tr!("delete-title"), tr!("delete-body"));
+                ov.confirm(cx, title, body, tr!("delete"), tr!("cancel"), done);
             })
             .into(),
     ])

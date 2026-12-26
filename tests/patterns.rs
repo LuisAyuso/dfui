@@ -191,9 +191,14 @@ fn confirm_blocks_the_page_and_runs_on_ok() {
     let page = |ov: Handle<Overlays>| -> Element {
         tall("Delete", move |cx| {
             log("asked");
-            ov.confirm(cx, "Delete it?", "This can't be undone.", "Delete", |_| {
-                log("deleted")
-            });
+            ov.confirm(
+                cx,
+                "Delete it?",
+                "This can't be undone.",
+                "Delete",
+                "Cancel",
+                |_| log("deleted"),
+            );
         })
     };
     let mut b = run(move || overlays(page).into(), (280.0, 240.0));

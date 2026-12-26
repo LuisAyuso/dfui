@@ -669,8 +669,8 @@ impl Handle<Overlays> {
 }
 
 impl Handle<Overlays> {
-    /// Asks before deleting or the like: a dialog with `title`, `body`, Cancel
-    /// and `ok` in [`Role::Danger`].
+    /// Asks before deleting or the like: a dialog with `title`, `body` and two
+    /// buttons, labelled `ok`, in [`Role::Danger`], and `cancel`.
     /// `on_ok` runs as the dialog closes.
     pub fn confirm(
         self,
@@ -678,9 +678,11 @@ impl Handle<Overlays> {
         title: impl Into<String>,
         body: impl Into<String>,
         ok: impl Into<String>,
+        cancel: impl Into<String>,
         on_ok: impl Fn(&mut EventCx) + 'static,
     ) {
-        let (title, body, ok): (String, String, String) = (title.into(), body.into(), ok.into());
+        let (title, body): (String, String) = (title.into(), body.into());
+        let (ok, cancel): (String, String) = (ok.into(), cancel.into());
         let on_ok = Rc::new(on_ok);
         self.show(cx, move |me| {
             let on_ok = on_ok.clone();
@@ -692,7 +694,7 @@ impl Handle<Overlays> {
                         .color(Role::Muted)
                         .into(),
                     row([
-                        button(text("Cancel").color(Role::Ink))
+                        button(text(cancel.clone()).color(Role::Ink))
                             .color(Role::Surface)
                             .flat()
                             .on_click(move |cx| me.close(cx))

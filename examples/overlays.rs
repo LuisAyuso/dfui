@@ -31,7 +31,14 @@ fn content(ov: Handle<Overlays>) -> Element {
                 button(text("Delete").color(Color::WHITE))
                     .on_click(move |cx| {
                         let done = move |cx: &mut EventCx| ov.show(cx, |_| snackbar("Deleted"));
-                        ov.confirm(cx, "Delete it?", "This can't be undone.", "Delete", done);
+                        ov.confirm(
+                            cx,
+                            "Delete it?",
+                            "This can't be undone.",
+                            "Delete",
+                            "Cancel",
+                            done,
+                        );
                     })
                     .into(),
             ])
