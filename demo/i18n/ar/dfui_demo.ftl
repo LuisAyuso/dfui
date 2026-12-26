@@ -160,3 +160,9 @@ job-done = اكتملت، { $n ->
 # Images
 images-intro = اضغط على صورة لترى الحركة: تطير من مكانها إلى الوسط، وتعود عندما تضغط خارجها.
 load-failed = تعذّر التحميل: { $error }
+
+# The edit menu of text fields
+edit-cut = قص
+edit-copy = نسخ
+edit-paste = لصق
+edit-select-all = تحديد الكل

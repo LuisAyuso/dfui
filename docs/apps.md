@@ -106,7 +106,7 @@ match screen {
 | Text, headings | `text`, `heading` |
 | Buttons | `button`, `icon_button` |
 | Rows of a list: title, subtitle, icon, chevron or switch | `list_row(title).subtitle(..).leading(..).trailing(..).on_click(..)`; `button(..).list_item()` for a clickable row of your own layout |
-| Text and number fields | `text_input`, `number_input` |
+| Text and number fields | `text_input`, `number_input`; `App::edit_menu` sets the icons and labels of their cut, copy and paste menu |
 | On/off | `toggle` (acts at once), `checkbox` (an option in a form) |
 | One of several | `radio`, `segmented`, `tabs`, `dropdown` |
 | A value in a range | `slider` |
@@ -177,7 +177,8 @@ Widgets take roles (`Role::Accent`, `Role::Muted`, ...) or plain colors.
 
 ## Localization
 
-dfui has no texts of its own and takes any string, so translate with whichever
+dfui has no texts of its own (the edit menu of text fields shows icons until
+`App::edit_menu` gives it labels) and takes any string, so translate with whichever
 crate you like; no dfui crate is needed. [`i18n-embed`](https://docs.rs/i18n-embed)
 with [`i18n-embed-fl`](https://docs.rs/i18n-embed-fl) works well: messages and
 plurals in [Fluent](https://projectfluent.org) files, a compile error for an

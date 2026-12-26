@@ -33,7 +33,7 @@ pub use runtime::Embedded;
 #[cfg(not(target_arch = "wasm32"))]
 pub use runtime::platform;
 pub use runtime::task::{Notifier, Sleep, sleep};
-pub use runtime::{Bench, fullscreen, insets, quit, window_size};
+pub use runtime::{Bench, EditItem, EditMenu, MenuLayout, fullscreen, insets, quit, window_size};
 pub use source::{Cache, Latest, cached, polled};
 #[cfg(not(target_arch = "wasm32"))]
 pub use source::{Wanted, blocking};
@@ -73,6 +73,12 @@ pub trait App: 'static {
     /// Colors for the whole app, read every frame.
     fn theme(&self) -> Theme {
         Theme::default()
+    }
+    /// The menu text fields open on a long press or a right click: a bar of
+    /// icons by default. Read when one opens, so its labels follow the
+    /// language.
+    fn edit_menu(&self) -> EditMenu {
+        EditMenu::default()
     }
     /// Window background, read every frame.
     fn background(&self) -> Color {

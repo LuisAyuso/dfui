@@ -14,8 +14,8 @@ use dfui::widgets::{
     toggle, tooltip, tree_view, wait_bar, wait_text,
 };
 use dfui::{
-    Animated, App, Bitmap, Color, Element, Elevation, EventCx, Font, Handle, PaintCx, Path, Rect,
-    Role, Scope, Theme, Widget,
+    Animated, App, Bitmap, Color, EditItem, EditMenu, Element, Elevation, EventCx, Font, Handle,
+    PaintCx, Path, Rect, Role, Scope, Theme, Widget, icons,
 };
 use futures_channel::{mpsc, oneshot};
 
@@ -68,6 +68,16 @@ impl App for Demo {
         });
         // Grows to the window so each page's scroll is bounded.
         provide(self.jobs.clone(), screen.grow(1.0)).into()
+    }
+
+    fn edit_menu(&self) -> EditMenu {
+        EditMenu {
+            cut: EditItem::IconText(icons::cut(), tr!("edit-cut")),
+            copy: EditItem::IconText(icons::copy(), tr!("edit-copy")),
+            paste: EditItem::IconText(icons::paste(), tr!("edit-paste")),
+            select_all: EditItem::IconText(icons::select_all(), tr!("edit-select-all")),
+            ..EditMenu::default()
+        }
     }
 
     fn theme(&self) -> Theme {
@@ -1317,6 +1327,23 @@ mod tests {
                 Duration::from_millis(200),
             );
             save(b.shot(2.0), &format!("{TARGET}/demo-selection-{l}.png"));
+        }
+        // The edit menu over a word, as a bar and where that doesn't fit.
+        for (i, l) in LANGUAGES.iter().enumerate() {
+            for (w, name) in [(412.0, "phone"), (700.0, "wide")] {
+                let mut b = Bench::new(demo(0, false, i), (w, 420.0));
+                b.tap(200.0, 262.0);
+                b.tap(200.0, 181.0);
+                b.type_text("dfui demo");
+                let x = if i == 3 { w - 45.0 } else { 45.0 };
+                b.event(Event::PointerDown { x, y: 181.0 });
+                b.advance(Duration::from_millis(600));
+                b.event(Event::PointerUp { x, y: 181.0 });
+                save(
+                    b.shot(1.0),
+                    &format!("{TARGET}/demo-menu-{}-{name}.png", l.id),
+                );
+            }
         }
         // Opened: the picker, a drawer, the delete dialog and the tree, mirrored.
         let taps = [

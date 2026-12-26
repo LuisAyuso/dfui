@@ -389,8 +389,8 @@ fn a_composition_shows_at_the_caret_until_committed() {
 /// Taps item `i` of the open edit menu.
 fn tap_menu<A: App>(rt: &mut Runtime<A>, i: usize) -> super::edit_menu::Edit {
     let m = rt.menu.as_ref().expect("the edit menu is open");
-    let (r, e) = (m.rect(rt.window_rect()), m.item(i));
-    let (x, y) = (r.x + r.h * (i as f32 + 0.5), r.y + r.h / 2.0);
+    let (r, e) = (m.cell(rt.window_rect(), i), m.item(i));
+    let (x, y) = (r.x + r.w / 2.0, r.y + r.h / 2.0);
     rt.dispatch(Event::PointerDown { x, y });
     rt.dispatch(Event::PointerUp { x, y });
     e

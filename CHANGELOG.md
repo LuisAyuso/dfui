@@ -13,6 +13,9 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 
 ### Added
 
+- `App::edit_menu` sets what the edit menu of text fields shows: icons (yours
+  or the new `icons::cut`, `copy`, `paste` and `select_all`), text or both per
+  action, in a bar or a column.
 - `number_input(..).decimal_separator(',')` for languages with a decimal
   comma.
 - `fullscreen()`: whether the window is fullscreen now, also when the window

@@ -26,6 +26,10 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `fn back() -> Shape`: An arrow pointing left, for going back.
 - `fn close() -> Shape`: A cross, for closing.
 - `fn check() -> Shape`: A tick, for something done or chosen.
+- `fn cut() -> Shape`: Scissors, for cutting the selection.
+- `fn copy() -> Shape`: Two sheets, for copying the selection.
+- `fn paste() -> Shape`: A clipboard, for pasting.
+- `fn select_all() -> Shape`: Text in a dashed frame, for selecting everything.
 
 ### src/kinetic.rs
 
@@ -52,6 +56,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `trait App: 'static`: Root of the UI.
 - `App::view(&self) -> Element`: Builds the whole UI.
 - `App::theme(&self) -> Theme`: Colors for the whole app, read every frame.
+- `App::edit_menu(&self) -> EditMenu`: The menu text fields open on a long press or a right click: a bar of icons by default.
 - `App::background(&self) -> Color`: Window background, read every frame.
 - `App::title(&self) -> String`: Desktop window title, read when the window opens.
 - `App::app_id(&self) -> String`: The window's application id on Linux (Wayland app id, X11 class), read when the window opens.
@@ -174,8 +179,12 @@ Every public function, method and type, with the first sentence of its docs. Sea
 
 ### src/runtime/edit_menu.rs
 
-- `Menu::new(id: u64, field: Rect, at: (f32, f32), e: Edits) -> Option<Menu>`: `None` when there is nothing to offer.
+- `struct EditMenu`: How the edit menu of text fields looks; return one from [`App::edit_menu`](crate::App::edit_menu).
+- `enum MenuLayout`: Which way the items of an [`EditMenu`] run.
+- `enum EditItem`: What an [`EditMenu`] shows for one action.
+- `Menu::new(id: u64, field: Rect, at: (f32, f32), e: Edits, look: EditMenu, text: &Text) -> Option<Menu>`: `None` when there is nothing to offer.
 - `Menu::rect(&self, window: Rect) -> Rect`: Above the field at the press, or below it without room above; inside `window`.
+- `Menu::cell(&self, window: Rect, i: usize) -> Rect`: Where item `i` is.
 - `Menu::hit(&self, window: Rect, x: f32, y: f32) -> Option<usize>`: The item under (`x`, `y`).
 - `Menu::item(&self, i: usize) -> Edit`
 - `Menu::paint(&self, scene: &mut Scene, text: &mut Text, theme: &Theme, window: Rect)`

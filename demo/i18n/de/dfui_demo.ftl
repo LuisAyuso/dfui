@@ -144,3 +144,9 @@ job-done = Fertig, { $n ->
 # Images
 images-intro = Tippe auf ein Bild, um die Hero-Animation zu sehen: Es fliegt von seiner Kachel in die Mitte und zurück, wenn du daneben tippst.
 load-failed = Laden fehlgeschlagen: { $error }
+
+# The edit menu of text fields
+edit-cut = Ausschneiden
+edit-copy = Kopieren
+edit-paste = Einfügen
+edit-select-all = Alles auswählen

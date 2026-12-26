@@ -144,3 +144,9 @@ job-done = Done, { $n ->
 # Images
 images-intro = Tap a photo to see the hero animation: it flies from its tile to the middle, and back when you tap outside it.
 load-failed = Couldn't load: { $error }
+
+# The edit menu of text fields
+edit-cut = Cut
+edit-copy = Copy
+edit-paste = Paste
+edit-select-all = Select all

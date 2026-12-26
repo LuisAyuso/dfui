@@ -22,6 +22,7 @@ use task::{LoopWaker, Tasks};
 mod bench;
 mod clipboard;
 mod edit_menu;
+pub use edit_menu::{EditItem, EditMenu, MenuLayout};
 #[cfg(not(target_arch = "wasm32"))]
 mod embed;
 mod focus;
@@ -808,7 +809,8 @@ impl<A: App> Runtime<A> {
             };
             widget(i).event(ev, &mut cx);
             if let Some((at, edits)) = cx.menu {
-                menu = edit_menu::Menu::new(id, p.rect, at, edits);
+                menu =
+                    edit_menu::Menu::new(id, p.rect, at, edits, self.app.edit_menu(), &self.text);
             }
             redraw |= cx.redraw;
             if let Some(t) = cx.timer {

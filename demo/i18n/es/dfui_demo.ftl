@@ -144,3 +144,9 @@ job-done = Terminado, { $n ->
 # Images
 images-intro = Toca una foto para ver la animación: vuela desde su casilla hasta el centro, y vuelve cuando tocas fuera de ella.
 load-failed = No se pudo cargar: { $error }
+
+# The edit menu of text fields
+edit-cut = Cortar
+edit-copy = Copiar
+edit-paste = Pegar
+edit-select-all = Seleccionar todo

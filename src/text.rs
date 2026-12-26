@@ -351,6 +351,11 @@ impl Text {
         self.sizes.get().style(size).size
     }
 
+    /// What the last [`use_type`](Self::use_type) set.
+    pub(crate) fn current_type(&self) -> Type {
+        (self.fonts.get().0, self.sizes.get(), self.rtl.get())
+    }
+
     /// What the named fonts and sizes mean, and which way the interface
     /// reads, from here on.
     pub(crate) fn use_type(&self, (fonts, sizes, rtl): Type) {
