@@ -25,6 +25,8 @@ enum Spec {
     Arm(u8, Box<Spec>),
     Counter,
     Input,
+    /// A text field of several lines.
+    Notes,
     Label,
     Future(u64),
     Stream(u64),
@@ -45,6 +47,9 @@ enum Step {
     /// Hides or shows the child of a watch, picked as for `Edit`.
     Hide(usize),
     Tap(u8, u8),
+    /// A press at (x, y) dragged by (dx, dy), by a finger or the mouse, which
+    /// can take a scrollbar; let go, or left down.
+    Drag((u8, u8), (i8, i8), bool, bool),
     /// A wheel tick at (x, y), scrolling by `dy` × 10 px.
     Wheel(u8, u8, i8),
     /// The clock moves on by `ms` × 4 ms, then a frame paints.
@@ -64,6 +69,11 @@ enum StepKey {
     Backspace,
     Left,
     Enter,
+    Up,
+    Down,
+    Home,
+    End,
+    SelectAll,
 }
 
 /// Few kinds and few uids, so edits often put a widget where another was.
@@ -71,6 +81,7 @@ fn spec() -> impl Strategy<Value = Spec> {
     let leaf = prop_oneof![
         Just(Spec::Counter),
         Just(Spec::Input),
+        Just(Spec::Notes),
         Just(Spec::Label),
         (0..3u64).prop_map(Spec::Future),
         (0..3u64).prop_map(Spec::Stream),
@@ -99,11 +110,22 @@ fn step() -> impl Strategy<Value = Step> {
         2 => (any::<usize>(), spec()).prop_map(|(i, s)| Step::Edit(i, s)),
         1 => any::<usize>().prop_map(Step::Hide),
         2 => (0..200u8, 0..200u8).prop_map(|(x, y)| Step::Tap(x, y)),
+        2 => ((0..200u8, 0..200u8), any::<(i8, i8)>(), any::<bool>(), any::<bool>())
+            .prop_map(|(at, by, mouse, up)| Step::Drag(at, by, mouse, up)),
         1 => (0..200u8, 0..200u8, -5..5i8).prop_map(|(x, y, d)| Step::Wheel(x, y, d)),
         2 => (0..100u8).prop_map(Step::Frame),
-        1 => prop_oneof![Just('a'), Just('ü'), Just(' ')].prop_map(Step::Type),
-        1 => prop_oneof![Just(StepKey::Backspace), Just(StepKey::Left), Just(StepKey::Enter)]
-            .prop_map(Step::Key),
+        1 => prop_oneof![Just('a'), Just('ü'), Just(' '), Just('א'), Just('\n')].prop_map(Step::Type),
+        2 => prop_oneof![
+            Just(StepKey::Backspace),
+            Just(StepKey::Left),
+            Just(StepKey::Enter),
+            Just(StepKey::Up),
+            Just(StepKey::Down),
+            Just(StepKey::Home),
+            Just(StepKey::End),
+            Just(StepKey::SelectAll),
+        ]
+        .prop_map(Step::Key),
         1 => any::<bool>().prop_map(Step::Tab),
         1 => Just(Step::Back),
         1 => Just(Step::Wake),
@@ -127,6 +149,7 @@ enum Node {
     Arm(u8, Box<Node>),
     Counter,
     Input,
+    Notes,
     Label,
     Future(u64),
     Stream(u64),
@@ -161,6 +184,7 @@ impl Node {
             Spec::Arm(a, s) => Node::Arm(*a, Box::new(Node::new(s))),
             Spec::Counter => Node::Counter,
             Spec::Input => Node::Input,
+            Spec::Notes => Node::Notes,
             Spec::Label => Node::Label,
             Spec::Future(u) => Node::Future(*u),
             Spec::Stream(u) => Node::Stream(*u),
@@ -193,6 +217,7 @@ impl Node {
             Node::Arm(a, s) => format!("{}#{a}", s.ty()),
             Node::Counter => "stateful".into(),
             Node::Input => "input".into(),
+            Node::Notes => "notes".into(),
             Node::Label => "label".into(),
             Node::Future(_) => "future".into(),
             Node::Stream(_) => "stream".into(),
@@ -294,6 +319,22 @@ fn build(s: &Node, path: String) -> Element {
                     text_input(value.clone())
                         .on_change(h.set(|s, v| s.1 = v))
                         .height(20.0)
+                },
+            )
+            .into()
+        }
+        Node::Notes => {
+            let p = path.clone();
+            stateful_with(
+                move || (p, String::new(), ()),
+                move |(made, value, _): &(String, String, ()), h| {
+                    if *made != path {
+                        wrong(format!("notes of {made} handed to {path}"));
+                    }
+                    text_input(value.clone())
+                        .lines(1..=2)
+                        .on_change(h.set(|s, v| s.1 = v))
+                        .width(60.0)
                 },
             )
             .into()
@@ -457,6 +498,21 @@ fn run(root: &Spec, steps: &[Step]) -> Result<(), TestCaseError> {
                 rt.dispatch(Event::PointerUp { x, y });
                 rt.woken();
             }
+            &Step::Drag((x, y), (dx, dy), mouse, up) => {
+                let (x, y) = (x as f32, y as f32);
+                rt.mouse = mouse;
+                rt.dispatch(Event::PointerDown { x, y });
+                for part in [0.5, 1.0] {
+                    let (x, y) = (x + dx as f32 * part, y + dy as f32 * part);
+                    rt.dispatch(Event::PointerMove { x, y });
+                }
+                if up {
+                    let (x, y) = (x + dx as f32, y + dy as f32);
+                    rt.dispatch(Event::PointerUp { x, y });
+                }
+                rt.mouse = false;
+                rt.woken();
+            }
             &Step::Wheel(x, y, dy) => {
                 let (x, y) = (x as f32, y as f32);
                 rt.dispatch(Event::Wheel {
@@ -484,6 +540,11 @@ fn run(root: &Spec, steps: &[Step]) -> Result<(), TestCaseError> {
                     StepKey::Backspace => Key::Backspace,
                     StepKey::Left => Key::Left,
                     StepKey::Enter => Key::Enter,
+                    StepKey::Up => Key::Up,
+                    StepKey::Down => Key::Down,
+                    StepKey::Home => Key::Home,
+                    StepKey::End => Key::End,
+                    StepKey::SelectAll => Key::SelectAll,
                 };
                 rt.dispatch(Event::Key(k));
                 rt.woken();
@@ -509,5 +570,44 @@ proptest! {
     #[test]
     fn random_trees_and_edits_keep_the_bookkeeping(root in spec(), steps in vec(step(), 1..60)) {
         run(&root, &steps)?;
+    }
+}
+
+/// Cases that failed once, spelled out: a saved seed makes another tree
+/// whenever the strategies above change.
+#[test]
+fn trees_that_failed_before() {
+    let watch = |s| Spec::Watch(Box::new(s));
+    let keyed = |k, other, s| Spec::Keyed(k, other, Box::new(s));
+    let edits = |edits: Vec<Spec>| edits.into_iter().map(|s| Step::Edit(0, s)).collect();
+    let cases: [(Spec, Vec<Step>); 4] = [
+        (
+            watch(Spec::Input),
+            vec![Step::Tap(0, 0), Step::Edit(0, Spec::Future(0))],
+        ),
+        (
+            Spec::Counter,
+            edits(vec![
+                Spec::Row(vec![Spec::Counter]),
+                Spec::Arm(0, Box::new(Spec::Col(vec![Spec::Counter]))),
+            ]),
+        ),
+        (
+            Spec::Counter,
+            edits(vec![Spec::Row(vec![
+                keyed(0, false, Spec::Label),
+                keyed(0, false, Spec::Label),
+            ])]),
+        ),
+        (
+            Spec::Counter,
+            edits(vec![
+                keyed(2, true, Spec::Counter),
+                keyed(2, false, Spec::Counter),
+            ]),
+        ),
+    ];
+    for (root, steps) in cases {
+        run(&root, &steps).unwrap_or_else(|e| panic!("{e}: {root:?} {steps:?}"));
     }
 }

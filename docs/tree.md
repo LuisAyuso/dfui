@@ -67,8 +67,8 @@ the id, decided by the variant at compile time, with no node added.
 
 `src/runtime/stress.rs` checks this on random trees: it builds trees of
 containers, keys of two types (repeats included), `OneOf` arms, statefuls,
-inputs, watches, builders, lists, scrolls, popups and dialogs, applies
-random edits, taps, wheel ticks, typing, keys, Tab, Back, frames on a test
+inputs of one line and several, watches, builders, lists, scrolls, popups
+and dialogs, applies random edits, taps, drags, wheel ticks, typing, keys, Tab, Back, frames on a test
 clock, wakes and full rebuilds, and after each step checks that every
 stateful gets state made for its identity, every builder shows only its own
 source's data, no state or task outlives its node, focus is on a live
