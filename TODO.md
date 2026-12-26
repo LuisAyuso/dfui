@@ -66,8 +66,9 @@ Each hit by an app and decided on 2026-12-22; keep each additive.
 - [x] Bidi (unicode-bidi): mixed-direction lines in visual order.
 - [x] Caret, selection and hit-testing in right-to-left typed text (`src/caret.rs`).
 - [ ] Fallback chains beyond the default font (emoji, CJK), system fonts.
-- [ ] Line breaking beyond spaces (long words/URLs; Chinese, Japanese and Thai
-      have no spaces to break at).
+- [x] Labels break words longer than a line.
+- [ ] Line breaking by language: long words break at any letter, and Chinese,
+      Japanese and Thai, which have no spaces, only at the line's end.
 - [ ] Have native speakers check the demo's German, Spanish and Arabic.
 - [x] Mirrored layouts for right-to-left languages: `provide(Direction::Rtl, ..)`.
 - [ ] Adaptive cubic→quadratic split for CFF fonts (fixed 4-way split today).
@@ -249,8 +250,8 @@ GPU opportunities, from reading `shader.wgsl` (unmeasured; time each with
 
 - [ ] Test hooks in production code: `ime_requests` on `Runtime` and the
       settable clock.
-- [ ] Bless `edit_menu_labels`, `text_input_lines`, `scrollbars`
-      and `scroll` (which now shows its scrollbar) again on the reference
+- [ ] Bless `edit_menu_labels`, `text_input_lines`, `scrollbars`,
+      `long_words` and `scroll` (which now shows its scrollbar) again on the reference
       machine: they were made on a laptop, whose GPU draws a few pixels
       differently.
 - [ ] Goldens only run on the reference machine (a tolerance or a pinned

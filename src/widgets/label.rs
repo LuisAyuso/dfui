@@ -32,6 +32,10 @@ struct LabelState {
 /// How long [`Label::emphasized`] takes to morph.
 const MORPH: Duration = tokens::motion::MEDIUM;
 
+/// In a row short of space, words longer than this break rather than push
+/// the rest out, in font sizes.
+const LEAST: f32 = 10.0;
+
 /// A run of text built by [`text`]; see there.
 pub struct Label {
     text: String,
@@ -46,8 +50,9 @@ pub struct Label {
     style: Style,
 }
 
-/// A run of text, wrapped at spaces to the available width unless held to a
-/// few lines by [`Label::max_lines`] (one for a table cell). In a `row` that
+/// A run of text, wrapped at spaces to the available width, and inside words
+/// longer than that, e.g. a URL. [`Label::max_lines`] holds it to a few lines
+/// (one for a table cell), ending in "…". In a `row` that
 /// runs short of space, labels shrink and wrap like any flex item, down to
 /// their longest word: to keep a short one like "5 min" whole beside a long
 /// name, give it `.shrink(0.0)` and the name `.max_lines(1)`, which cuts it
@@ -152,7 +157,13 @@ impl Widget for Label {
         // Paint wraps at its snapped width plus 1px of slack, and snapping can
         // round the width down: measure at the narrowest it can paint at.
         let max = max.map(|w| w.floor() + 1.0);
-        let l = text.layout(&self.shown(text, self.font, max), self.font, self.size, max);
+        let mut l = text.layout(&self.shown(text, self.font, max), self.font, self.size, max);
+        let least = LEAST * text.px(self.size);
+        if available.width == AvailableSpace::MinContent && known.width.is_none() && l.width > least
+        {
+            let shown = self.shown(text, self.font, Some(least));
+            l = text.layout(&shown, self.font, self.size, Some(least));
+        }
         Size {
             width: known.width.unwrap_or(l.width),
             height: known.height.unwrap_or(l.height),

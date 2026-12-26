@@ -599,6 +599,29 @@ fn scrollbars() {
     check("scrollbars", &strip(&frames));
 }
 
+/// Words longer than the line broken, in a row beside others, and cut.
+#[test]
+fn long_words_wrap_or_end_in_an_ellipsis() {
+    let v = || {
+        let url = "Source: https://example.org/a/long/path/without/any/spaces";
+        let beside = row([
+            text("Link").shrink(0.0).into(),
+            text(url).into(),
+            text("5 min").shrink(0.0).into(),
+        ]);
+        let cut = [text(url).max_lines(1).into(), text(url).max_lines(2).into()];
+        column(
+            [text(url).into(), beside.gap(8.0).into()]
+                .into_iter()
+                .chain(cut),
+        )
+        .gap(12.0)
+        .padding(8.0)
+        .into()
+    };
+    check("long_words", &bench(v, (290.0, 290.0)).image(SCALE));
+}
+
 #[test]
 fn progress_bars() {
     let v = || {

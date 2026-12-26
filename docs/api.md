@@ -268,7 +268,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Text::ascent(&self, font: Font, size: impl Into<TextSize>) -> f32`: Baseline below the top of a line, logical px: text drawn at `y` sits on `y + ascent`, e.g. to line a label up with a chart's tick.
 - `Text::line_height(&self, font: Font, size: impl Into<TextSize>) -> f32`: Height of one line, logical px.
 - `Text::truncate<'a>(&self, s: &'a str, font: Font, size: impl Into<TextSize>, max_width: f32, max_lines: usize) -> Cow<'a, str>`
-- `Text::layout(&self, s: &str, font: Font, size: impl Into<TextSize>, max_width: Option<f32>) -> Rc<TextLayout>`: Greedy word wrap at spaces and explicit newlines; each word is shaped on its own.
+- `Text::layout(&self, s: &str, font: Font, size: impl Into<TextSize>, max_width: Option<f32>) -> Rc<TextLayout>`: Greedy word wrap at spaces and explicit newlines, and inside a word longer than a line, e.g. a URL; each word is shaped on its own.
 - `Text::glyph_path(&self, font: Font, c: char, size: f32) -> Option<Path>`: Outline of `c` at `size` px (no shaping), pen at the origin on the baseline, y down.
 - `Text::glyph_paths(&self, s: &str, font: Font, size: f32) -> Vec<Path>`: `s` shaped like [`Text::layout`] without wrapping, as one outline per glyph placed in the layout's box (top left at the origin, y down): for text drawn along a curve or packed into other geometry.
 - `Text::end_frame(&self)`: Drops cached layouts not used since the last call; the runtime calls this once per frame.
@@ -450,7 +450,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 ### src/widgets/label.rs
 
 - `struct Label`: A run of text built by [`text`]; see there.
-- `fn text(s: impl Into<String>) -> Label`: A run of text, wrapped at spaces to the available width unless held to a few lines by [`Label::max_lines`] (one for a table cell).
+- `fn text(s: impl Into<String>) -> Label`: A run of text, wrapped at spaces to the available width, and inside words longer than that, e.g. a URL.
 - `Label::font(self, f: Font) -> Self`: [`Font::DEFAULT`] unless set.
 - `Label::size(self, s: impl Into<TextSize>) -> Self`: Font size, logical px or one of the theme's; [`TextSize::Body`] by default.
 - `Label::color(self, c: impl Into<Ink>) -> Self`: Text color; by default the content color of the enclosing container or button.

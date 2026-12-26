@@ -308,6 +308,33 @@ struct Piece {
     width: f32,
 }
 
+/// A word, or a part of one longer than a line.
+struct Part<'a> {
+    text: &'a str,
+    /// After a space, which goes if the line breaks there.
+    spaced: bool,
+    /// Goes on with the word on a new line.
+    cut: bool,
+    last: bool,
+}
+
+/// Word `i` of a line, in the parts it was `split` into, if it was.
+fn parts<'a>(
+    i: usize,
+    word: &'a str,
+    split: Option<Vec<&'a str>>,
+) -> impl Iterator<Item = Part<'a>> {
+    let n = split.as_ref().map_or(1, Vec::len);
+    let whole = split.is_none().then_some(word);
+    let all = whole.into_iter().chain(split.into_iter().flatten());
+    all.enumerate().map(move |(j, text)| Part {
+        text,
+        spaced: i > 0 && j == 0,
+        cut: j > 0,
+        last: j + 1 == n,
+    })
+}
+
 /// The level piece `i` of a line is placed by: spaces at the line's end go by
 /// the paragraph's direction.
 fn seen_level(line: &[Piece], para: Level, i: usize) -> Level {
@@ -610,8 +637,8 @@ impl Text {
         p
     }
 
-    /// Greedy word wrap at spaces and explicit newlines; each word is shaped
-    /// on its own. Mixed directions are ordered by the Unicode bidirectional
+    /// Greedy word wrap at spaces and explicit newlines, and inside a word
+    /// longer than a line, e.g. a URL; each word is shaped on its own. Mixed directions are ordered by the Unicode bidirectional
     /// algorithm, each line going by its first letter, or by
     /// [`direction`](Self::direction) if it has none; numbers alone read left
     /// to right. Lines start at the right
@@ -699,6 +726,34 @@ impl Text {
         out
     }
 
+    /// `word` cut into parts no wider than `max`, as `width` gives them, or
+    /// `None` if it fits. A line narrower than a letter leaves it whole.
+    fn split_word<'a>(
+        &self,
+        word: &'a str,
+        size: f32,
+        max: f32,
+        width: impl Fn(&str) -> f32,
+    ) -> Option<Vec<&'a str>> {
+        // Hardly a letter is wider than 1.5 em: most words need no measuring.
+        if max < size || word.len() as f32 * size * 1.5 <= max || width(word) <= max {
+            return None;
+        }
+        // Nor narrower than an eighth.
+        let most = (8.0 * max / size) as usize + 1;
+        let (mut parts, mut rest) = (Vec::new(), word);
+        while !rest.is_empty() {
+            let ends: Vec<usize> = (rest.grapheme_indices(true).take(most))
+                .map(|(i, g)| i + g.len())
+                .collect();
+            let n = ends.partition_point(|&e| width(&rest[..e]) <= max).max(1);
+            let (part, after) = rest.split_at(ends[n - 1]);
+            parts.push(part);
+            rest = after;
+        }
+        Some(parts)
+    }
+
     /// Lays out `s`, recording words and lines into `out` when given.
     fn shape(
         &self,
@@ -723,11 +778,21 @@ impl Text {
             let mut x = 0.0;
             let (mut start, mut end) = (at, at);
             let mut wrapped = false;
-            for (i, word) in line.split(' ').enumerate() {
+            let parts = line.split(' ').enumerate().flat_map(|(i, word)| {
+                let width = |w: &str| self.shaped(face, w, None).advance * size;
+                parts(i, word, self.split_word(word, size, max, width))
+            });
+            for Part {
+                text: word,
+                spaced,
+                cut,
+                last,
+            } in parts
+            {
                 let first = glyphs.len();
                 clusters.clear();
                 let ww = self.word(face, word, size, &mut glyphs, &mut clusters);
-                if x > 0.0 && x + space + ww > max {
+                if cut || x > 0.0 && x + space + ww > max {
                     if let Some(o) = out.as_deref_mut() {
                         o.lines.push(TextLine {
                             range: start..end,
@@ -739,7 +804,7 @@ impl Text {
                     x = 0.0;
                     y += lh;
                     (start, end, wrapped) = (at, at, true);
-                } else if i > 0 {
+                } else if spaced {
                     x += space;
                 }
                 for g in &mut glyphs[first..] {
@@ -762,7 +827,7 @@ impl Text {
                     end = at + word.len();
                 }
                 x += ww;
-                at += word.len() + 1;
+                at += word.len() + usize::from(last);
             }
             if let Some(o) = out.as_deref_mut() {
                 o.lines.push(TextLine {
@@ -956,14 +1021,32 @@ impl Text {
                 width: 0.0,
             };
             let mut l = line(at);
-            for (i, word) in text.split(' ').enumerate() {
+            let mut start = 0;
+            let parts = text.split(' ').enumerate().flat_map(|(i, word)| {
+                let from = start;
+                start += word.len() + 1;
+                // Parts are measured from the word's start, as levels hardly
+                // change what a letter takes.
+                let width = |w: &str| {
+                    let p = self.pieces(face, size, w, 0, &levels[from..]);
+                    p.iter().map(|p| p.width).sum()
+                };
+                parts(i, word, self.split_word(word, size, max, width))
+            });
+            for Part {
+                text: word,
+                spaced,
+                cut,
+                last,
+            } in parts
+            {
                 let from = at - first;
                 let mut pieces = self.pieces(face, size, word, at, &levels[from..]);
                 let ww: f32 = pieces.iter().map(|p| p.width).sum();
-                if l.width > 0.0 && l.width + space + ww > max {
+                if cut || l.width > 0.0 && l.width + space + ww > max {
                     lines.push(std::mem::replace(&mut l, line(at)));
                     wrapped = true;
-                } else if i > 0 {
+                } else if spaced {
                     l.width += space;
                     l.pieces.push(Piece {
                         word: at..at,
@@ -980,7 +1063,7 @@ impl Text {
                 }
                 l.width += ww;
                 l.pieces.append(&mut pieces);
-                at += word.len() + 1;
+                at += word.len() + usize::from(last);
             }
             lines.push(l);
         }
@@ -1206,6 +1289,33 @@ mod tests {
         let two = t.layout("hello world", Font::DEFAULT, 20.0, Some(one.width - 1.0));
         assert!(two.height > one.height);
         assert!(two.width < one.width);
+    }
+
+    #[test]
+    fn words_longer_than_a_line_break_inside() {
+        let t = Text::default();
+        for (rtl, s) in [
+            (
+                false,
+                "see https://example.org/a/very/long/path/without/spaces ok",
+            ),
+            (
+                true,
+                "see https://example.org/a/very/long/path/without/spaces ok",
+            ),
+            (false, "אב אבגדהוזחטיכלמנסעפצקרשתאבגדהוזחטיכלמנ אב"),
+        ] {
+            t.set_rtl(rtl);
+            let w = t.wrap(s, Font::DEFAULT, 20.0, Some(120.0));
+            assert!(w.lines.len() > 3, "{}", w.lines.len());
+            assert!(w.lines.iter().all(|l| l.width <= 120.0), "{:?}", w.lines);
+            let joined: Vec<&str> = w.lines.iter().map(|l| &s[l.range.clone()]).collect();
+            assert_eq!(joined.concat().replace(' ', ""), s.replace(' ', ""));
+            assert_eq!(Some(joined[0]), s.split(' ').next());
+        }
+        let narrow = t.layout("word", Font::DEFAULT, 20.0, Some(1.0));
+        let one = t.layout("word", Font::DEFAULT, 20.0, None);
+        assert_eq!(narrow.height, one.height, "whole in no space at all");
     }
 
     #[test]

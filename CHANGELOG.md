@@ -17,6 +17,9 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
   `.lines(..)`.
 - `Bench` has a clipboard of its own, empty at first, not the system's;
   `Bench::copy` fills it.
+- `text` breaks words longer than its line, e.g. a URL, where they stuck out.
+  In a row short of space it shrinks to 10 times its font size rather than to
+  such a word. `.max_lines(1)` cuts it with "…" instead.
 - Scrollers go a little past their ends and spring back, for a finger, a
   fling and the wheel. `Theme::motion` 0 turns the springing off.
 - A scrollbar shows over the edge of every scroller while it moves, and a
