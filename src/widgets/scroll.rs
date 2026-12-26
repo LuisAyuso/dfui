@@ -1,12 +1,15 @@
 use crate::tokens;
+use std::cell::RefCell;
+use std::rc::Rc;
 use std::time::Duration;
 
 use taffy::{Direction, Display, Overflow, Point, Style};
 use web_time::Instant;
 
 use super::Styled;
+use super::scrollbar::{Link, Scrollbar, ScrollerBar, Span};
 use crate::anim::{Animated, ease};
-use crate::kinetic::Drag;
+use crate::kinetic::{Bounce, Drag, resist, resisted};
 use crate::render::Rect;
 use crate::widget::{BuildCx, Element, Event, EventCx, PaintCx, Placement, State, Widget};
 
@@ -16,6 +19,9 @@ pub(crate) struct ScrollState {
     /// Largest offset, from the last layout.
     pub max: f32,
     pub drag: Drag,
+    /// How far past an end the content shows, and its way back.
+    pub over: f32,
+    pub bounce: Option<Bounce>,
     /// Whether the interface reads right to left here: sideways, offsets
     /// count from the right.
     rtl: bool,
@@ -26,6 +32,57 @@ pub(crate) struct ScrollState {
     glide: Option<Animated<f32>>,
     /// A `revealed` descendant's box, relative to the scroller, from placement.
     pub(crate) marked: Option<Rect>,
+    pub(crate) link: Rc<Link>,
+}
+
+impl ScrollState {
+    /// Takes the offset the scrollbar was dragged to; whether it was.
+    pub(crate) fn jump(&mut self) -> bool {
+        let to = self.link.jump.take();
+        if let Some(o) = to {
+            self.drag.stop();
+            self.glide = None;
+            self.offset = o;
+        }
+        to.is_some()
+    }
+
+    /// Moves a fling, and the bounce at its end, on to `now`.
+    pub(crate) fn advance(&mut self, now: Instant) {
+        if let Some((o, hit)) = self.drag.fling_to(now, self.max) {
+            self.offset = o;
+            if let Some((t, v)) = hit.filter(|_| self.max > 0.0) {
+                self.bounce = Some(Bounce::new(t, self.over, v));
+            }
+        }
+        if let Some(b) = self.bounce {
+            let over = b.at(now).filter(|_| self.max > 0.0);
+            self.over = over.unwrap_or(0.0);
+            self.bounce = over.and(self.bounce);
+        }
+    }
+
+    /// Still on its way after [`advance`](Self::advance).
+    pub(crate) fn moving(&self) -> bool {
+        self.drag.flinging() || self.bounce.is_some()
+    }
+
+    /// Where the content shows.
+    pub(crate) fn shown(&self) -> f32 {
+        self.offset + self.over
+    }
+
+    /// The finger let go: what is past the end springs back.
+    fn release(&mut self, now: Instant) -> bool {
+        let out = self.over != 0.0;
+        if out {
+            if self.drag.speed() * self.over > 0.0 {
+                self.drag.stop();
+            }
+            self.bounce = Some(Bounce::new(now, self.over, 0.0));
+        }
+        out
+    }
 }
 
 /// How long `reveal` takes to bring its span into view.
@@ -33,7 +90,10 @@ const GLIDE: Duration = tokens::motion::MEDIUM;
 
 /// Scroll view; drag (touch, flings on release) or wheel. Children are clipped.
 pub struct Scroll {
-    child: [Element; 1],
+    /// What scrolls, and the bar over it.
+    children: [Element; 2],
+    link: Rc<RefCell<Rc<Link>>>,
+    bar: Scrollbar,
     style: Style,
     stick: bool,
     start: Option<f32>,
@@ -50,8 +110,12 @@ pub struct Scroll {
 /// whole list and never scrolls.
 #[doc = example!("scroll")]
 pub fn scroll(child: impl Into<Element>) -> Scroll {
+    let link = Rc::default();
+    let bar = Scrollbar::default();
     Scroll {
-        child: [child.into()],
+        children: [child.into(), ScrollerBar::over(&link, bar, false)],
+        link,
+        bar,
         style: Style {
             display: Display::Block,
             overflow: Point {
@@ -87,6 +151,7 @@ impl Scroll {
     /// Give the row's items `.shrink(0.0)`, or the row squeezes them into the box.
     pub fn horizontal(mut self) -> Self {
         self.horizontal = true;
+        self.children[1] = ScrollerBar::over(&self.link, self.bar, true);
         // As a flex row the child keeps its items' width; a block would stretch
         // it to the box, hiding how far the items reach.
         self.style.display = Display::Flex;
@@ -94,6 +159,13 @@ impl Scroll {
             x: Overflow::Scroll,
             y: Overflow::Hidden,
         };
+        self
+    }
+    /// When its scrollbar shows; [`Scrollbar::Auto`] by default.
+    pub fn scrollbar(mut self, show: Scrollbar) -> Self {
+        self.bar = show;
+        self.style.scrollbar_width = show.gutter();
+        self.children[1] = ScrollerBar::over(&self.link, show, self.horizontal);
         self
     }
     /// Glides the least distance that shows `span` (start and end along the
@@ -178,23 +250,24 @@ impl Widget for Scroll {
         self.style.clone()
     }
     fn children(&self) -> &[Element] {
-        &self.child
+        &self.children
     }
     fn children_mut(&mut self) -> &mut [Element] {
-        &mut self.child
+        &mut self.children
     }
     fn expand(&self, cx: &mut BuildCx) {
         let rtl = cx.scope.get::<Direction>().is_some_and(|d| d.is_rtl());
-        cx.state.get::<ScrollState>().rtl = rtl;
+        let s = cx.state.get::<ScrollState>();
+        s.rtl = rtl;
+        *self.link.borrow_mut() = s.link.clone();
     }
     fn scrolls(&self) -> bool {
         true
     }
     fn scroll(&self, state: &mut State, at: Placement, now: Instant) -> Option<(f32, f32)> {
         let s = state.get::<ScrollState>();
-        if let Some(o) = s.drag.fling(now, s.max) {
-            s.offset = o;
-        }
+        s.jump();
+        s.advance(now);
         let (view, length) = match self.horizontal {
             true => (at.clip.w, at.content.width),
             false => (at.clip.h, at.content.height),
@@ -238,34 +311,52 @@ impl Widget for Scroll {
         // leave the offset past its end, showing nothing.
         s.offset = s.offset.clamp(0.0, max);
         s.max = max;
+        let offset = s.offset;
+        s.link.span.set(Span { offset, max, view });
+        if s.moving() || s.glide.is_some() {
+            s.link.used.set(Some(now));
+        }
         Some(match self.horizontal {
-            true if s.rtl => (-s.offset, 0.0),
-            true => (s.offset, 0.0),
-            false => (0.0, s.offset),
+            true if s.rtl => (-s.shown(), 0.0),
+            true => (s.shown(), 0.0),
+            false => (0.0, s.shown()),
         })
     }
     fn paint(&self, cx: &mut PaintCx) {
         let s = cx.state.get::<ScrollState>();
-        if s.drag.flinging() || s.glide.is_some() {
+        if s.moving() || s.glide.is_some() {
             cx.request_placement();
         }
     }
     fn event(&self, ev: &Event, cx: &mut EventCx) {
-        drag_scroll(ev, cx, self.horizontal, |st| st.get::<ScrollState>());
+        let range = range(cx, self.horizontal);
+        drag_scroll(ev, cx, self.horizontal, range, |st| st.get::<ScrollState>());
     }
 }
 
-/// Wheel, drag and fling for a scroller whose [`ScrollState`] `get` finds.
+/// Px of children out of view, and in view, of the scroller `cx` is for.
+pub(crate) fn range(cx: &EventCx, horizontal: bool) -> (f32, f32) {
+    let (content, view) = match horizontal {
+        true => (cx.content.width, cx.rect.w),
+        false => (cx.content.height, cx.rect.h),
+    };
+    ((content - view).max(0.0), view)
+}
+
+/// A finger on content this far past its end stops it there; closer, it taps.
+const CAUGHT: f32 = 4.0;
+
+/// Px/s that wheeling into an end by 1 px bounces with.
+const WHEEL_HIT: f32 = 15.0;
+
+/// Wheel, drag and fling through [`range`] for a scroller whose [`ScrollState`] `get` finds.
 pub(crate) fn drag_scroll(
     ev: &Event,
     cx: &mut EventCx,
     horizontal: bool,
+    (max, view): (f32, f32),
     get: impl FnOnce(&mut State) -> &mut ScrollState,
 ) {
-    let max = match horizontal {
-        true => (cx.content.width - cx.rect.w).max(0.0),
-        false => (cx.content.height - cx.rect.h).max(0.0),
-    };
     let rtl = cx.direction().is_rtl();
     let along = |x: f32, y: f32| match (horizontal, rtl) {
         (true, true) => -x,
@@ -273,33 +364,54 @@ pub(crate) fn drag_scroll(
         (false, _) => y,
     };
     let hit = |x, y| cx.rect.contains(x, y) && cx.clip.contains(x, y);
-    let now = cx.now;
+    let (now, mouse) = (cx.now, cx.mouse);
     let s = get(cx.state);
     s.max = max;
     let (mut capture, mut redraw, mut stop) = (false, false, false);
     match *ev {
         Event::PointerDown { x, y } if hit(x, y) => {
             // Catching a fling isn't a tap on what's under the finger.
-            capture = s.drag.flinging();
+            capture = s.drag.flinging() || !mouse && s.over.abs() > CAUGHT;
             s.glide = None;
-            s.drag.down(along(x, y), s.offset, now);
+            s.bounce = None;
+            let from = s.offset + resisted(s.over, view);
+            s.drag.down(along(x, y), from, now);
         }
         Event::PointerMove { x, y } => {
             if let Some(o) = s.drag.moved(along(x, y), now) {
                 s.offset = o.clamp(0.0, max);
+                s.over = match max > 0.0 {
+                    true => resist(o - s.offset, view),
+                    false => 0.0,
+                };
                 (capture, redraw) = (true, true);
             }
         }
-        Event::PointerUp { x, y } => redraw = s.drag.up(along(x, y), s.offset, now),
-        Event::Cancel => s.drag.cancel(),
+        Event::PointerUp { x, y } if s.drag.pressed() => {
+            redraw = s.drag.up(along(x, y), s.offset, now);
+            redraw |= s.release(now);
+        }
+        Event::Cancel if s.drag.pressed() => {
+            s.drag.cancel();
+            redraw = s.release(now);
+        }
         // Only motion along this axis; the rest is for scrollers around it.
         Event::Wheel { x, y, dx, dy } if hit(x, y) && along(dx, dy) != 0.0 => {
             s.drag.stop();
             s.glide = None;
-            s.offset = (s.offset + along(dx, dy)).clamp(0.0, max);
+            let to = s.offset + along(dx, dy);
+            let end = to.clamp(0.0, max);
+            if end != to && end != s.offset {
+                let v = along(dx, dy) * WHEEL_HIT;
+                s.bounce = Some(Bounce::new(now, s.over, v));
+            }
+            s.offset = end;
             (redraw, stop) = (true, true);
         }
         _ => {}
+    }
+    if redraw {
+        s.link.used.set(Some(now));
     }
     if capture {
         cx.capture();

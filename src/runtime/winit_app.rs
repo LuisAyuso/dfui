@@ -225,6 +225,7 @@ impl<A: App> Runtime<A> {
             WindowEvent::CursorMoved { position, .. } => {
                 self.cursor = (position.x as f32 / scale, position.y as f32 / scale);
                 let (x, y) = self.cursor;
+                self.mouse = true;
                 self.dispatch(Event::PointerMove { x, y })
             }
             WindowEvent::CursorLeft { .. } => self.dispatch(Event::Leave),
@@ -302,6 +303,7 @@ impl<A: App> Runtime<A> {
         self.apply_resize();
         if std::mem::take(&mut self.moved) {
             let (x, y) = self.cursor;
+            self.mouse = true;
             self.dispatch(Event::PointerMove { x, y });
         }
         if let Some(before) = self.touch_moved.take() {

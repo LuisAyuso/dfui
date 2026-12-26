@@ -43,6 +43,8 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Drag::pressed(&self) -> bool`: A press is down (a tap or a drag in progress).
 - `Drag::flinging(&self) -> bool`: A fling started on release and hasn't ended or been stopped.
 - `Drag::fling(&mut self, now: Instant, max: f32) -> Option<f32>`: Offset at `now` of a running fling, clamped to `0..=max`; the fling ends at an edge or once it's slow.
+- `Bounce::new(start: Instant, from: f32, v: f32) -> Self`: From `from` px past the end, moving at `v` px/s.
+- `Bounce::at(&self, now: Instant) -> Option<f32>`: Px past the end at `now`; `None` once it is back.
 
 ### src/layout.rs
 
@@ -164,6 +166,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Bench::new(app: A, viewport: (f32, f32)) -> Self`: `app` in a window of `viewport` logical px, built, laid out and painted.
 - `Bench::frame(&mut self) -> usize`: One full CPU frame as after a state change; returns the instance count.
 - `Bench::copy(&mut self, text: impl Into<String>)`: Puts `text` on the clipboard the app sees: its own, not the system's, and empty at first.
+- `Bench::hover(&mut self, x: f32, y: f32)`: Moves a mouse to (`x`, `y`); what follows is the mouse's too, not a finger's.
 - `Bench::update(&mut self, f: impl FnOnce(&mut A)) -> usize`: Changes the app, then one full CPU frame.
 - `Bench::paint(&mut self) -> usize`: Paint and damage diff, as after an event that kept the tree, plus the rebuild a widget asked for while painting (a list scrolled past its rows).
 - `Bench::resize(&mut self, viewport: (f32, f32)) -> usize`: A window resize to `viewport` (logical px): layout and paint, and a rebuild if a view read [`window_size`](crate::window_size).
@@ -460,6 +463,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `struct List`: Virtualized vertical list: builds only the rows near the viewport, keeps the first visible row in place across rebuilds, and slides rows in, out and to new positions by key (a batch of new rows appears without sliding).
 - `fn list<M, F, E>(model: M, row: F) -> List`: A virtualized list of `model`'s items, each drawn by `row`.
 - `List::animate(self, on: bool) -> Self`: Whether inserts, removals and moves animate (on by default).
+- `List::scrollbar(self, show: Scrollbar) -> Self`: When its scrollbar shows; [`Scrollbar::Auto`] by default.
 
 ### src/widgets/list_row.rs
 
@@ -619,9 +623,14 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Scroll::stick_to_end(self) -> Self`: Follows the end as content grows, e.g. for a log.
 - `Scroll::start_at(self, fraction: f32) -> Self`: Jumps to this fraction of the range, 0 top to 1 bottom, whenever the value changes; the user scrolls freely after that.
 - `Scroll::horizontal(self) -> Self`: Scrolls sideways instead: a row wider than its box, like a shelf of posters.
+- `Scroll::scrollbar(self, show: Scrollbar) -> Self`: When its scrollbar shows; [`Scrollbar::Auto`] by default.
 - `Scroll::reveal(self, span: (f32, f32)) -> Self`: Glides the least distance that shows `span` (start and end along the scroll axis, in content px) whenever it changes, e.g. the item with keyboard focus; the user scrolls freely after that.
 - `struct Revealed`: A child its enclosing scroll can bring into view; see [`revealed`].
 - `fn revealed(on: bool, child: impl Into<Element>) -> Revealed`: `child`, which the nearest enclosing [`scroll()`] glides into view while `on`, e.g. the current row of a list: it moves when the child's place changes or `on` moves to another child, and the user scrolls freely in between.
+
+### src/widgets/scrollbar.rs
+
+- `enum Scrollbar`: When the scrollbar of a `scroll`, `list` or `table` shows: a light track with a thumb in the accent color, as long as the part in view is of the whole.
 
 ### src/widgets/segmented.rs
 
@@ -665,6 +674,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `struct Table<M: ListModel>`: A table built by [`table`]; see there.
 - `fn table<M>(model: M, columns: Vec<Column<M::Item>>) -> Table<M>`: `model`'s items as rows of `columns`, under a header that sorts by the sortable ones, the sorted one's title bold.
 - `Table::striped(self) -> Self`: Every other row shaded, for long rows of numbers.
+- `Table::scrollbar(self, show: Scrollbar) -> Self`: When its scrollbar shows; [`Scrollbar::Auto`] by default.
 - `Table::highlight(self, index: usize) -> Self`: Marks the item at `index` in the model, wherever sorting puts it, in [`Role::Selected`], e.g. the current month of a payment schedule.
 
 ### src/widgets/text_input.rs
@@ -680,6 +690,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `TextInput::color(self, c: impl Into<Ink>) -> Self`: Text color; [`Role::Ink`] by default.
 - `TextInput::accent(self, c: impl Into<Ink>) -> Self`: Color of the caret, selection and focused border; [`Role::Accent`] by default.
 - `TextInput::lines(self, lines: RangeInclusive<usize>) -> Self`: Wraps and takes line breaks: at least `lines.start()` lines tall, growing with the text to `lines.end()` and scrolling past that, e.g. `3..=8`.
+- `TextInput::scrollbar(self, show: Scrollbar) -> Self`: When the scrollbar of a field of several [`lines`](Self::lines) shows; [`Scrollbar::Auto`] by default.
 - `TextInput::password(self) -> Self`: Shows a dot per char and doesn't copy.
 - `TextInput::keyboard(self, k: Keyboard) -> Self`: The soft keyboard to show; [`Keyboard::Password`] is the same as `password`.
 

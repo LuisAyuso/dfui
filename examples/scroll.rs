@@ -1,4 +1,4 @@
-use dfui::widgets::{Styled, column, container, row, scroll, text};
+use dfui::widgets::{Scrollbar, Styled, column, container, row, scroll, text};
 use dfui::{Color, Element};
 
 fn view() -> Element {
@@ -21,7 +21,8 @@ fn view() -> Element {
             .bg(Color::hex(bg))
             .into()
     });
-    column([shelf.into(), scroll(column(rows)).grow(1.0).into()])
+    let page = scroll(column(rows)).scrollbar(Scrollbar::Always).grow(1.0);
+    column([shelf.into(), page.into()])
         .gap(12.0)
         .padding(16.0)
         .into()

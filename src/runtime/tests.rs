@@ -709,6 +709,9 @@ fn long_dropdown_scrolls_to_its_last_option() {
     }
     rt.dispatch(Event::PointerUp { x, y: y - 5000.0 });
     assert_eq!(*root::<usize, _>(&mut rt), 0, "a drag doesn't choose");
+    // Once it has sprung back from past the end.
+    task::set_clock(Some(t + Duration::from_secs(3)));
+    rt.reposition();
     rt.dispatch(Event::PointerDown { x, y });
     rt.dispatch(Event::PointerUp { x, y });
     task::set_clock(None);
@@ -863,6 +866,8 @@ impl App for Log {
 
 #[test]
 fn stick_to_end_follows_until_scrolled_away() {
+    // Held still, before the wheel's bounce at the end shows.
+    task::set_clock(Some(Instant::now()));
     let mut rt = Runtime::new(Log);
     rt.viewport = (200.0, 200.0);
     rt.relayout();
@@ -870,8 +875,8 @@ fn stick_to_end_follows_until_scrolled_away() {
         *root::<f32, _>(rt) += 100.0;
         rt.rebuild();
         rt.relayout();
-        let last = rt.placed.last().unwrap().rect;
-        last.y + last.h
+        let content = rt.placed[2].rect;
+        content.y + content.h
     };
     let wheel = |rt: &mut Runtime<Log>, dy| {
         rt.dispatch(Event::Wheel {
@@ -886,6 +891,7 @@ fn stick_to_end_follows_until_scrolled_away() {
     assert_eq!(grow(&mut rt), 350.0, "stays where the user went");
     wheel(&mut rt, 1e5);
     assert_eq!(grow(&mut rt), 200.0, "follows again");
+    task::set_clock(None);
 }
 
 struct SelectedMenu;
@@ -1240,8 +1246,8 @@ fn layers_float_above_and_take_input_first() {
     task::set_clock(Some(t + Duration::from_secs(1)));
     rt.reposition();
     // Pre-order: stateful, column, dialog, sink, card, ok, its text,
-    // scroll, anchor column, +, its text, popup, sink, popup content.
-    assert_eq!(rt.order, [0, 1, 7, 8, 9, 10, 2, 3, 4, 5, 6, 11, 12, 13]);
+    // scroll, anchor column, +, its text, popup, sink, popup content, scrollbar.
+    assert_eq!(rt.order, [0, 1, 7, 8, 9, 10, 14, 2, 3, 4, 5, 6, 11, 12, 13]);
     let full = Rect::new(0.0, 0.0, 200.0, 200.0);
     assert_eq!(
         rt.placed[2].rect,
@@ -1814,7 +1820,8 @@ fn released_drag_flings_and_settles_at_the_edge() {
         offset(&rt)
     );
     // Would travel past the end (300): stops there.
-    assert!(!paint_at(2000, &mut rt), "settled");
+    assert!(paint_at(2000, &mut rt), "the scrollbar leaves");
+    assert!(!paint_at(2400, &mut rt), "settled");
     assert_eq!(offset(&rt), 300.0);
 
     // A drag that pauses before lifting doesn't fling.
@@ -1824,7 +1831,8 @@ fn released_drag_flings_and_settles_at_the_edge() {
     rt.dispatch(Event::PointerMove { x: 50.0, y: 100.0 });
     task::set_clock(Some(at(3300)));
     rt.dispatch(Event::PointerUp { x: 50.0, y: 100.0 });
-    assert!(!paint_at(3300, &mut rt));
+    paint_at(3300, &mut rt);
+    paint_at(3600, &mut rt);
     assert_eq!(offset(&rt), 250.0);
 }
 
@@ -2365,6 +2373,8 @@ fn wheel(dx: f32, dy: f32) -> Event {
 
 #[test]
 fn a_horizontal_scroll_takes_sideways_wheels_and_passes_vertical_ones_on() {
+    // Held still, before the wheel's bounce at the end shows.
+    task::set_clock(Some(Instant::now()));
     REVEAL.set(-1);
     let mut rt = Runtime::new(Shelves);
     rt.viewport = (200.0, 200.0);
@@ -2385,6 +2395,7 @@ fn a_horizontal_scroll_takes_sideways_wheels_and_passes_vertical_ones_on() {
     // Past the end stops at the last item: 800 px of items in a 200 px box.
     rt.dispatch(wheel(5000.0, 0.0));
     assert_eq!(first_item(&rt).0, -600.0);
+    task::set_clock(None);
 }
 
 #[test]
@@ -3498,6 +3509,8 @@ fn values_grow_leftward_where_the_interface_reads_right_to_left() {
 
 #[test]
 fn a_sideways_scroll_starts_at_the_right_in_a_right_to_left_interface() {
+    // Held still, before the wheel's bounce at the end shows.
+    task::set_clock(Some(Instant::now()));
     let mut rt = Runtime::new(Turned::default());
     rt.viewport = (200.0, 200.0);
     rt.relayout();
@@ -3516,6 +3529,7 @@ fn a_sideways_scroll_starts_at_the_right_in_a_right_to_left_interface() {
     rt.dispatch(wheel(1000.0));
     rt.relayout();
     assert_eq!(item(&rt, 0).x, 120.0);
+    task::set_clock(None);
 }
 
 struct Drawers;

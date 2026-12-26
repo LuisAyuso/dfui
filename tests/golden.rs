@@ -8,11 +8,11 @@ use std::time::Duration;
 use dfui::anim::Morph;
 use dfui::taffy::{AlignItems, AvailableSpace, Size};
 use dfui::widgets::{
-    Overlay, Shown, Styled, badge, bottom_sheet, button, checkbox, chip, choice_chip, column,
-    container, dialog, drawer, dropdown, heading, icon, icon_button, image, list_row, opacity,
-    overlays, page, progress, provide, radio, row, scroll, segmented, side_panel, slider, snackbar,
-    spacer, spinner, stacked_progress, stateful, stateful_with, tabs, text, text_input, toggle,
-    tooltip, wait_bar, wait_text,
+    Overlay, Scrollbar, Shown, Styled, badge, bottom_sheet, button, checkbox, chip, choice_chip,
+    column, container, dialog, drawer, dropdown, heading, icon, icon_button, image, list_row,
+    opacity, overlays, page, progress, provide, radio, row, scroll, segmented, side_panel, slider,
+    snackbar, spacer, spinner, stacked_progress, stateful, stateful_with, tabs, text, text_input,
+    toggle, tooltip, wait_bar, wait_text,
 };
 use dfui::{
     App, Bench, Bitmap, Color, Direction, EditItem, EditMenu, Element, Event, Filter, Fit, Font,
@@ -547,6 +547,56 @@ fn text_input_lines() {
         shot(rtl, arabic, &[]),
     ];
     check("text_input_lines", &strip(&frames));
+}
+
+struct Bars(Direction, Scrollbar);
+
+impl App for Bars {
+    fn view(&self) -> Element {
+        let rows = (1..=12).map(|i| text(format!("Row {i}")).into());
+        let cards = (1..=8).map(|i| {
+            let c = container(text(format!("{i}"))).padding(16.0).shrink(0.0);
+            c.bg(Role::Selected).into()
+        });
+        let shelf = scroll(row(cards).gap(8.0))
+            .horizontal()
+            .scrollbar(self.1)
+            .shrink(0.0);
+        let page = scroll(column(rows).gap(4.0)).scrollbar(self.1).grow(1.0);
+        let notes = text_input("One\nTwo\nThree\nFour\nFive")
+            .lines(3..=3)
+            .scrollbar(self.1)
+            .on_change(|_, _| {});
+        let page = column([shelf.into(), page.into(), notes.into()])
+            .fill()
+            .gap(8.0)
+            .padding(8.0);
+        provide(self.0, page).into()
+    }
+}
+
+/// Always there; sliding in; there after the wheel, and right to left; at rest.
+#[test]
+fn scrollbars() {
+    let shot = |direction, show, ms: u64| {
+        let mut b = Bench::new(Bars(direction, show), (160.0, 280.0));
+        for (y, dx, dy) in [(20.0, 60.0, 0.0), (120.0, 0.0, 40.0), (240.0, 0.0, -20.0)] {
+            let dx = if direction == Direction::Rtl { -dx } else { dx };
+            b.event(Event::Wheel { x: 80.0, y, dx, dy });
+        }
+        b.paint();
+        b.advance(Duration::from_millis(ms));
+        b.image(SCALE)
+    };
+    let (ltr, rtl) = (Direction::Ltr, Direction::Rtl);
+    let frames = [
+        shot(ltr, Scrollbar::Always, 0),
+        shot(ltr, Scrollbar::Auto, 20),
+        shot(ltr, Scrollbar::Auto, 400),
+        shot(rtl, Scrollbar::Auto, 400),
+        shot(ltr, Scrollbar::Auto, 3000),
+    ];
+    check("scrollbars", &strip(&frames));
 }
 
 #[test]

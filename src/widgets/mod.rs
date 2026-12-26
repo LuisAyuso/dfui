@@ -37,6 +37,7 @@ mod progress;
 mod provide;
 mod radio;
 pub(crate) mod scroll;
+pub(crate) mod scrollbar;
 mod segmented;
 mod slider;
 mod stateful;
@@ -79,6 +80,7 @@ pub use progress::{
 pub use provide::{Provide, provide};
 pub use radio::{Radio, radio};
 pub use scroll::{Revealed, Scroll, revealed, scroll};
+pub use scrollbar::Scrollbar;
 pub use segmented::{Segmented, segmented, tabs};
 pub use slider::{Slider, slider};
 pub use stateful::{Stateful, stateful, stateful_with};

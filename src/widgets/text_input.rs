@@ -9,6 +9,8 @@ use unicode_segmentation::UnicodeSegmentation;
 use web_time::Instant;
 
 use super::Styled;
+use super::scroll::{ScrollState, drag_scroll};
+use super::scrollbar::{Bar, Edge, Scrollbar, Span};
 use crate::caret::{Rows, Spot};
 use crate::render::Rect;
 use crate::text::{Font, Text};
@@ -41,7 +43,11 @@ struct Caret {
     clause: Option<Range<usize>>,
     /// How far a field of several lines is scrolled, and whether the next
     /// paint scrolls it to the caret.
-    scroll: f32,
+    scroll: ScrollState,
+    bar: Bar,
+    /// Where a finger came down in a field that scrolls: the caret goes there
+    /// once it lifts, unless it scrolled.
+    tap: Option<(f32, f32)>,
     reveal: bool,
     /// The x that Up and Down keep to.
     column: Option<f32>,
@@ -71,6 +77,7 @@ pub struct TextInput {
     on_arrow: Option<OnChange<Key>>,
     accept: Option<Accept>,
     lines: Option<RangeInclusive<usize>>,
+    bar: Scrollbar,
     style: Style,
 }
 
@@ -92,6 +99,7 @@ pub fn text_input(value: impl Into<String>) -> TextInput {
         on_arrow: None,
         accept: None,
         lines: None,
+        bar: Scrollbar::default(),
         style: Style {
             padding: taffy::Rect {
                 left: LengthPercentage::length(12.0),
@@ -167,6 +175,12 @@ impl TextInput {
         self.lines = Some(lines);
         self
     }
+    /// When the scrollbar of a field of several [`lines`](Self::lines)
+    /// shows; [`Scrollbar::Auto`] by default.
+    pub fn scrollbar(mut self, show: Scrollbar) -> Self {
+        self.bar = show;
+        self
+    }
     /// Shows a dot per char and doesn't copy.
     pub fn password(mut self) -> Self {
         self.keyboard = Keyboard::Password;
@@ -206,16 +220,29 @@ impl TextInput {
         }
     }
 
-    fn content(&self, r: Rect) -> Rect {
-        let p = self.style.padding;
+    /// The style, with room for a scrollbar that stays.
+    fn padded(&self) -> Style {
+        let mut s = self.style.clone();
+        let gutter = self.wraps().map_or(0.0, |_| self.bar.gutter());
+        if gutter > 0.0 {
+            let p = s.padding.right.resolve_or_zero(None, |_, _| 0.0);
+            s.padding.right = LengthPercentage::length(p + gutter);
+        }
+        s
+    }
+
+    fn content(&self, text: &Text, r: Rect) -> Rect {
+        let p = self.padded().padding;
         let res = |l: LengthPercentage| l.resolve_or_zero(Some(r.w), |_, _| 0.0);
         let (l, t) = (res(p.left), res(p.top));
-        Rect::new(
+        let c = Rect::new(
             r.x + l,
             r.y + t,
             r.w - l - res(p.right),
             r.h - t - res(p.bottom),
-        )
+        );
+        // Layout turned the padding around too.
+        text.mirror(r, c)
     }
 
     /// `shown` in rows for a content box `width` wide.
@@ -224,6 +251,17 @@ impl TextInput {
         // Leaves room for the caret.
         let max = self.wraps().map(|_| (width.floor() - 2.0).max(1.0));
         Rows::new(text, shown, self.font, text.px(self.size), max)
+    }
+
+    /// The scrollbar's place, inside the border of a field at `r`.
+    fn edge(&self, r: Rect, rtl: bool, offset: f32, max: f32, view: f32) -> Edge {
+        Edge {
+            rect: Rect::new(r.x + 2.0, r.y + 2.0, r.w - 4.0, r.h - 4.0),
+            horizontal: false,
+            rtl,
+            show: self.bar,
+            span: Span { offset, max, view },
+        }
     }
 
     /// Char indices where the caret may sit: grapheme cluster boundaries, so
@@ -255,7 +293,7 @@ impl TextInput {
     /// Spot nearest to (`x`, `y`), with the field laid out for a caret at
     /// `spot` and scrolled by `scroll`.
     fn spot_at(&self, text: &Text, r: Rect, spot: Spot, scroll: f32, (x, y): (f32, f32)) -> Spot {
-        let c = self.content(r);
+        let c = self.content(text, r);
         let rows = self.rows(text, &self.shown(), c.w);
         let h = text.line_height(self.font, self.size);
         // A single row takes any height.
@@ -366,7 +404,7 @@ impl Widget for TextInput {
         })
     }
     fn style(&self) -> Style {
-        self.style.clone()
+        self.padded()
     }
     fn measure_key(&self) -> u64 {
         let text = self.wraps().map(|w| (w, &self.value));
@@ -397,7 +435,7 @@ impl Widget for TextInput {
         };
         cx.fill_bordered(r, Rounding::Medium, cx.theme.surface, bw, bc);
 
-        let c = self.content(r);
+        let c = self.content(cx.text, r);
         let (caret, anchor) = self.caret(cx.state.get::<Caret>());
         let mut spot = Spot {
             pos: caret,
@@ -436,12 +474,28 @@ impl Widget for TextInput {
         let multi = self.wraps().is_some();
         let top = if multi {
             let st = cx.state.get::<Caret>();
+            let sc = &mut st.scroll;
+            sc.max = scroll_max(rows.len(), h, c.h);
+            sc.advance(cx.now);
+            let before = sc.offset;
             if std::mem::take(&mut st.reveal) {
                 let at = caret_row as f32 * h;
-                st.scroll = st.scroll.max(at + h - c.h).min(at);
+                sc.offset = sc.offset.max(at + h - c.h).min(at);
+                if sc.offset != before {
+                    sc.drag.stop();
+                    (sc.bounce, sc.over) = (None, 0.0);
+                }
             }
-            st.scroll = st.scroll.clamp(0.0, scroll_max(rows.len(), h, c.h));
-            c.y - st.scroll
+            sc.offset = sc.offset.clamp(0.0, sc.max);
+            let moving = sc.moving();
+            if moving || sc.offset != before {
+                st.bar.touch(cx.now);
+            }
+            let shown = sc.shown();
+            if moving {
+                cx.request_frame();
+            }
+            c.y - shown
         } else {
             c.y + ((c.h - h) / 2.0).max(0.0)
         };
@@ -512,6 +566,14 @@ impl Widget for TextInput {
                 cx.request_frame_at(start + BLINK * (phase as u32 + 1));
             }
         });
+        if multi {
+            let st = cx.state.get::<Caret>();
+            let mut bar = std::mem::take(&mut st.bar);
+            let (offset, max) = (st.scroll.offset, st.scroll.max);
+            let e = self.edge(r, cx.direction().is_rtl(), offset, max, c.h);
+            bar.paint(cx, &e);
+            cx.state.get::<Caret>().bar = bar;
+        }
     }
     fn event(&self, ev: &Event, cx: &mut EventCx) {
         let multi = self.wraps().is_some();
@@ -534,7 +596,7 @@ impl Widget for TextInput {
             pos: caret,
             lead: cx.state.get::<Caret>().lead,
         };
-        let scroll = cx.state.get::<Caret>().scroll;
+        let scroll = cx.state.get::<Caret>().scroll.offset;
         let sel = caret.min(anchor)..caret.max(anchor);
         let bounds = self.boundaries();
         let prev = bounds.iter().rfind(|&&b| b < caret).copied();
@@ -581,6 +643,50 @@ impl Widget for TextInput {
         {
             cx.state.get::<Caret>().press = None;
         }
+        // Whether a finger scrolls it.
+        let mut scrolls = false;
+        let pointer = matches!(
+            ev,
+            Event::PointerMove { .. }
+                | Event::PointerDown { .. }
+                | Event::PointerUp { .. }
+                | Event::Cancel
+                | Event::Leave
+                | Event::Wheel { .. }
+        );
+        if multi && pointer {
+            let c = self.content(cx.text, cx.rect);
+            let rows = self.rows(cx.text, &self.shown(), c.w).len();
+            let max = scroll_max(rows, cx.text.line_height(self.font, self.size), c.h);
+            let e = self.edge(cx.rect, cx.direction().is_rtl(), scroll, max, c.h);
+            let mut bar = std::mem::take(&mut cx.state.get::<Caret>().bar);
+            let to = bar.event(ev, cx, &e);
+            let st = cx.state.get::<Caret>();
+            st.bar = bar;
+            if let Some(to) = to {
+                st.scroll.offset = to;
+                st.scroll.drag.stop();
+                return;
+            }
+            scrolls = max > 0.0 && !cx.mouse;
+            // At its end the page around it goes on.
+            let wheel = matches!(ev, Event::Wheel { dy, .. }
+                if (scroll + dy).clamp(0.0, max) != scroll);
+            let finger = scrolls && !matches!(ev, Event::Wheel { .. });
+            if wheel || finger || matches!(ev, Event::Cancel) {
+                drag_scroll(ev, cx, false, (max, c.h), |st| {
+                    &mut st.get::<Caret>().scroll
+                });
+            }
+            if wheel {
+                cx.state.get::<Caret>().bar.touch(cx.now);
+            }
+            if cx.capture {
+                let c = cx.state.get::<Caret>();
+                (c.tap, c.press) = (None, None);
+                return;
+            }
+        }
         let editable = self.on_change.is_some();
         match ev {
             Event::Compose(t) => {
@@ -594,16 +700,15 @@ impl Widget for TextInput {
                 (c.clause, c.blink, c.reveal) = (at.clone(), None, true);
                 cx.request_redraw();
             }
-            Event::Wheel { x, y, dy, .. } if multi && cx.hit(*x, *y) => {
-                let c = self.content(cx.rect);
-                let rows = self.rows(cx.text, &self.shown(), c.w).len();
-                let max = scroll_max(rows, cx.text.line_height(self.font, self.size), c.h);
-                let to = (scroll + dy).clamp(0.0, max);
-                // At its end the page around it goes on.
-                if to != scroll {
-                    cx.state.get::<Caret>().scroll = to;
-                    cx.request_redraw();
-                    cx.stop();
+            Event::PointerDown { x, y } if scrolls && cx.hit(*x, *y) => {
+                let c = cx.state.get::<Caret>();
+                c.tap = Some((*x, *y));
+                if cx.focused {
+                    cx.focus(self.soft_keyboard());
+                }
+                if editable {
+                    cx.state.get::<Caret>().press = Some((*x, *y, cx.now));
+                    cx.wake_at(cx.now + LONG_PRESS);
                 }
             }
             Event::PointerDown { x, y } if cx.hit(*x, *y) => {
@@ -623,13 +728,14 @@ impl Widget for TextInput {
                 let Some((x, y, _)) = c.press.filter(|p| cx.now >= p.2 + LONG_PRESS) else {
                     return;
                 };
-                (c.press, c.dragging) = (None, false);
+                (c.press, c.tap, c.dragging) = (None, None, false);
                 let at = self.spot_at(cx.text, cx.rect, spot, scroll, (x, y));
                 let w = match self.is_password() {
                     true => 0..*bounds.last().unwrap(),
                     false => self.word_at(at.pos),
                 };
                 select(cx, w.end, w.start);
+                cx.focus(self.soft_keyboard());
                 cx.edit_menu((x, y), self.edits(&w));
             }
             Event::ContextMenu { x, y } if editable && cx.hit(*x, *y) => {
@@ -653,6 +759,12 @@ impl Widget for TextInput {
             Event::PointerUp { .. } | Event::Cancel => {
                 let c = cx.state.get::<Caret>();
                 (c.dragging, c.press) = (false, None);
+                let tap = c.tap.take();
+                if let Some(at) = tap.filter(|_| !matches!(ev, Event::Cancel)) {
+                    let at = self.spot_at(cx.text, cx.rect, spot, scroll, at);
+                    place(cx, at, if cx.shift { anchor } else { at.pos });
+                    cx.focus(self.soft_keyboard());
+                }
             }
             Event::Text(t) => {
                 cx.state.get::<Caret>().compose.clear();
@@ -678,7 +790,7 @@ impl Widget for TextInput {
             Event::Key(Key::Backspace) if let Some(p) = prev => replace(cx, p..caret, ""),
             Event::Key(Key::Delete) if let Some(n) = next => replace(cx, caret..n, ""),
             Event::Key(k @ (Key::Left | Key::Right | Key::Home | Key::End)) => {
-                let rows = self.rows(cx.text, &self.shown(), self.content(cx.rect).w);
+                let rows = self.rows(cx.text, &self.shown(), self.content(cx.text, cx.rect).w);
                 let right = *k == Key::Right;
                 let to = match k {
                     Key::Home | Key::End => rows.row_edge(cx.text, spot, *k == Key::End),
@@ -688,7 +800,7 @@ impl Widget for TextInput {
                 place(cx, to, if cx.shift { anchor } else { to.pos });
             }
             Event::Key(k @ (Key::Up | Key::Down | Key::PageUp | Key::PageDown)) if multi => {
-                let c = self.content(cx.rect);
+                let c = self.content(cx.text, cx.rect);
                 let rows = self.rows(cx.text, &self.shown(), c.w);
                 let column = cx.state.get::<Caret>().column;
                 let x = column.unwrap_or_else(|| rows.x(cx.text, spot, c.w));

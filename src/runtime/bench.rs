@@ -46,6 +46,13 @@ impl<A: App> Bench<A> {
         self.0.clipboard.set(text.into());
     }
 
+    /// Moves a mouse to (`x`, `y`); what follows is the mouse's too, not a
+    /// finger's.
+    pub fn hover(&mut self, x: f32, y: f32) {
+        self.0.mouse = true;
+        self.event(Event::PointerMove { x, y });
+    }
+
     /// Changes the app, then one full CPU frame.
     pub fn update(&mut self, f: impl FnOnce(&mut A)) -> usize {
         f(&mut self.0.app);

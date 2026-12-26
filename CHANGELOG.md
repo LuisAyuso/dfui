@@ -17,11 +17,21 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
   `.lines(..)`.
 - `Bench` has a clipboard of its own, empty at first, not the system's;
   `Bench::copy` fills it.
+- Scrollers go a little past their ends and spring back, for a finger, a
+  fling and the wheel. `Theme::motion` 0 turns the springing off.
+- A scrollbar shows over the edge of every scroller while it moves, and a
+  mouse press on the last 12 px there takes the scrollbar, not the content
+  under it. `.scrollbar(Scrollbar::Hidden)` brings the old look back.
 
 ### Added
 
+- Scrollbars on `scroll`, `list`, `table` and text fields of several lines: a
+  track with a thumb as long as the part in view, for the mouse to drag. They
+  slide in while used and out when left alone; `.scrollbar(Scrollbar::Always)`
+  keeps one in a strip beside the content, `Scrollbar::Hidden` removes it.
+- `Bench::hover` moves a mouse, as opposed to a finger.
 - `text_input(..).lines(2..=5)`: a field that wraps, takes line breaks and
-  grows with its text, then scrolls. It asks for `Keyboard::Multiline`.
+  grows with its text, then scrolls, by a finger too. It asks for `Keyboard::Multiline`.
 - `Event::ComposeCaret`: where an input method has its caret in the text it is
   composing; text fields show it there, and shade the part being worked on.
 - Three dots stand in for paste in the edit menu while the clipboard has no

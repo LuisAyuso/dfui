@@ -280,6 +280,13 @@ pub trait Widget {
         false
     }
 
+    /// Whether this child of a scroller stays over the scroller's own box,
+    /// out of what scrolls, e.g. its scrollbar.
+    #[doc(hidden)]
+    fn pinned(&self) -> bool {
+        false
+    }
+
     /// Lets Tab move keyboard focus here. The focused widget gets keys first
     /// and handles Enter, Space or arrows when [`EventCx::focused`].
     fn focus(&self) -> Option<Focus> {
@@ -774,6 +781,8 @@ pub struct EventCx<'a> {
     pub(crate) updates: &'a mut Vec<Update>,
     pub(crate) copied: &'a mut Option<String>,
     pub(crate) capture: bool,
+    /// A captured press that leaves the keyboard focus where it is.
+    pub(crate) keep_focus: bool,
     pub(crate) focus: Option<Keyboard>,
     pub(crate) stop: bool,
     pub(crate) claim: bool,

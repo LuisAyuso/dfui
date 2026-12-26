@@ -47,6 +47,7 @@ pub(crate) struct Kind {
     pub clips: bool,
     pub inert: bool,
     pub scrolls: bool,
+    pub pinned: bool,
     pub reveals: bool,
     /// Whether it may give its subtree fonts, text sizes or a direction; see
     /// [`TypeMap`].
@@ -60,6 +61,7 @@ impl Kind {
             clips: w.clips(),
             inert: w.inert(),
             scrolls: w.scrolls(),
+            pinned: w.pinned(),
             reveals: w.reveals(),
             typed: (w.provide()).is_some_and(|v| {
                 v.is::<Theme>() || v.is::<Fonts>() || v.is::<TextSizes>() || v.is::<Direction>()
@@ -655,7 +657,7 @@ impl Layout {
             .map(|i| Measured {
                 rect: rects[i],
                 content: child_indices(ends, i)
-                    .filter(|&c| kinds[c].layer.is_none())
+                    .filter(|&c| kinds[c].layer.is_none() && !kinds[c].pinned)
                     .fold(Size::ZERO, |s, c| Size {
                         // Children overflow the side rows end at.
                         width: s.width.max(match types.get(i).2 {
@@ -777,7 +779,10 @@ pub(crate) fn place(
             }
         };
         placed[i] = Placed {
-            rect: Rect::new(origin.0 + m.rect.x, origin.1 + m.rect.y, m.rect.w, m.rect.h),
+            rect: match parent {
+                Some(p) if kind.pinned => placed[p].rect,
+                _ => Rect::new(origin.0 + m.rect.x, origin.1 + m.rect.y, m.rect.w, m.rect.h),
+            },
             clip,
             content: m.content,
             inert: kind.inert || parent.is_some_and(|p| placed[p].inert),

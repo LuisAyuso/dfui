@@ -6,6 +6,7 @@ use std::rc::Rc;
 use taffy::{AlignItems, FlexDirection, JustifyContent, Style};
 
 use super::list::{List, Rows, Thunk};
+use super::scrollbar::Scrollbar;
 use super::{Stateful, Styled, button, column, container, opacity, row, spacer, stateful, text};
 use crate::model::ListModel;
 use crate::theme::Role;
@@ -110,6 +111,7 @@ pub struct Table<M: ListModel> {
     columns: Vec<Column<M::Item>>,
     striped: bool,
     highlight: Option<usize>,
+    bar: Scrollbar,
     style: Style,
 }
 
@@ -126,6 +128,7 @@ where
         columns,
         striped: false,
         highlight: None,
+        bar: Scrollbar::default(),
         style: Style {
             flex_direction: FlexDirection::Column,
             ..Style::default()
@@ -137,6 +140,11 @@ impl<M: ListModel> Table<M> {
     /// Every other row shaded, for long rows of numbers.
     pub fn striped(mut self) -> Self {
         self.striped = true;
+        self
+    }
+    /// When its scrollbar shows; [`Scrollbar::Auto`] by default.
+    pub fn scrollbar(mut self, show: Scrollbar) -> Self {
+        self.bar = show;
         self
     }
     /// Marks the item at `index` in the model, wherever sorting puts it, in
@@ -159,7 +167,7 @@ where
     M::Item: Clone + 'static,
 {
     fn from(t: Table<M>) -> Self {
-        let mut s = build(t.model, t.columns, t.striped, t.highlight);
+        let mut s = build(t.model, t.columns, t.striped, t.highlight, t.bar);
         *s.style_mut() = t.style;
         s.into()
     }
@@ -170,6 +178,7 @@ fn build<M>(
     columns: Vec<Column<M::Item>>,
     striped: bool,
     highlight: Option<usize>,
+    bar: Scrollbar,
 ) -> Stateful<TableSort>
 where
     M: ListModel + 'static,
@@ -235,9 +244,13 @@ where
             highlight,
         };
         column([
-            row(header).bg(Role::Track).into(),
+            row(header)
+                .bg(Role::Track)
+                // The columns end where the rows' do, beside the scrollbar.
+                .padding_right(bar.gutter())
+                .into(),
             // A new sort is a new list, so it starts from the top.
-            Element::from(List::new(rows).fill()).key(sort.0),
+            Element::from(List::new(rows).scrollbar(bar).fill()).key(sort.0),
         ])
         .fill()
     })

@@ -106,6 +106,8 @@ pub(crate) fn startup_failed(reason: &str) -> ! {
 #[cfg(test)]
 mod audit;
 #[cfg(test)]
+mod scrollbar_tests;
+#[cfg(test)]
 mod stress;
 #[cfg(test)]
 mod tests;
@@ -714,6 +716,7 @@ impl<A: App> Runtime<A> {
         let mut timers = Vec::new();
         let now = self.now();
         let mut focus = None;
+        let mut kept = false;
         let mut menu = None;
         let keyboard = matches!(
             ev,
@@ -805,6 +808,7 @@ impl<A: App> Runtime<A> {
                 updates: &mut updates,
                 copied: &mut copied,
                 capture: false,
+                keep_focus: false,
                 focus: None,
                 stop: false,
                 claim: false,
@@ -819,6 +823,7 @@ impl<A: App> Runtime<A> {
                     edit_menu::Menu::new(id, p.rect, at, edits, self.app.edit_menu(), &self.text);
             }
             redraw |= cx.redraw;
+            kept |= cx.keep_focus;
             if let Some(t) = cx.timer {
                 timers.push((t, id));
             }
@@ -881,11 +886,17 @@ impl<A: App> Runtime<A> {
         self.timers.extend(timers);
         // A tap that no widget claims for focus blurs the focused one.
         let mut blurred = None;
-        if matches!(ev, Event::PointerDown { .. }) {
+        // Nor does one the focused widget itself took, e.g. to stop its fling.
+        kept |= self.captured.is_some() && self.captured == self.focused;
+        if matches!(ev, Event::PointerDown { .. }) && !kept {
             self.focus_visible = false;
             blurred = self.focused;
             redraw |= self.set_focus(focus.map(|(id, k)| (id, Some(k))));
-        } else if let (Event::ContextMenu { .. }, Some((id, k))) = (&ev, focus) {
+        } else if let (
+            Event::ContextMenu { .. } | Event::PointerUp { .. } | Event::Timer,
+            Some((id, k)),
+        ) = (&ev, focus)
+        {
             redraw |= self.set_focus(Some((id, Some(k))));
         }
         if let Some(m) = &mut menu {

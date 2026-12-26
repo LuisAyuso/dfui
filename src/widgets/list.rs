@@ -11,7 +11,8 @@ use taffy::{
 };
 use web_time::Instant;
 
-use super::scroll::{ScrollState, drag_scroll};
+use super::scroll::{ScrollState, drag_scroll, range};
+use super::scrollbar::{Link, Scrollbar, ScrollerBar, Span};
 use super::{Styled, column};
 use crate::anim::{self, ease};
 use crate::model::ListModel;
@@ -170,7 +171,9 @@ pub struct List {
     rows: Box<dyn Rows>,
     style: Style,
     animate: bool,
-    content: OnceCell<[Element; 1]>,
+    bar: Scrollbar,
+    /// The rows, and the bar over them.
+    content: OnceCell<[Element; 2]>,
 }
 
 /// A virtualized list of `model`'s items, each drawn by `row`.
@@ -202,6 +205,7 @@ impl List {
                 ..Style::default()
             },
             animate: true,
+            bar: Scrollbar::default(),
             content: OnceCell::new(),
         }
     }
@@ -209,6 +213,13 @@ impl List {
     /// Whether inserts, removals and moves animate (on by default).
     pub fn animate(mut self, on: bool) -> Self {
         self.animate = on;
+        self
+    }
+
+    /// When its scrollbar shows; [`Scrollbar::Auto`] by default.
+    pub fn scrollbar(mut self, show: Scrollbar) -> Self {
+        self.bar = show;
+        self.style.scrollbar_width = show.gutter();
         self
     }
 
@@ -236,6 +247,11 @@ impl List {
         }
         let vh = s.viewport();
 
+        if s.scroll.jump() {
+            // Rows cut to where the scrollbar goes rather than slide there.
+            s.anchor = None;
+            s.painted.clear();
+        }
         // Keep the anchor row where it was, whatever changed above it.
         let old = s.scroll.offset;
         s.expected = None;
@@ -464,7 +480,12 @@ impl Widget for List {
     }
     fn expand(&self, cx: &mut BuildCx) {
         let s = cx.state.get::<ListState>();
-        self.content.get_or_init(|| [self.build(s, task::now())]);
+        s.scroll.link.rebuild.set(Some(cx.id));
+        self.content.get_or_init(|| {
+            let link: Rc<RefCell<Rc<Link>>> = Rc::new(RefCell::new(s.scroll.link.clone()));
+            let bar = ScrollerBar::over(&link, self.bar, false);
+            [self.build(s, task::now()), bar]
+        });
     }
     fn children(&self) -> &[Element] {
         self.content.get().map_or(&[], |c| c.as_slice())
@@ -481,10 +502,17 @@ impl Widget for List {
     fn scroll(&self, state: &mut State, at: Placement, now: Instant) -> Option<(f32, f32)> {
         let s = state.get::<ListState>();
         s.viewport = at.rest.h;
-        if let Some(o) = s.scroll.drag.fling(now, s.scroll.max) {
-            s.scroll.offset = o;
+        s.scroll.advance(now);
+        if s.scroll.moving() {
+            s.scroll.link.used.set(Some(now));
         }
-        Some((0.0, s.scroll.offset))
+        let view = at.rest.h;
+        s.scroll.link.span.set(Span {
+            offset: s.scroll.offset,
+            max: (at.content.height - view).max(0.0),
+            view,
+        });
+        Some((0.0, s.scroll.shown()))
     }
     fn paint(&self, cx: &mut PaintCx) {
         let now = cx.now;
@@ -528,7 +556,7 @@ impl Widget for List {
             .ghosts
             .iter()
             .any(|g| anim::progress(g.since, now, MOTION) >= 1.0);
-        let flinging = s.scroll.drag.flinging();
+        let flinging = s.scroll.moving();
         if short || expired {
             cx.request_rebuild();
         } else if !s.ghosts.is_empty() {
@@ -539,7 +567,8 @@ impl Widget for List {
         }
     }
     fn event(&self, ev: &Event, cx: &mut EventCx) {
-        drag_scroll(ev, cx, false, |st| &mut st.get::<ListState>().scroll);
+        let range = range(cx, false);
+        drag_scroll(ev, cx, false, range, |st| &mut st.get::<ListState>().scroll);
     }
 }
 

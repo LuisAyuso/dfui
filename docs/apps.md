@@ -112,7 +112,7 @@ match screen {
 | A value in a range | `slider` |
 | Progress | `progress` (eases to new values; `.ease(d)` sets how fast), `spinner`, `wait_bar`, `wait_text("Loading…")` |
 | Long lists and tables | `list` (virtualized, items `Keyed`), `table` (`.striped()`, `.highlight(i)`), `tree_view` |
-| Scrolling | `scroll`; `list` scrolls by itself; `revealed(i == current, row)` on each row keeps the current one in view |
+| Scrolling | `scroll`; `list` scrolls by itself; `.scrollbar(Scrollbar::Always)` or `Hidden` on them, as it comes and goes by default; `revealed(i == current, row)` on each row keeps the current one in view |
 | Boxes, colors, borders | `container(..).bg(..).radius(..).border(..)`, `chip`, `badge` |
 | Sizes that match dfui's | `.size(TextSize::Label)`, `.radius(Rounding::Medium)`, set by `Theme::text` and `Theme::radius`; `tokens::motion`, `tokens::CONTROL_HEIGHT` |
 | A raised card or panel | `.shadow(Elevation::Low)` or `Elevation::High`, set by `Theme::shadow` |
