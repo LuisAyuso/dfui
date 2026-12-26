@@ -3,6 +3,13 @@
 What changed in each release, breaking changes first. Releases before 0.4
 are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 
+## Unreleased
+
+- `number_input(..).decimal_separator(',')` for languages with a decimal
+  comma.
+- `fullscreen()`: whether the window is fullscreen now, also when the window
+  manager changed it.
+
 ## 0.5.0 (2026-12-22)
 
 ### Breaking

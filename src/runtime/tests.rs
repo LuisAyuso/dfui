@@ -218,6 +218,39 @@ fn number_input_rounds_to_its_decimals_and_steps() {
     assert_eq!(*root::<f64, _>(&mut rt), 100.0, "within the range");
 }
 
+struct Comma;
+
+impl App for Comma {
+    fn view(&self) -> Element {
+        stateful(|&(price, point): &(f64, bool), h| {
+            number_input(price)
+                .decimal_separator(if point { '.' } else { ',' })
+                .on_change(h.set(|ui: &mut (f64, bool), v| ui.0 = v))
+        })
+        .into()
+    }
+}
+
+#[test]
+fn number_input_takes_its_decimal_separator_or_a_point() {
+    let mut rt = Runtime::new(Comma);
+    rt.viewport = (200.0, 200.0);
+    rt.relayout();
+    rt.dispatch(Event::PointerDown { x: 10.0, y: 10.0 });
+    rt.dispatch(Event::PointerUp { x: 10.0, y: 10.0 });
+    for (typed, price) in [("3,5", 3.5), ("4.5", 4.5), ("5,5", 5.5)] {
+        rt.dispatch(Event::Key(Key::SelectAll));
+        rt.dispatch(Event::Text(typed.into()));
+        assert_eq!(root::<(f64, bool), _>(&mut rt).0, price, "{typed}");
+    }
+    root::<(f64, bool), _>(&mut rt).1 = true;
+    rt.rebuild();
+    // The field now shows "5.5", so typing on goes on from there.
+    rt.dispatch(Event::Key(Key::End));
+    rt.dispatch(Event::Text("2".into()));
+    assert_eq!(root::<(f64, bool), _>(&mut rt).0, 5.52);
+}
+
 #[test]
 fn leaving_a_number_input_clamps_the_draft() {
     let year = |rt: &mut Runtime<Year>| *root::<f64, _>(rt);

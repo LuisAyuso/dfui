@@ -493,6 +493,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `fn number_input(value: f64) -> NumberInput`: Text field for a number.
 - `NumberInput::range(self, r: RangeInclusive<f64>) -> Self`: Values `on_change` may report; any finite number by default.
 - `NumberInput::decimals(self, n: u32) -> Self`: Shows the value with `n` decimals, "12.50", and reports values rounded to them; 0 takes whole numbers only.
+- `NumberInput::decimal_separator(self, c: char) -> Self`: Decimal separator to show and accept, e.g. `','` for German; `.` is accepted too.
 - `NumberInput::step(self, step: f64) -> Self`: Up and Down add and take `step` while the field is focused, within the range.
 - `NumberInput::on_change(self, f: impl Fn(&mut EventCx, f64) + 'static) -> Self`: Called with each valid value typed, and the clamped one on Enter or when the field is left.
 

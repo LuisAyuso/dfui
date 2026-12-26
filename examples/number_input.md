@@ -12,3 +12,6 @@ when the range has no negatives, and digits past what the range and
 and rounds what it reports; without it the value shows at most 10 decimals,
 so `0.1 + 0.2` reads 0.3. `.step(x)` lets Up and Down change the value by
 `x` while the field is focused.
+
+`.decimal_separator(',')` shows and accepts a decimal comma, for languages
+that write 3,5.

@@ -12,6 +12,7 @@ pub struct NumberInput {
     value: f64,
     range: RangeInclusive<f64>,
     decimals: Option<u32>,
+    separator: char,
     step: Option<f64>,
     on_change: Option<Rc<OnChange<f64>>>,
     style: Style,
@@ -29,6 +30,7 @@ pub fn number_input(value: f64) -> NumberInput {
         value,
         range: f64::NEG_INFINITY..=f64::INFINITY,
         decimals: None,
+        separator: '.',
         step: None,
         on_change: None,
         style: Style {
@@ -51,6 +53,12 @@ impl NumberInput {
         self.decimals = Some(n);
         self
     }
+    /// Decimal separator to show and accept, e.g. `','` for German; `.` is
+    /// accepted too. Changing it rewrites the text shown.
+    pub fn decimal_separator(mut self, c: char) -> Self {
+        self.separator = c;
+        self
+    }
     /// Up and Down add and take `step` while the field is focused, within
     /// the range.
     pub fn step(mut self, step: f64) -> Self {
@@ -65,9 +73,9 @@ impl NumberInput {
     }
 }
 
-fn parse(s: &str) -> Option<f64> {
-    s.trim().parse::<f64>().ok().filter(|v| v.is_finite())
-}
+/// What was typed, with the value and separator it was typed over; when the
+/// app changes either, the draft is dropped.
+type Draft = Option<(f64, char, String)>;
 
 /// Whether `to` is `from` with one stretch of it removed.
 fn deletes(from: &str, to: &str) -> bool {
@@ -82,19 +90,29 @@ fn deletes(from: &str, to: &str) -> bool {
 struct Rules {
     range: RangeInclusive<f64>,
     decimals: Option<u32>,
+    separator: char,
 }
 
 impl Rules {
+    fn parse(&self, s: &str) -> Option<f64> {
+        s.trim()
+            .replace(self.separator, ".")
+            .parse::<f64>()
+            .ok()
+            .filter(|v| v.is_finite())
+    }
+
     fn show(&self, v: f64) -> String {
         // + 0.0 turns -0 into 0.
         let v = v + 0.0;
-        match self.decimals {
+        let s = match self.decimals {
             Some(n) => format!("{v:.*}", n as usize),
             None => {
                 let s = format!("{v:.10}");
                 s.trim_end_matches('0').trim_end_matches('.').to_owned()
             }
-        }
+        };
+        s.replace('.', self.separator.encode_utf8(&mut [0; 4]))
     }
 
     /// `v` rounded to the decimals and clamped into range.
@@ -112,6 +130,7 @@ impl Rules {
     /// Whether typing may leave `s` in the field: on its way to a number.
     fn accepts(&self, s: &str) -> bool {
         let (lo, hi) = (*self.range.start(), *self.range.end());
+        let s = &s.replace(self.separator, ".");
         let s = match s.strip_prefix('-') {
             Some(rest) if lo < 0.0 => rest,
             _ => s,
@@ -142,24 +161,27 @@ impl From<NumberInput> for Element {
             value,
             range,
             decimals,
+            separator,
             step,
             on_change,
             style,
         } = n;
-        let rules = Rc::new(Rules { range, decimals });
-        // The draft and the value it was typed over; another value (set by
-        // the app, or this field's value adjusted by it) replaces the draft.
-        let mut s = stateful(move |draft: &Option<(f64, String)>, h| {
+        let rules = Rc::new(Rules {
+            range,
+            decimals,
+            separator,
+        });
+        let mut s = stateful(move |draft: &Draft, h| {
             let shown = match draft {
-                Some((v, s)) if *v == value => s.clone(),
+                Some((v, c, s)) if *v == value && *c == separator => s.clone(),
                 _ => rules.show(value),
             };
-            let typed = parse(&shown);
+            let typed = rules.parse(&shown);
             let valid = typed.is_some_and(|v| rules.range.contains(&v));
             let (r, f) = (rules.clone(), on_change.clone());
             let (f2, f3, f4) = (on_change.clone(), on_change.clone(), on_change.clone());
             let clamped = rules.fit(typed.unwrap_or(value));
-            let edited = matches!(draft, Some((v, _)) if *v == value);
+            let edited = matches!(draft, Some((v, c, _)) if *v == value && *c == separator);
             let (r2, base) = (rules.clone(), typed.unwrap_or(value));
             let r3 = rules.clone();
             let mut field = text_input(shown)
@@ -167,18 +189,21 @@ impl From<NumberInput> for Element {
                 // Deleting is always fine, even from a value longer than allowed.
                 .accept(move |old, new| deletes(old, new) || r3.accepts(new))
                 .on_change(move |cx, s| {
-                    let v = parse(&s).filter(|v| r.range.contains(v)).map(|v| r.fit(v));
+                    let v = r
+                        .parse(&s)
+                        .filter(|v| r.range.contains(v))
+                        .map(|v| r.fit(v));
                     if let (Some(v), Some(f)) = (v, &f) {
                         f(cx, v);
                     }
                     let over = v.unwrap_or(value);
-                    cx.update(h, move |d: &mut Option<(f64, String)>| *d = Some((over, s)));
+                    cx.update(h, move |d: &mut Draft| *d = Some((over, separator, s)));
                 })
                 .on_submit(move |cx: &mut EventCx| {
                     if let Some(f) = &f2 {
                         f(cx, clamped);
                     }
-                    cx.update(h, |d: &mut Option<(f64, String)>| *d = None);
+                    cx.update(h, |d: &mut Draft| *d = None);
                 })
                 .on_blur(move |cx: &mut EventCx| {
                     if !edited {
@@ -187,7 +212,7 @@ impl From<NumberInput> for Element {
                     if let Some(f) = f3.as_ref().filter(|_| clamped != value) {
                         f(cx, clamped);
                     }
-                    cx.update(h, |d: &mut Option<(f64, String)>| *d = None);
+                    cx.update(h, |d: &mut Draft| *d = None);
                 });
             if let Some(step) = step {
                 field = field.on_arrow(move |cx, k| {
@@ -195,7 +220,7 @@ impl From<NumberInput> for Element {
                     if let Some(f) = f4.as_ref().filter(|_| to != value) {
                         f(cx, to);
                     }
-                    cx.update(h, |d: &mut Option<(f64, String)>| *d = None);
+                    cx.update(h, |d: &mut Draft| *d = None);
                 });
             }
             if !valid {
@@ -217,6 +242,7 @@ mod tests {
         let rules = |decimals| Rules {
             range: f64::NEG_INFINITY..=f64::INFINITY,
             decimals,
+            separator: '.',
         };
         assert_eq!(rules(None).show(0.1 + 0.2), "0.3");
         assert_eq!(rules(None).show(2026.0), "2026");
