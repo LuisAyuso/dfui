@@ -197,6 +197,13 @@ impl Screen {
                 .on_change(h.set(|ui, v| *ui = v))
         });
 
+        let notes = stateful(|notes: &String, h| {
+            text_input(notes.clone())
+                .lines(2..=5)
+                .placeholder(tr!("notes"))
+                .on_change(h.set(|ui, v| *ui = v))
+        });
+
         let counter = row([
             button(text("−").size(22.0))
                 .on_click(h.with(|ui| ui.count -= 1))
@@ -226,7 +233,10 @@ impl Screen {
         .gap(8.0);
 
         column([
-            section(&tr!("text-input"), greeting.into()),
+            section(
+                &tr!("text-input"),
+                column([greeting.into(), notes.into()]).gap(8.0).into(),
+            ),
             section(&tr!("password"), password.into()),
             section(&tr!("buttons"), counter.into()),
             section(&tr!("wrapping-row"), chips.into()),

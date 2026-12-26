@@ -127,6 +127,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Host::insets(&self) -> [i32; 4]`: Edges covered by system bars and cutouts, physical px: top, right, bottom, left.
 - `Host::has_clipboard(&self) -> bool`: Whether [`get_clipboard`](Host::get_clipboard) and [`set_clipboard`](Host::set_clipboard) reach the system clipboard; without, dfui keeps copied text in the app.
 - `Host::get_clipboard(&self) -> Option<String>`: The system clipboard's text.
+- `Host::has_clipboard_text(&self) -> bool`: Whether the system clipboard has text to paste, asked when a field's edit menu opens; override it where reading the text has side effects.
 - `Host::set_clipboard(&self, _text: &str)`: Puts `text` on the system clipboard.
 
 ### src/render/primitives.rs
@@ -162,6 +163,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `struct Bench<A: App>(pub(super) Runtime<A>)`: Drives an app without a window, for tests and benchmarks: taps, drags, typing and keys go through the real runtime, time is a virtual clock that only moves through [`advance`](Bench::advance) and [`settle`](Bench::settle), and [`shot`](Bench::shot) renders the frame on the GPU.
 - `Bench::new(app: A, viewport: (f32, f32)) -> Self`: `app` in a window of `viewport` logical px, built, laid out and painted.
 - `Bench::frame(&mut self) -> usize`: One full CPU frame as after a state change; returns the instance count.
+- `Bench::copy(&mut self, text: impl Into<String>)`: Puts `text` on the clipboard the app sees: its own, not the system's, and empty at first.
 - `Bench::update(&mut self, f: impl FnOnce(&mut A)) -> usize`: Changes the app, then one full CPU frame.
 - `Bench::paint(&mut self) -> usize`: Paint and damage diff, as after an event that kept the tree, plus the rebuild a widget asked for while painting (a list scrolled past its rows).
 - `Bench::resize(&mut self, viewport: (f32, f32)) -> usize`: A window resize to `viewport` (logical px): layout and paint, and a rebuild if a view read [`window_size`](crate::window_size).
@@ -667,8 +669,8 @@ Every public function, method and type, with the first sentence of its docs. Sea
 
 ### src/widgets/text_input.rs
 
-- `struct TextInput`: Single-line controlled text field: shows `value`, reports edits via `on_change`.
-- `fn text_input(value: impl Into<String>) -> TextInput`: Single-line editable text showing `value`; edits arrive in `on_change`.
+- `struct TextInput`: Controlled text field: shows `value`, reports edits via `on_change`.
+- `fn text_input(value: impl Into<String>) -> TextInput`: Editable text showing `value`; edits arrive in `on_change`.
 - `TextInput::on_change(self, f: impl Fn(&mut EventCx, String) + 'static) -> Self`: Called with the edited value; without it the field is read-only.
 - `TextInput::on_submit(self, f: impl Fn(&mut EventCx) + 'static) -> Self`: Called on Enter while the field is focused.
 - `TextInput::on_blur(self, f: impl Fn(&mut EventCx) + 'static) -> Self`: Called when the focus leaves the field, by a tap elsewhere or Tab.
@@ -677,6 +679,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `TextInput::size(self, s: impl Into<TextSize>) -> Self`: Font size, logical px or one of the theme's; [`TextSize::Body`] by default.
 - `TextInput::color(self, c: impl Into<Ink>) -> Self`: Text color; [`Role::Ink`] by default.
 - `TextInput::accent(self, c: impl Into<Ink>) -> Self`: Color of the caret, selection and focused border; [`Role::Accent`] by default.
+- `TextInput::lines(self, lines: RangeInclusive<usize>) -> Self`: Wraps and takes line breaks: at least `lines.start()` lines tall, growing with the text to `lines.end()` and scrolling past that, e.g. `3..=8`.
 - `TextInput::password(self) -> Self`: Shows a dot per char and doesn't copy.
 - `TextInput::keyboard(self, k: Keyboard) -> Self`: The soft keyboard to show; [`Keyboard::Password`] is the same as `password`.
 

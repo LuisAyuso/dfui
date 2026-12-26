@@ -876,6 +876,11 @@ pub trait Host {
     fn get_clipboard(&self) -> Option<String> {
         None
     }
+    /// Whether the system clipboard has text to paste, asked when a field's
+    /// edit menu opens; override it where reading the text has side effects.
+    fn has_clipboard_text(&self) -> bool {
+        self.get_clipboard().is_some_and(|t| !t.is_empty())
+    }
     /// Puts `text` on the system clipboard.
     fn set_clipboard(&self, _text: &str) {}
 }

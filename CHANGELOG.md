@@ -10,9 +10,22 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 - `Handle<Overlays>::confirm` takes the label of its Cancel button after
   `ok`, so apps can translate it: write
   `ov.confirm(cx, title, body, "Delete", "Cancel", on_ok)`.
+- A text field whose value the app changes keeps its caret with the text
+  around it, e.g. when typing is turned to upper case; it went to the end. It
+  still does for a text with nothing in common.
+- `text_input` drops line breaks typed or pasted into it, unless it has
+  `.lines(..)`.
+- `Bench` has a clipboard of its own, empty at first, not the system's;
+  `Bench::copy` fills it.
 
 ### Added
 
+- `text_input(..).lines(2..=5)`: a field that wraps, takes line breaks and
+  grows with its text, then scrolls. It asks for `Keyboard::Multiline`.
+- `Event::ComposeCaret`: where an input method has its caret in the text it is
+  composing; text fields show it there, and shade the part being worked on.
+- Three dots stand in for paste in the edit menu while the clipboard has no
+  text. A backend's `Host::has_clipboard_text` can answer without reading it.
 - `App::edit_menu` sets what the edit menu of text fields shows: icons (yours
   or the new `icons::cut`, `copy`, `paste` and `select_all`), text or both per
   action, in a bar or a column.

@@ -7,6 +7,7 @@ use crate::render::{Offscreen, Pixels, Rect, Scene, damage, render_offscreen};
 use crate::text::Text;
 use crate::widget::{Event, Key};
 
+use super::clipboard::Clipboard;
 use super::{Runtime, task};
 
 /// Drives an app without a window, for tests and benchmarks: taps, drags,
@@ -22,6 +23,7 @@ impl<A: App> Bench<A> {
         task::set_clock(Some(Instant::now()));
         let mut rt = Runtime::new(app);
         rt.viewport = viewport;
+        rt.clipboard = Clipboard::private();
         rt.relayout();
         let mut b = Bench(rt);
         b.frame();
@@ -36,6 +38,12 @@ impl<A: App> Bench<A> {
         // New tasks get their first poll, as a window gives them after a rebuild.
         rt.drive();
         self.paint()
+    }
+
+    /// Puts `text` on the clipboard the app sees: its own, not the system's,
+    /// and empty at first.
+    pub fn copy(&mut self, text: impl Into<String>) {
+        self.0.clipboard.set(text.into());
     }
 
     /// Changes the app, then one full CPU frame.

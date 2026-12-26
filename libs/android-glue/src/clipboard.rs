@@ -15,6 +15,28 @@ pub(crate) fn get(app: &AndroidApp) -> Option<String> {
         .flatten()
 }
 
+/// Whether something is there, without reading it: Android 12 tells the user
+/// each time an app does.
+pub(crate) fn has_text(app: &AndroidApp) -> bool {
+    with_activity(app, filled)
+        .inspect_err(|e| log::warn!("asking the clipboard failed: {e}"))
+        .unwrap_or(true)
+}
+
+fn filled(env: &mut Env, activity: &JObject) -> Result<bool> {
+    let name = env.new_string("clipboard")?;
+    let cm = env
+        .call_method(
+            activity,
+            jni_str!("getSystemService"),
+            jni_sig!("(Ljava/lang/String;)Ljava/lang/Object;"),
+            &[JValue::Object(&name)],
+        )?
+        .l()?;
+    env.call_method(&cm, jni_str!("hasPrimaryClip"), jni_sig!("()Z"), &[])?
+        .z()
+}
+
 pub(crate) fn set(app: &AndroidApp, text: &str) {
     if let Err(e) = with_activity(app, |env, activity| write(env, activity, text)) {
         log::warn!("writing the clipboard failed: {e}");

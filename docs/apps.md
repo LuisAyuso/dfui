@@ -106,7 +106,7 @@ match screen {
 | Text, headings | `text`, `heading` |
 | Buttons | `button`, `icon_button` |
 | Rows of a list: title, subtitle, icon, chevron or switch | `list_row(title).subtitle(..).leading(..).trailing(..).on_click(..)`; `button(..).list_item()` for a clickable row of your own layout |
-| Text and number fields | `text_input`, `number_input`; `App::edit_menu` sets the icons and labels of their cut, copy and paste menu |
+| Text and number fields | `text_input` (`.lines(2..=5)` for several lines), `number_input`; `App::edit_menu` sets the icons and labels of their cut, copy and paste menu |
 | On/off | `toggle` (acts at once), `checkbox` (an option in a form) |
 | One of several | `radio`, `segmented`, `tabs`, `dropdown` |
 | A value in a range | `slider` |

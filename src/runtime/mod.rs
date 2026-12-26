@@ -183,6 +183,8 @@ pub(crate) struct Runtime<A: App> {
     focused: Option<u64>,
     /// The focused widget takes typing, so character keys arrive as text.
     typing: bool,
+    /// It takes line breaks too.
+    multiline: bool,
     /// Focus came from the keyboard, so the ring shows.
     focus_visible: bool,
     ring: focus::Ring,
@@ -317,6 +319,7 @@ impl<A: App> Runtime<A> {
             zoom: 1.0,
             focused: None,
             typing: false,
+            multiline: false,
             focus_visible: false,
             ring: focus::Ring::default(),
             ime_area: None,
@@ -712,7 +715,10 @@ impl<A: App> Runtime<A> {
         let now = self.now();
         let mut focus = None;
         let mut menu = None;
-        let keyboard = matches!(ev, Event::Text(_) | Event::Compose(_) | Event::Key(_));
+        let keyboard = matches!(
+            ev,
+            Event::Text(_) | Event::Compose(_) | Event::ComposeCaret(_) | Event::Key(_)
+        );
         let captured = self.captured.filter(|_| !matches!(ev, Event::Back));
         let find = |id: u64| self.ids.iter().position(|&n| n == id);
         let targets: Vec<usize> = match (keyboard, captured) {
@@ -882,7 +888,8 @@ impl<A: App> Runtime<A> {
         } else if let (Event::ContextMenu { .. }, Some((id, k))) = (&ev, focus) {
             redraw |= self.set_focus(Some((id, Some(k))));
         }
-        if menu.is_some() {
+        if let Some(m) = &mut menu {
+            m.can_paste = self.can_paste();
             self.menu = menu;
             redraw = true;
         }
@@ -974,7 +981,7 @@ impl<A: App> Runtime<A> {
         match *ev {
             Event::PointerDown { x, y } => match m.hit(window, x, y) {
                 Some(i) => {
-                    m.pressed = Some(i);
+                    m.pressed = m.enabled(i).then_some(i);
                     self.request_redraw();
                     Some(true)
                 }
@@ -984,7 +991,8 @@ impl<A: App> Runtime<A> {
                 }
             },
             Event::PointerMove { x, y } => {
-                let (at, held) = (m.hit(window, x, y), m.pressed.map(|_| true));
+                let at = m.hit(window, x, y).filter(|&i| m.enabled(i));
+                let held = m.pressed.map(|_| true);
                 if at != m.hovered {
                     m.hovered = at;
                     self.request_redraw();
@@ -1013,6 +1021,7 @@ impl<A: App> Runtime<A> {
             }
             Event::Text(_)
             | Event::Compose(_)
+            | Event::ComposeCaret(_)
             | Event::Key(_)
             | Event::Wheel { .. }
             | Event::Pinch { .. }
@@ -1061,7 +1070,23 @@ impl<A: App> Runtime<A> {
             Some(w) if w.has_clipboard() => w.get_clipboard(),
             _ => self.clipboard.get(),
         };
-        t.map(|t| printable(&t))
+        let lines = |t: &str| {
+            let t = t.replace("\r\n", "\n");
+            t.chars()
+                .filter(|&c| c == '\n' || !c.is_control())
+                .collect()
+        };
+        t.map(|t| match self.multiline {
+            true => lines(&t),
+            false => printable(&t),
+        })
+    }
+
+    fn can_paste(&mut self) -> bool {
+        match self.renderer.as_ref().map(|r| r.window()) {
+            Some(w) if w.has_clipboard() => w.has_clipboard_text(),
+            _ => self.clipboard.get().is_some_and(|t| !t.is_empty()),
+        }
     }
 
     /// Moves keyboard focus to the next (or previous) visible focusable widget, in tree order.
@@ -1192,6 +1217,7 @@ impl<A: App> Runtime<A> {
         }
         self.focused = id;
         self.typing = keyboard.is_some();
+        self.multiline = keyboard == Some(Keyboard::Multiline);
         // Tapping the focused input again brings back a keyboard the user dismissed.
         if changed || id.is_some() {
             #[cfg(test)]

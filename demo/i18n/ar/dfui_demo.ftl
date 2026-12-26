@@ -24,6 +24,7 @@ your-name = اسمك
 hi = مرحبًا!
 hi-name = مرحبًا، { $name }!
 password = كلمة المرور
+notes = ملاحظات، عدة أسطر
 wrapping-row = صف متعدد الأسطر
 chip-number = شارة { $n }
 fonts = الخطوط

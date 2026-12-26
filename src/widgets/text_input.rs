@@ -1,6 +1,6 @@
 use crate::theme::{Rounding, TextSize};
 use std::borrow::Cow;
-use std::ops::Range;
+use std::ops::{Range, RangeInclusive};
 use std::time::Duration;
 
 use taffy::util::ResolveOrZero;
@@ -9,7 +9,7 @@ use unicode_segmentation::UnicodeSegmentation;
 use web_time::Instant;
 
 use super::Styled;
-use crate::caret::{CaretLine, Spot};
+use crate::caret::{Rows, Spot};
 use crate::render::Rect;
 use crate::text::{Font, Text};
 use crate::theme::{Ink, Role};
@@ -36,16 +36,27 @@ struct Caret {
     seen: String,
     /// What an input method is composing over the selection, not yet in the value.
     compose: String,
+    /// The bytes of `compose` it is working on, the caret after them; `None`
+    /// hides the caret.
+    clause: Option<Range<usize>>,
+    /// How far a field of several lines is scrolled, and whether the next
+    /// paint scrolls it to the caret.
+    scroll: f32,
+    reveal: bool,
+    /// The x that Up and Down keep to.
+    column: Option<f32>,
     /// A press that becomes a long press if held still: where and when.
     press: Option<(f32, f32, Instant)>,
 }
 
+/// Width of a selected line break.
+const BREAK: f32 = 5.0;
 const BLINK: Duration = Duration::from_millis(500);
 
 /// Whether an edit from the first value to the second may happen.
 type Accept = Box<dyn Fn(&str, &str) -> bool>;
 
-/// Single-line controlled text field: shows `value`, reports edits via `on_change`.
+/// Controlled text field: shows `value`, reports edits via `on_change`.
 pub struct TextInput {
     value: String,
     placeholder: String,
@@ -59,10 +70,12 @@ pub struct TextInput {
     on_blur: Option<Handler>,
     on_arrow: Option<OnChange<Key>>,
     accept: Option<Accept>,
+    lines: Option<RangeInclusive<usize>>,
     style: Style,
 }
 
-/// Single-line editable text showing `value`; edits arrive in `on_change`.
+/// Editable text showing `value`; edits arrive in `on_change`. A single line
+/// unless it has [`lines`](TextInput::lines).
 #[doc = example!("text_input")]
 pub fn text_input(value: impl Into<String>) -> TextInput {
     TextInput {
@@ -78,6 +91,7 @@ pub fn text_input(value: impl Into<String>) -> TextInput {
         on_blur: None,
         on_arrow: None,
         accept: None,
+        lines: None,
         style: Style {
             padding: taffy::Rect {
                 left: LengthPercentage::length(12.0),
@@ -100,7 +114,8 @@ impl TextInput {
         self.on_change = Some(Box::new(f));
         self
     }
-    /// Called on Enter while the field is focused.
+    /// Called on Enter while the field is focused. In a field of several
+    /// [`lines`](Self::lines), Shift+Enter then starts a new one.
     pub fn on_submit(mut self, f: impl Fn(&mut EventCx) + 'static) -> Self {
         self.on_submit = Some(Box::new(f));
         self
@@ -145,6 +160,13 @@ impl TextInput {
         self.accent = c.into();
         self
     }
+    /// Wraps and takes line breaks: at least `lines.start()` lines tall,
+    /// growing with the text to `lines.end()` and scrolling past that, e.g.
+    /// `3..=8`. Enter starts a new line. Passwords stay on one line.
+    pub fn lines(mut self, lines: RangeInclusive<usize>) -> Self {
+        self.lines = Some(lines);
+        self
+    }
     /// Shows a dot per char and doesn't copy.
     pub fn password(mut self) -> Self {
         self.keyboard = Keyboard::Password;
@@ -154,6 +176,20 @@ impl TextInput {
     pub fn keyboard(mut self, k: Keyboard) -> Self {
         self.keyboard = k;
         self
+    }
+
+    /// The lines of a field that wraps, fewest and most.
+    fn wraps(&self) -> Option<(usize, usize)> {
+        let l = self.lines.as_ref().filter(|_| !self.is_password())?;
+        let least = (*l.start()).max(1);
+        Some((least, (*l.end()).max(least)))
+    }
+
+    fn soft_keyboard(&self) -> Keyboard {
+        match self.wraps() {
+            Some(_) => Keyboard::Multiline,
+            None => self.keyboard,
+        }
     }
 
     fn is_password(&self) -> bool {
@@ -182,8 +218,12 @@ impl TextInput {
         )
     }
 
-    fn line(&self, text: &Text, shown: &str) -> CaretLine {
-        CaretLine::new(text, shown, self.font, text.px(self.size))
+    /// `shown` in rows for a content box `width` wide.
+    fn rows(&self, text: &Text, shown: &str, width: f32) -> Rows {
+        // Paint's box is snapped to whole px, so measuring rounds down too.
+        // Leaves room for the caret.
+        let max = self.wraps().map(|_| (width.floor() - 2.0).max(1.0));
+        Rows::new(text, shown, self.font, text.px(self.size), max)
     }
 
     /// Char indices where the caret may sit: grapheme cluster boundaries, so
@@ -197,24 +237,30 @@ impl TextInput {
         std::iter::once(0).chain(ends).collect()
     }
 
-    /// The stored caret and anchor, at the end of a value this field didn't write.
+    /// The stored caret and anchor; in a value this field didn't write, where
+    /// [`carried`] puts them.
     fn caret(&self, c: &mut Caret) -> (usize, usize) {
         let bounds = self.boundaries();
         if c.seen != self.value {
-            let end = *bounds.last().unwrap();
-            (c.pos, c.anchor, c.seen) = (end, end, self.value.clone());
-            c.lead = false;
+            let to = |i| carried(&c.seen, &self.value, i);
+            (c.pos, c.anchor) = (to(c.pos), to(c.anchor));
+            c.seen = self.value.clone();
+            (c.lead, c.reveal, c.column) = (false, true, None);
         }
         let snap = |i: usize| bounds.iter().copied().rfind(|&b| b <= i).unwrap_or(0);
         (c.pos, c.anchor) = (snap(c.pos), snap(c.anchor));
         (c.pos, c.anchor)
     }
 
-    /// Spot nearest to `x`, with the field laid out for a caret at `spot`.
-    fn spot_at(&self, text: &Text, r: Rect, spot: Spot, x: f32) -> Spot {
+    /// Spot nearest to (`x`, `y`), with the field laid out for a caret at
+    /// `spot` and scrolled by `scroll`.
+    fn spot_at(&self, text: &Text, r: Rect, spot: Spot, scroll: f32, (x, y): (f32, f32)) -> Spot {
         let c = self.content(r);
-        let line = self.line(text, &self.shown());
-        line.at(x - c.x + line.shift(spot, c.w))
+        let rows = self.rows(text, &self.shown(), c.w);
+        let h = text.line_height(self.font, self.size);
+        // A single row takes any height.
+        let i = ((y - c.y + scroll) / h).max(0.0) as usize;
+        rows.at(text, i.min(rows.len() - 1), x - c.x, spot, c.w)
     }
 
     /// The word at char `at`, or ending there, as chars; empty between words.
@@ -255,6 +301,50 @@ impl TextInput {
     }
 }
 
+/// How far `rows` rows of height `h` scroll in a box `height` tall. Boxes are
+/// snapped to whole px, so less than one is no overflow.
+fn scroll_max(rows: usize, h: f32, height: f32) -> f32 {
+    let over = rows as f32 * h - height;
+    if over < 1.0 { 0.0 } else { over }
+}
+
+/// Where the caret at char `at` of `old` goes in `new`, e.g. when the app
+/// formats what is typed: it stays with the text around it, or at the end.
+fn carried(old: &str, new: &str, at: usize) -> usize {
+    let (n, m) = (old.chars().count(), new.chars().count());
+    let same = old.chars().zip(new.chars()).take_while(|(a, b)| a == b);
+    let same = same.count();
+    let tail = old.chars().rev().zip(new.chars().rev());
+    let tail = tail.take_while(|(a, b)| a == b).count();
+    let recased = n == m && old.to_lowercase() == new.to_lowercase();
+    // Nothing in common: another text altogether.
+    if at >= n || (same + tail == 0 && !recased) {
+        m
+    } else if recased || at <= same {
+        at
+    } else if at >= n - tail {
+        (m + at).saturating_sub(n)
+    } else {
+        m
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn a_caret_is_carried_with_the_text_around_it() {
+    assert_eq!(carried("abxc", "ABXC", 3), 3);
+    assert_eq!(carried("1,2534", "12,534", 4), 4, "thousands regrouped");
+    assert_eq!(carried("ab c", "abc", 1), 1);
+    assert_eq!(
+        carried("abc", "abc more", 3),
+        8,
+        "at the end it stays there"
+    );
+    assert_eq!(carried("abc", "hello", 0), 5);
+    assert_eq!(carried("aa", "a", 1), 1);
+    assert_eq!(carried("abc", "", 2), 0);
+}
+
 impl From<TextInput> for Element {
     fn from(w: TextInput) -> Self {
         Element::new(w)
@@ -269,7 +359,7 @@ impl Styled for TextInput {
 
 impl Widget for TextInput {
     fn focus(&self) -> Option<Focus> {
-        let keyboard = Some(self.keyboard);
+        let keyboard = Some(self.soft_keyboard());
         self.on_change.is_some().then_some(Focus {
             radius: Rounding::Medium,
             keyboard,
@@ -279,7 +369,8 @@ impl Widget for TextInput {
         self.style.clone()
     }
     fn measure_key(&self) -> u64 {
-        crate::idmap::hash((self.font, self.size))
+        let text = self.wraps().map(|w| (w, &self.value));
+        crate::idmap::hash((self.font, self.size, text))
     }
     fn measure(
         &self,
@@ -287,12 +378,14 @@ impl Widget for TextInput {
         _available: Size<AvailableSpace>,
         text: &Text,
     ) -> Size<f32> {
-        Size {
-            width: known.width.unwrap_or(160.0),
-            height: known
-                .height
-                .unwrap_or(text.line_height(self.font, self.size)),
-        }
+        let width = known.width.unwrap_or(160.0);
+        let height = known.height.unwrap_or_else(|| {
+            let lines = self.wraps().map_or(1, |(least, most)| {
+                self.rows(text, &self.value, width).len().clamp(least, most)
+            });
+            lines as f32 * text.line_height(self.font, self.size)
+        });
+        Size { width, height }
     }
     fn paint(&self, cx: &mut PaintCx) {
         let r = cx.rect;
@@ -321,49 +414,99 @@ impl Widget for TextInput {
                 &shown[..byte(a)],
                 &shown[byte(b)..]
             ));
+            let clause = cx.state.get::<Caret>().clause.clone();
+            let chars = |b: usize| {
+                let whole = compose
+                    .char_indices()
+                    .take_while(|&(at, c)| at + c.len_utf8() <= b);
+                a + whole.count()
+            };
+            let all = a..chars(compose.len());
+            let part = clause.map(|c| chars(c.start)..chars(c.end));
             spot = Spot {
-                pos: a + compose.chars().count(),
+                pos: part.as_ref().map_or(all.end, |p| p.end),
                 lead: false,
             };
-            a..spot.pos
+            (all, part)
         });
         cx.state.get::<Caret>().compose = compose;
-        let line = self.line(cx.text, &shown);
-        let shift = line.shift(spot, c.w);
+        let rows = self.rows(cx.text, &shown, c.w);
         let h = cx.text.line_height(self.font, self.size);
-        let y = c.y + ((c.h - h) / 2.0).max(0.0);
-        cx.with_clip(c, |cx| {
-            if let Some(k) = &composing {
-                for (a, b) in line.spans(k) {
-                    let under = Rect::new(c.x + a - shift, y + h - 2.0, b - a, 1.5);
-                    cx.fill(under, 0.0, color);
-                }
-            } else if cx.focused && caret != anchor {
-                for (a, b) in line.spans(&(caret.min(anchor)..caret.max(anchor))) {
-                    let sel = Rect::new(c.x + a - shift, y, b - a, h);
-                    cx.fill(sel, 0.0, accent.alpha(0.25));
-                }
+        let caret_row = rows.row_of(spot);
+        let multi = self.wraps().is_some();
+        let top = if multi {
+            let st = cx.state.get::<Caret>();
+            if std::mem::take(&mut st.reveal) {
+                let at = caret_row as f32 * h;
+                st.scroll = st.scroll.max(at + h - c.h).min(at);
             }
+            st.scroll = st.scroll.clamp(0.0, scroll_max(rows.len(), h, c.h));
+            c.y - st.scroll
+        } else {
+            c.y + ((c.h - h) / 2.0).max(0.0)
+        };
+        let sel = caret.min(anchor)..caret.max(anchor);
+        cx.with_clip(c, |cx| {
             if shown.is_empty() {
                 let muted = cx.theme.muted;
+                let max = multi.then_some(c.w);
                 let w = cx
-                    .measure(&self.placeholder, self.font, self.size, None)
+                    .measure(&self.placeholder, self.font, self.size, max)
                     .width;
                 let x = match cx.direction().is_rtl() {
                     true => c.x + c.w - w,
                     false => c.x,
                 };
-                cx.text(&self.placeholder, self.font, self.size, muted, None, (x, y));
-            } else {
-                cx.text(&shown, self.font, self.size, color, None, (c.x - shift, y));
+                cx.text(
+                    &self.placeholder,
+                    self.font,
+                    self.size,
+                    muted,
+                    max,
+                    (x, top),
+                );
+            }
+            for i in 0..rows.len() {
+                let y = top + i as f32 * h;
+                if multi && (y + h <= c.y || y >= c.y + c.h) {
+                    continue;
+                }
+                let line = rows.line(cx.text, i);
+                let x = c.x - rows.shift(&line, spot, c.w);
+                if let Some((all, part)) = &composing {
+                    for (a, b) in line.spans(all) {
+                        let under = Rect::new(x + a, y + h - 2.0, b - a, 1.5);
+                        cx.fill(under, 0.0, color);
+                    }
+                    for (a, b) in part.iter().flat_map(|p| line.spans(p)) {
+                        cx.fill(Rect::new(x + a, y, b - a, h), 0.0, accent.alpha(0.15));
+                    }
+                } else if cx.focused && !sel.is_empty() {
+                    for (a, b) in line.spans(&sel) {
+                        let span = Rect::new(x + a, y, b - a, h);
+                        cx.fill(span, 0.0, accent.alpha(0.25));
+                    }
+                    // A selected line break shows, or an empty line wouldn't.
+                    if rows.takes_break(i, &sel) {
+                        let end = rows.x(cx.text, rows.end(i), c.w);
+                        let end = match rows.reads_rtl(i) {
+                            true => end - BREAK,
+                            false => end,
+                        };
+                        cx.fill(Rect::new(c.x + end, y, BREAK, h), 0.0, accent.alpha(0.25));
+                    }
+                }
+                cx.text(rows.text(i), self.font, self.size, color, None, (x, y));
             }
             if cx.focused {
                 let now = cx.now;
                 let start = *cx.state.get::<Caret>().blink.get_or_insert(now);
                 let phase = now.saturating_duration_since(start).as_millis() / BLINK.as_millis();
-                let bar = Rect::new(c.x + line.x(spot) - shift, y, 1.5, h);
+                let x = c.x + rows.x(cx.text, spot, c.w);
+                let bar = Rect::new(x, top + caret_row as f32 * h, 1.5, h);
                 cx.ime_area(bar);
-                if phase.is_multiple_of(2) {
+                let hidden = matches!(&composing, Some((_, None)));
+                if phase.is_multiple_of(2) && !hidden {
                     cx.fill(bar, 0.0, accent);
                 }
                 cx.request_frame_at(start + BLINK * (phase as u32 + 1));
@@ -371,6 +514,7 @@ impl Widget for TextInput {
         });
     }
     fn event(&self, ev: &Event, cx: &mut EventCx) {
+        let multi = self.wraps().is_some();
         if let Event::Key(k) = ev {
             if !cx.focused {
                 return;
@@ -381,7 +525,7 @@ impl Widget for TextInput {
                 cx.stop();
                 return;
             }
-            if !matches!(k, Key::Up | Key::Down) {
+            if multi || !matches!(k, Key::Up | Key::Down) {
                 cx.stop();
             }
         }
@@ -390,6 +534,7 @@ impl Widget for TextInput {
             pos: caret,
             lead: cx.state.get::<Caret>().lead,
         };
+        let scroll = cx.state.get::<Caret>().scroll;
         let sel = caret.min(anchor)..caret.max(anchor);
         let bounds = self.boundaries();
         let prev = bounds.iter().rfind(|&&b| b < caret).copied();
@@ -397,6 +542,7 @@ impl Widget for TextInput {
         let place = |cx: &mut EventCx, to: Spot, anchor: usize| {
             let c = cx.state.get::<Caret>();
             (c.pos, c.lead, c.anchor) = (to.pos, to.lead, anchor);
+            (c.reveal, c.column) = (true, None);
             // Restart the blink, solid first, so the caret shows while typing.
             c.blink = None;
             cx.request_redraw();
@@ -405,9 +551,20 @@ impl Widget for TextInput {
             place(cx, Spot { pos, lead: false }, anchor);
         };
         // Replaces `range` (chars) with `with` and puts the caret after it.
-        let replace = |cx: &mut EventCx, range: Range<usize>, with: &str| {
+        let replace = |cx: &mut EventCx, range: Range<usize>, typed: &str| {
+            let with: String = match multi {
+                true => typed.replace("\r\n", "\n"),
+                false => typed
+                    .chars()
+                    .filter(|c| !matches!(c, '\r' | '\n'))
+                    .collect(),
+            };
+            // Return on a soft keyboard, in a field of one line.
+            if with.is_empty() && !typed.is_empty() {
+                return;
+            }
             let mut v = self.value.clone();
-            v.replace_range(self.byte(range.start)..self.byte(range.end), with);
+            v.replace_range(self.byte(range.start)..self.byte(range.end), &with);
             if self.accept.as_ref().is_some_and(|ok| !ok(&self.value, &v)) {
                 return;
             }
@@ -427,16 +584,34 @@ impl Widget for TextInput {
         let editable = self.on_change.is_some();
         match ev {
             Event::Compose(t) => {
-                cx.state.get::<Caret>().compose = t.clone();
-                cx.state.get::<Caret>().blink = None;
+                let c = cx.state.get::<Caret>();
+                (c.compose, c.clause) = (t.clone(), Some(t.len()..t.len()));
+                (c.blink, c.reveal) = (None, true);
                 cx.request_redraw();
             }
+            Event::ComposeCaret(at) => {
+                let c = cx.state.get::<Caret>();
+                (c.clause, c.blink, c.reveal) = (at.clone(), None, true);
+                cx.request_redraw();
+            }
+            Event::Wheel { x, y, dy, .. } if multi && cx.hit(*x, *y) => {
+                let c = self.content(cx.rect);
+                let rows = self.rows(cx.text, &self.shown(), c.w).len();
+                let max = scroll_max(rows, cx.text.line_height(self.font, self.size), c.h);
+                let to = (scroll + dy).clamp(0.0, max);
+                // At its end the page around it goes on.
+                if to != scroll {
+                    cx.state.get::<Caret>().scroll = to;
+                    cx.request_redraw();
+                    cx.stop();
+                }
+            }
             Event::PointerDown { x, y } if cx.hit(*x, *y) => {
-                let at = self.spot_at(cx.text, cx.rect, spot, *x);
+                let at = self.spot_at(cx.text, cx.rect, spot, scroll, (*x, *y));
                 let keep = if cx.shift { anchor } else { at.pos };
                 place(cx, at, keep);
                 cx.state.get::<Caret>().dragging = true;
-                cx.focus(self.keyboard);
+                cx.focus(self.soft_keyboard());
                 if editable && !cx.mouse {
                     cx.state.get::<Caret>().press = Some((*x, *y, cx.now));
                     cx.wake_at(cx.now + LONG_PRESS);
@@ -449,7 +624,7 @@ impl Widget for TextInput {
                     return;
                 };
                 (c.press, c.dragging) = (None, false);
-                let at = self.spot_at(cx.text, cx.rect, spot, x);
+                let at = self.spot_at(cx.text, cx.rect, spot, scroll, (x, y));
                 let w = match self.is_password() {
                     true => 0..*bounds.last().unwrap(),
                     false => self.word_at(at.pos),
@@ -458,7 +633,7 @@ impl Widget for TextInput {
                 cx.edit_menu((x, y), self.edits(&w));
             }
             Event::ContextMenu { x, y } if editable && cx.hit(*x, *y) => {
-                let at = self.spot_at(cx.text, cx.rect, spot, *x);
+                let at = self.spot_at(cx.text, cx.rect, spot, scroll, (*x, *y));
                 // A click on the selection keeps it, to cut or copy.
                 let sel = if sel.contains(&at.pos) || (!sel.is_empty() && at.pos == sel.end) {
                     sel
@@ -466,12 +641,12 @@ impl Widget for TextInput {
                     place(cx, at, at.pos);
                     at.pos..at.pos
                 };
-                cx.focus(self.keyboard);
+                cx.focus(self.soft_keyboard());
                 cx.edit_menu((*x, *y), self.edits(&sel));
             }
-            Event::PointerMove { x, .. } if cx.state.get::<Caret>().dragging => {
-                let at = self.spot_at(cx.text, cx.rect, spot, *x);
-                if at.pos != caret {
+            Event::PointerMove { x, y } if cx.state.get::<Caret>().dragging => {
+                let at = self.spot_at(cx.text, cx.rect, spot, scroll, (*x, *y));
+                if at != spot {
                     place(cx, at, anchor);
                 }
             }
@@ -503,21 +678,33 @@ impl Widget for TextInput {
             Event::Key(Key::Backspace) if let Some(p) = prev => replace(cx, p..caret, ""),
             Event::Key(Key::Delete) if let Some(n) = next => replace(cx, caret..n, ""),
             Event::Key(k @ (Key::Left | Key::Right | Key::Home | Key::End)) => {
-                let collapse = !cx.shift && !sel.is_empty();
-                let end = |pos| Spot { pos, lead: false };
+                let rows = self.rows(cx.text, &self.shown(), self.content(cx.rect).w);
+                let right = *k == Key::Right;
                 let to = match k {
-                    Key::Home => end(0),
-                    Key::End => end(*bounds.last().unwrap()),
-                    _ => {
-                        let line = self.line(cx.text, &self.shown());
-                        let right = *k == Key::Right;
-                        match collapse {
-                            true => line.side(&sel, right),
-                            false => line.step(spot, right),
-                        }
-                    }
+                    Key::Home | Key::End => rows.row_edge(cx.text, spot, *k == Key::End),
+                    _ if !cx.shift && !sel.is_empty() => rows.side(cx.text, &sel, right),
+                    _ => rows.step(cx.text, spot, right),
                 };
                 place(cx, to, if cx.shift { anchor } else { to.pos });
+            }
+            Event::Key(k @ (Key::Up | Key::Down | Key::PageUp | Key::PageDown)) if multi => {
+                let c = self.content(cx.rect);
+                let rows = self.rows(cx.text, &self.shown(), c.w);
+                let column = cx.state.get::<Caret>().column;
+                let x = column.unwrap_or_else(|| rows.x(cx.text, spot, c.w));
+                let page = (c.h / cx.text.line_height(self.font, self.size)).max(1.0) as isize;
+                let by = match k {
+                    Key::Up => -1,
+                    Key::Down => 1,
+                    Key::PageUp => -page,
+                    _ => page,
+                };
+                let to = rows.rows_from(cx.text, spot, by, x, c.w);
+                place(cx, to, if cx.shift { anchor } else { to.pos });
+                cx.state.get::<Caret>().column = Some(x);
+            }
+            Event::Key(Key::Enter) if multi && (cx.shift || self.on_submit.is_none()) => {
+                replace(cx, sel, "\n")
             }
             Event::Key(Key::Enter) => {
                 if let Some(f) = &self.on_submit {

@@ -269,8 +269,13 @@ impl<A: App> Runtime<A> {
                 self.dispatch(Event::Text(t));
                 self.focused.is_some()
             }
-            WindowEvent::Ime(Ime::Preedit(t, _)) => {
+            WindowEvent::Ime(Ime::Preedit(t, caret)) => {
+                let end = t.len();
                 self.dispatch(Event::Compose(t));
+                if end > 0 && caret != Some((end, end)) {
+                    let caret = caret.map(|(a, b)| a.min(b)..a.max(b));
+                    self.dispatch(Event::ComposeCaret(caret));
+                }
                 self.focused.is_some()
             }
             WindowEvent::Ime(Ime::Disabled) => {

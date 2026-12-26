@@ -2,7 +2,13 @@ use dfui::widgets::{Styled, column, stateful, text, text_input};
 use dfui::{Color, Element};
 
 fn view() -> Element {
-    stateful(|name: &String, h| {
+    let notes = stateful(|notes: &String, h| {
+        text_input(notes.clone())
+            .placeholder("Notes")
+            .lines(2..=5)
+            .on_change(h.set(|ui, v| *ui = v))
+    });
+    let name = stateful(|name: &String, h| {
         let greeting = if name.is_empty() {
             "Type your name".to_string()
         } else {
@@ -17,9 +23,11 @@ fn view() -> Element {
             text(greeting).size(18.0).into(),
         ])
         .gap(12.0)
-    })
-    .padding(16.0)
-    .into()
+    });
+    column([name.into(), notes.into()])
+        .gap(12.0)
+        .padding(16.0)
+        .into()
 }
 
 fn main() {

@@ -16,7 +16,7 @@ use dfui::widgets::{
 };
 use dfui::{
     App, Bench, Bitmap, Color, Direction, EditItem, EditMenu, Element, Event, Filter, Fit, Font,
-    MenuLayout, PaintCx, Path, Radii, Radius, Rect, Role, Rounding, Shadow, Shape, Text,
+    Key, MenuLayout, PaintCx, Path, Radii, Radius, Rect, Role, Rounding, Shadow, Shape, Text,
     Theme, Widget, icons,
 };
 use image::{Rgba, RgbaImage};
@@ -438,6 +438,7 @@ fn edit_menu() {
         column([f.into()]).padding_xy(16.0, 72.0).into()
     };
     let mut b = bench(v, (300.0, 140.0));
+    b.copy("text");
     b.event(Event::PointerDown { x: 120.0, y: 92.0 });
     b.advance(Duration::from_millis(600));
     b.event(Event::PointerUp { x: 120.0, y: 92.0 });
@@ -470,6 +471,7 @@ impl App for Labelled {
 fn edit_menu_labels() {
     let shot = |layout, direction, x: f32| {
         let mut b = Bench::new(Labelled(layout, direction), (360.0, 330.0));
+        b.copy("text");
         b.event(Event::PointerDown { x, y: 92.0 });
         b.advance(Duration::from_millis(600));
         b.event(Event::PointerUp { x, y: 92.0 });
@@ -497,6 +499,54 @@ fn text_input_composing() {
     b.type_text("Typed ");
     b.event(Event::Compose("komp".into()));
     check("text_input_composing", &b.image(SCALE));
+}
+
+struct Lines(Direction, &'static str);
+
+impl App for Lines {
+    fn view(&self) -> Element {
+        let value = self.1;
+        let f = stateful_with(
+            move || value.to_string(),
+            |v: &String, h| {
+                text_input(v.clone())
+                    .lines(3..=5)
+                    .on_change(h.set(|ui, v| *ui = v))
+            },
+        );
+        provide(self.0, column([f.into()]).padding(16.0)).into()
+    }
+}
+
+/// A selection over wrapped lines, a composition whose caret is inside it, an
+/// empty clipboard's dots, and lines right to left.
+#[test]
+fn text_input_lines() {
+    let shot = |direction, value, events: &[Event]| {
+        let mut b = Bench::new(Lines(direction, value), (240.0, 170.0));
+        b.event(Event::PointerDown { x: 200.0, y: 30.0 });
+        b.event(Event::PointerUp { x: 200.0, y: 30.0 });
+        for e in events {
+            b.event(e.clone());
+        }
+        b.image(SCALE)
+    };
+    let (ltr, rtl) = (Direction::Ltr, Direction::Rtl);
+    let english = "Wraps at spaces, and in averyveryverylongwordlikethis.\n\nThen more.";
+    let arabic = "سطر أول من النص يلتف مع dfui 12 هنا\nثم سطر آخر";
+    let all = Event::Key(Key::SelectAll);
+    let compose = [
+        Event::Compose("komposition".into()),
+        Event::ComposeCaret(Some(2..5)),
+    ];
+    let frames = [
+        shot(ltr, english, std::slice::from_ref(&all)),
+        shot(ltr, "Typed ", &compose),
+        shot(ltr, "Typed", &[Event::ContextMenu { x: 120.0, y: 30.0 }]),
+        shot(rtl, arabic, &[all]),
+        shot(rtl, arabic, &[]),
+    ];
+    check("text_input_lines", &strip(&frames));
 }
 
 #[test]

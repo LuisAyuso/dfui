@@ -11,7 +11,8 @@ use crate::widget::Edits;
 
 /// How the edit menu of text fields looks; return one from
 /// [`App::edit_menu`](crate::App::edit_menu). The field decides which actions
-/// it offers, e.g. no Copy for a password.
+/// it offers, e.g. no Copy for a password. While the clipboard has no text,
+/// three dots stand in for paste.
 ///
 /// ```
 /// use dfui::{EditItem, EditMenu, icons};
@@ -84,6 +85,7 @@ pub(crate) enum Edit {
 /// Height of an item and its least width, logical px: a touch target.
 const CELL: f32 = 48.0;
 const ICON: f32 = 20.0;
+const DOT: f32 = 3.5;
 /// Before and after an item's content.
 const PAD: f32 = (CELL - ICON) / 2.0;
 /// Between an icon and its label.
@@ -109,6 +111,8 @@ pub(crate) struct Menu {
     layout: MenuLayout,
     /// The field's fonts, sizes and direction.
     kind: Type,
+    /// The clipboard has text; without, three dots stand in for paste.
+    pub can_paste: bool,
     pub pressed: Option<usize>,
     pub hovered: Option<usize>,
 }
@@ -147,6 +151,7 @@ impl Menu {
             items,
             layout: look.layout,
             kind: text.current_type(),
+            can_paste: true,
             pressed: None,
             hovered: None,
         })
@@ -210,6 +215,10 @@ impl Menu {
         (0..self.items.len()).find(|&i| self.cell(window, i).contains(x, y))
     }
 
+    pub(crate) fn enabled(&self, i: usize) -> bool {
+        self.can_paste || self.items[i].edit != Edit::Paste
+    }
+
     pub fn item(&self, i: usize) -> Edit {
         self.items[i].edit
     }
@@ -235,6 +244,15 @@ impl Menu {
                     Color::TRANSPARENT,
                     window,
                 );
+            }
+            if !self.enabled(i) {
+                for k in [-1.0, 0.0, 1.0] {
+                    let (x, y) = (c.x + c.w / 2.0 + 6.0 * k, c.y + c.h / 2.0);
+                    let dot = Rect::new(x - DOT / 2.0, y - DOT / 2.0, DOT, DOT);
+                    let none = Color::TRANSPARENT;
+                    scene.shape(dot, DOT / 2.0, theme.muted, 0.0, none, window);
+                }
+                continue;
             }
             let (icon, label) = item.show.parts();
             let mut x = c.x + PAD;

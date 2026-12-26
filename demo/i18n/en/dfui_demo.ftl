@@ -24,6 +24,7 @@ your-name = Your name
 hi = Hi!
 hi-name = Hi, { $name }!
 password = Password
+notes = Notes, several lines
 wrapping-row = Wrapping row
 chip-number = chip { $n }
 fonts = Fonts

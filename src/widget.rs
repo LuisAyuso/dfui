@@ -59,6 +59,10 @@ pub enum Event {
     /// Japanese before it is chosen or an accent before its letter; it
     /// arrives as [`Event::Text`] once committed, and empty when it ends.
     Compose(String),
+    /// Where the input method shows the caret in the text of the last
+    /// [`Event::Compose`], if not at its end: bytes, more than none for the
+    /// part it is working on, with the caret after it. `None` hides the caret.
+    ComposeCaret(Option<std::ops::Range<usize>>),
     /// Key pressed while this widget has focus; with nothing focused, offered
     /// to every widget topmost first (see [`on_key`](crate::widgets::on_key)).
     Key(Key),
@@ -94,6 +98,8 @@ pub enum Keyboard {
     Url,
     /// Keeps what's typed out of suggestions and the keyboard's learning.
     Password,
+    /// Text whose Return key starts a new line.
+    Multiline,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

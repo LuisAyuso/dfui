@@ -66,6 +66,9 @@ impl Host for Window {
     fn get_clipboard(&self) -> Option<String> {
         crate::clipboard::get(&self.app)
     }
+    fn has_clipboard_text(&self) -> bool {
+        crate::clipboard::has_text(&self.app)
+    }
     fn set_clipboard(&self, text: &str) {
         crate::clipboard::set(&self.app, text);
     }

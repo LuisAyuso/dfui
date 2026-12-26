@@ -800,6 +800,11 @@ impl Text {
         (para, ParagraphBidiInfo::new(text, Some(para)).levels)
     }
 
+    /// Whether the paragraph `text` reads right to left.
+    pub(crate) fn reads_rtl(&self, text: &str) -> bool {
+        (self.rtl.get() || has_rtl(text)) && self.levels(text).0.is_rtl()
+    }
+
     /// `word`, at byte `at` of the whole string, cut where its level changes.
     fn pieces(
         &self,

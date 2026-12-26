@@ -386,6 +386,192 @@ fn a_composition_shows_at_the_caret_until_committed() {
     assert_eq!(rt.ime_area, None, "nothing focused, no caret");
 }
 
+struct Notes(std::ops::RangeInclusive<usize>);
+
+impl App for Notes {
+    fn view(&self) -> Element {
+        let lines = self.0.clone();
+        stateful(move |v: &String, h| {
+            text_input(v.clone())
+                .lines(lines.clone())
+                .on_change(h.set(|ui, v| *ui = v))
+                .width(200.0)
+        })
+        .into()
+    }
+}
+
+fn notes(lines: std::ops::RangeInclusive<usize>) -> Runtime<Notes> {
+    let mut rt = Runtime::new(Notes(lines));
+    rt.viewport = (300.0, 400.0);
+    rt.relayout();
+    rt.dispatch(Event::PointerDown { x: 20.0, y: 20.0 });
+    rt.dispatch(Event::PointerUp { x: 20.0, y: 20.0 });
+    rt
+}
+
+fn caret<A: App>(rt: &mut Runtime<A>) -> Rect {
+    rt.scene(&mut false);
+    rt.ime_area.expect("the focused field reports its caret")
+}
+
+#[test]
+fn a_field_of_several_lines_grows_then_scrolls_to_its_caret() {
+    let mut rt = notes(2..=4);
+    let height = |rt: &Runtime<Notes>| rt.placed.last().unwrap().rect.h;
+    let (first, two) = (caret(&mut rt), height(&rt));
+    assert_eq!(rt.ime_requests, [Some(Keyboard::Multiline)]);
+    rt.key_pressed(&WKey::Named(NamedKey::Enter), Some("\r"));
+    assert_eq!(root::<String, _>(&mut rt), "\n");
+    let second = caret(&mut rt);
+    assert_eq!((second.x, height(&rt)), (first.x, two));
+    let line = second.y - first.y;
+    assert!(line > 10.0);
+
+    // Wraps at the width, and the caret goes along.
+    rt.dispatch(Event::Text("words that need more than one line".into()));
+    let wrapped = caret(&mut rt);
+    assert!(wrapped.y > second.y && height(&rt) > two);
+
+    rt.dispatch(Event::Text("\n\n\n\n".into()));
+    let end = caret(&mut rt);
+    let four = height(&rt);
+    assert!((four - two - 2.0 * line).abs() < 1.5, "no taller than four");
+    assert!(end.y + end.h <= four, "in view: {end:?}");
+    // The wheel leaves the caret, typing comes back to it.
+    rt.dispatch(Event::Wheel {
+        x: 20.0,
+        y: 20.0,
+        dx: 0.0,
+        dy: -500.0,
+    });
+    assert!(caret(&mut rt).y > four);
+    rt.dispatch(Event::Text("x".into()));
+    assert_eq!(caret(&mut rt).y, end.y);
+}
+
+#[test]
+fn arrows_and_clicks_move_across_lines() {
+    let mut rt = notes(3..=3);
+    rt.dispatch(Event::Text("mmmm\nm\nmmmm".into()));
+    let end = caret(&mut rt);
+    let key = |rt: &mut Runtime<Notes>, k| {
+        assert!(rt.dispatch(Event::Key(k)));
+        caret(rt)
+    };
+    let short = key(&mut rt, Key::Up);
+    assert!(short.y < end.y && short.x < end.x);
+    let top = key(&mut rt, Key::Up);
+    assert_eq!(top.x, end.x, "back in the column it came from");
+    let home = key(&mut rt, Key::Home);
+    assert_eq!(home.y, top.y);
+    assert_eq!(key(&mut rt, Key::End).x, top.x);
+    assert_eq!(key(&mut rt, Key::Right).y, short.y);
+
+    // A click right of the short line goes to its end.
+    let y = short.y + 5.0;
+    rt.dispatch(Event::PointerDown { x: 150.0, y });
+    rt.dispatch(Event::PointerUp { x: 150.0, y });
+    assert_eq!(caret(&mut rt), short);
+    rt.mods = ModifiersState::SHIFT;
+    rt.dispatch(Event::Key(Key::Up));
+    rt.dispatch(Event::Key(Key::Copy));
+    rt.mods = ModifiersState::empty();
+    assert_eq!(rt.clipboard.get().as_deref(), Some("mmm\nm"));
+}
+
+#[test]
+fn pasted_line_breaks_stay_only_in_a_field_of_several_lines() {
+    let paste = |rt: &mut Runtime<Notes>| {
+        rt.clipboard.set("a\r\nb\nc".into());
+        let id = rt.focused.unwrap();
+        rt.edit(super::edit_menu::Edit::Paste, id, (20.0, 20.0));
+        root::<String, _>(rt).clone()
+    };
+    assert_eq!(paste(&mut notes(2..=4)), "a\nb\nc");
+
+    let mut rt = Runtime::new(Field);
+    rt.viewport = (200.0, 200.0);
+    rt.relayout();
+    rt.dispatch(Event::PointerDown { x: 10.0, y: 10.0 });
+    rt.dispatch(Event::Text("a\nb".into()));
+    assert_eq!(field(&mut rt), "ab");
+    rt.dispatch(Event::Key(Key::SelectAll));
+    rt.dispatch(Event::Text("\n".into()));
+    assert_eq!(field(&mut rt), "ab", "Return doesn't replace the selection");
+}
+
+#[test]
+fn the_caret_goes_where_the_input_method_puts_it() {
+    let mut rt = Runtime::new(Field);
+    rt.viewport = (200.0, 200.0);
+    rt.relayout();
+    rt.dispatch(Event::PointerDown { x: 10.0, y: 10.0 });
+    rt.dispatch(Event::Text("a".into()));
+    let start = caret(&mut rt).x;
+    let mut at = |c: Option<std::ops::Range<usize>>| {
+        rt.dispatch(Event::Compose("日本語".into()));
+        rt.dispatch(Event::ComposeCaret(c));
+        caret(&mut rt).x
+    };
+    assert_eq!(at(Some(0..0)), start);
+    let one = at(Some(3..3));
+    assert!(one > start);
+    assert_eq!(at(Some(0..3)), one, "after the part it is working on");
+    let end = at(Some(9..9));
+    assert!(end > one);
+    assert_eq!(at(Some(0..99)), end);
+    assert_eq!(at(None), end, "hidden, candidates still open there");
+    rt.dispatch(Event::Compose("日本語".into()));
+    assert_eq!(caret(&mut rt).x, end, "at the end unless told");
+}
+
+struct Shouting;
+
+impl App for Shouting {
+    fn view(&self) -> Element {
+        stateful(|v: &String, h| {
+            text_input(v.clone()).on_change(h.set(|ui, v: String| *ui = v.to_uppercase()))
+        })
+        .into()
+    }
+}
+
+#[test]
+fn the_caret_stays_when_the_app_changes_what_is_typed() {
+    let mut rt = Runtime::new(Shouting);
+    rt.viewport = (200.0, 200.0);
+    rt.relayout();
+    rt.dispatch(Event::PointerDown { x: 10.0, y: 10.0 });
+    rt.dispatch(Event::Text("ad".into()));
+    rt.dispatch(Event::Key(Key::Left));
+    rt.dispatch(Event::Text("b".into()));
+    rt.dispatch(Event::Text("c".into()));
+    assert_eq!(root::<String, _>(&mut rt), "ABCD");
+}
+
+#[test]
+fn an_empty_clipboard_leaves_dots_for_paste() {
+    use super::edit_menu::Edit;
+    let mut rt = Runtime::new(Field);
+    rt.viewport = (300.0, 300.0);
+    rt.relayout();
+    rt.dispatch(Event::PointerDown { x: 10.0, y: 10.0 });
+    rt.dispatch(Event::PointerUp { x: 10.0, y: 10.0 });
+    rt.dispatch(Event::Text("ab".into()));
+    let open = Event::ContextMenu { x: 290.0, y: 20.0 };
+    rt.dispatch(open.clone());
+    assert_eq!(tap_menu(&mut rt, 0), Edit::Paste);
+    assert!(rt.menu.is_some(), "the dots do nothing");
+    assert_eq!(field(&mut rt), "ab");
+    rt.dispatch(Event::Back);
+
+    rt.clipboard.set("c".into());
+    rt.dispatch(open);
+    assert_eq!(tap_menu(&mut rt, 0), Edit::Paste);
+    assert_eq!(field(&mut rt), "abc");
+}
+
 /// Taps item `i` of the open edit menu.
 fn tap_menu<A: App>(rt: &mut Runtime<A>, i: usize) -> super::edit_menu::Edit {
     let m = rt.menu.as_ref().expect("the edit menu is open");

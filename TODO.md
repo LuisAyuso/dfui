@@ -52,11 +52,13 @@ Each hit by an app and decided on 2026-12-22; keep each additive.
 - [x] Text input: desktop IME composition through winit.
 - [x] Android system clipboard, in `dfui-android-glue`.
 - [x] Edit menu: long press or right click in a text field.
-- [ ] Text input: multi-line, keyboard-aware insets on Android and touch
-      selection handles. The edit menu always offers paste, even with
-      nothing on the clipboard, and doesn't animate; a pen on Linux is a
-      mouse to winit 0.30, so it opens the menu with its side button only. The IME caret sits at
-      the end of a composition, not where the input method puts it.
+- [x] Text input: several lines (`.lines(2..=5)`), dots for paste while the
+      clipboard is empty, and the caret where the input method puts it.
+- [ ] Text input: keyboard-aware insets on Android and touch selection
+      handles. A field of several lines scrolls by wheel and caret, not by a
+      finger or a scrollbar, and is laid out whole on every paint. The edit
+      menu doesn't animate; a pen on Linux is a mouse to winit 0.30, so it
+      opens the menu with its side button only.
       Password fields only turn the IME off; `set_ime_purpose` is
       Wayland-only in winit 0.30.
 - [x] Bidi (unicode-bidi): mixed-direction lines in visual order.
@@ -241,8 +243,9 @@ GPU opportunities, from reading `shader.wgsl` (unmeasured; time each with
 
 - [ ] Test hooks in production code: `ime_requests` on `Runtime` and the
       settable clock.
-- [ ] Bless `edit_menu_labels` again on the reference machine: it was made on
-      a laptop, whose GPU draws a few pixels differently.
+- [ ] Bless `edit_menu_labels` and `text_input_lines` again on the reference
+      machine: they were made on a laptop, whose GPU draws a few pixels
+      differently.
 - [ ] Goldens only run on the reference machine (a tolerance or a pinned
       software GPU would let CI run them); pattern tests use fixed
       coordinates. Fold the demo's `#[ignore]` snapshot tests into them.
