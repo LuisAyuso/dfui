@@ -61,7 +61,9 @@ Each hit by an app and decided on 2026-12-22; keep each additive.
       Wayland-only in winit 0.30.
 - [ ] Bidi (unicode-bidi): mixed-direction lines come out in logical order.
 - [ ] Fallback chains beyond the default font (emoji, CJK), system fonts.
-- [ ] Line breaking beyond spaces (long words/URLs).
+- [ ] Line breaking beyond spaces (long words/URLs; Chinese, Japanese and Thai
+      have no spaces to break at).
+- [ ] Mirrored layouts for right-to-left languages.
 - [ ] Adaptive cubic→quadratic split for CFF fonts (fixed 4-way split today).
 - [ ] Test with variable fonts / overlapping contours.
 - [ ] True signed distance (cubic solve) if text outlines/glow/blurred
@@ -114,6 +116,10 @@ From `docs/design-rules.md`, measured with `cargo test -p dfui audit --
 
 ## Android and platform
 
+- [ ] An `App` callback for when the window manager enters or leaves
+      fullscreen, like `App::resumed`: comics flips a flag for
+      `App::fullscreen`, which goes stale when the window leaves on its own.
+      `fullscreen()` reports it today, but only to views.
 - [ ] Android app scaffold: each app copies the `cdylib` crate type,
       `android_main` with `android_logger`, the INTERNET permission and the
       icon resources, and has to know cargo-apk needs `--lib` next to a

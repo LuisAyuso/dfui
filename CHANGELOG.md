@@ -9,6 +9,8 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
   comma.
 - `fullscreen()`: whether the window is fullscreen now, also when the window
   manager changed it.
+- A Localization section in `docs/apps.md`, and a demo tab that switches
+  between three languages with Fluent.
 
 ## 0.5.0 (2026-12-22)
 

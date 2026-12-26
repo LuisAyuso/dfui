@@ -175,6 +175,72 @@ works out the other roles.
 Widgets take roles (`Role::Accent`, `Role::Muted`, ...) or plain colors.
 `docs/theming.md` has the details.
 
+## Localization
+
+dfui has no built-in texts and takes any string, so translate with whichever
+crate you like; no dfui crate is needed. [`i18n-embed`](https://docs.rs/i18n-embed)
+with [`i18n-embed-fl`](https://docs.rs/i18n-embed-fl) works well: messages and
+plurals in [Fluent](https://projectfluent.org) files, a compile error for an
+unknown message, and the fallback language for one not yet translated.
+
+```toml
+# Cargo.toml
+i18n-embed = { version = "0.16", features = ["fluent-system"] }
+i18n-embed-fl = "0.10"
+rust-embed = { version = "8", features = ["debug-embed"] } # embed in debug builds too, e.g. for Android
+```
+
+```toml
+# i18n.toml, beside Cargo.toml
+fallback_language = "en"
+[fluent]
+assets_dir = "i18n"
+```
+
+```text
+# i18n/en/my_app.ftl: one directory per language, the file named after the crate
+stops = { $n ->
+    [one] { $n } stop
+   *[other] { $n } stops
+}
+```
+
+Keep the language in the `Store` (or `stateful`) at the root, so that
+changing it rebuilds every text:
+
+```rust,ignore
+#[derive(rust_embed::RustEmbed)]
+#[folder = "i18n/"]
+struct Translations;
+
+struct Model { language: usize, tr: FluentLanguageLoader } // tr: fluent_language_loader!()
+
+impl Model {
+    // Call it once at startup too.
+    fn set_language(&mut self, i: usize) {
+        let ids = [["en", "de"][i].parse().unwrap()];
+        self.tr.load_languages(&Translations, &ids).unwrap();
+        self.language = i;
+    }
+}
+
+// in store.view(move |m| ..)
+segmented(["English", "Deutsch"], m.language).on_change(store.set(|m, i| m.set_language(i)))
+text(fl!(m.tr, "stops", n = 3))
+```
+
+- The system's language: the `sys-locale` crate.
+- Numbers and dates: Fluent prints 1234.5 the same in every language; format
+  them with `icu` (ICU4X) and pass the string. `number_input` takes
+  `.decimal_separator(',')`, and `dfui-plot` labels take `x_format` and
+  `y_format`.
+- Chinese, Japanese and Thai need a `Font` with their characters, and lines
+  break only at spaces. Right-to-left scripts are shaped, but lines aren't
+  reordered or layouts mirrored.
+
+The demo's Localization tab is a working example with three languages:
+`demo/src/localization.rs`, `demo/i18n.toml` and `demo/i18n/`.
+
 ## Testing
 
 `Bench` drives an app without a window: taps, drags, typing and keys go

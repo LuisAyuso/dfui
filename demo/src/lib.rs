@@ -1,3 +1,5 @@
+mod localization;
+
 use std::cell::Cell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -75,8 +77,15 @@ impl Default for Screen {
     }
 }
 
-const PAGES: [&str; 7] = [
-    "Basics", "Controls", "Overlays", "Motion", "Cards", "Async", "Images",
+const PAGES: [&str; 8] = [
+    "Basics",
+    "Controls",
+    "Overlays",
+    "Motion",
+    "Cards",
+    "Async",
+    "Images",
+    "Localization",
 ];
 
 impl Screen {
@@ -107,7 +116,8 @@ impl Screen {
             3 => self.motion(h),
             4 => self.cards(h),
             5 => jobs(),
-            _ => gallery(ov),
+            6 => gallery(ov),
+            _ => localization::page(),
         };
         // The Cards page scrolls itself, virtualized.
         let body: Element = if self.tab == 4 {
