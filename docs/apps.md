@@ -235,10 +235,17 @@ text(fl!(m.tr, "stops", n = 3))
   `.decimal_separator(',')`, and `dfui-plot` labels take `x_format` and
   `y_format`.
 - Chinese, Japanese and Thai need a `Font` with their characters, and lines
-  break only at spaces. Right-to-left scripts are shaped, but lines aren't
-  reordered or layouts mirrored.
+  break only at spaces.
+- Arabic and Hebrew: `provide(Direction::Rtl, page)` mirrors everything below
+  it: rows run from the right, text starts there, and left and right swap in
+  `padding_left`, `inset_left` and the like. `provide(Direction::Ltr, ..)`
+  turns a part back, e.g. a video player's controls. Mixed text is ordered by
+  the Unicode bidirectional algorithm in any direction. Experimental: widgets
+  that draw their own sides (`slider`, `toggle`, `segmented`, `progress`)
+  don't mirror yet, and the caret is off in right-to-left typed text.
 
-The demo's Localization tab is a working example with three languages:
+The demo's Localization tab is a working example with four languages, one
+of them right to left:
 `demo/src/localization.rs`, `demo/i18n.toml` and `demo/i18n/`.
 
 ## Testing

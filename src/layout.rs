@@ -5,8 +5,8 @@ use web_time::Instant;
 
 use taffy::util::ResolveOrZero;
 use taffy::{
-    AvailableSpace, Dimension, LengthPercentage, LengthPercentageAuto, NodeId, Position, Size,
-    TaffyTree, TraversePartialTree, compute_leaf_layout,
+    AvailableSpace, Dimension, Direction, LengthPercentage, LengthPercentageAuto, NodeId, Position,
+    Size, Style, TaffyTree, TraversePartialTree, compute_leaf_layout,
 };
 
 use crate::render::Rect;
@@ -48,7 +48,8 @@ pub(crate) struct Kind {
     pub inert: bool,
     pub scrolls: bool,
     pub reveals: bool,
-    /// Whether it may give its subtree fonts or text sizes; see [`TypeMap`].
+    /// Whether it may give its subtree fonts, text sizes or a direction; see
+    /// [`TypeMap`].
     pub typed: bool,
 }
 
@@ -60,13 +61,24 @@ impl Kind {
             inert: w.inert(),
             scrolls: w.scrolls(),
             reveals: w.reveals(),
-            typed: (w.provide())
-                .is_some_and(|v| v.is::<Theme>() || v.is::<Fonts>() || v.is::<TextSizes>()),
+            typed: (w.provide()).is_some_and(|v| {
+                v.is::<Theme>() || v.is::<Fonts>() || v.is::<TextSizes>() || v.is::<Direction>()
+            }),
         }
     }
 }
 
-/// Each node's fonts and text sizes, inherited from the nearest ancestor that
+/// Turns a widget's style around: rows run right to left, and what it says
+/// of its left side holds for the right one.
+fn mirror(s: &mut Style) {
+    s.direction = Direction::Rtl;
+    std::mem::swap(&mut s.padding.left, &mut s.padding.right);
+    std::mem::swap(&mut s.border.left, &mut s.border.right);
+    std::mem::swap(&mut s.margin.left, &mut s.margin.right);
+    std::mem::swap(&mut s.inset.left, &mut s.inset.right);
+}
+
+/// Each node's fonts, text sizes and direction, inherited from the nearest ancestor that
 /// sets them.
 #[derive(Default, PartialEq)]
 pub(crate) struct TypeMap {
@@ -84,19 +96,21 @@ impl TypeMap {
         widgets: impl FnOnce(&[usize]) -> Vec<&'a dyn Widget>,
     ) -> Self {
         let at: Vec<usize> = (0..kinds.len()).filter(|&i| kinds[i].typed).collect();
-        let (mut sets, mut of) = (vec![(app.fonts, app.text)], Vec::new());
+        let (mut sets, mut of) = (vec![(app.fonts, app.text, false)], Vec::new());
         if !at.is_empty() {
             of.resize(kinds.len(), 0);
             for (&i, w) in at.iter().zip(widgets(&at)) {
-                let (fonts, text) = sets[of[i] as usize];
+                let (fonts, text, rtl) = sets[of[i] as usize];
                 let above = Theme {
                     fonts,
                     text,
                     ..*app
                 };
-                let t = w.provide().and_then(|v| above.with(v)).unwrap_or(above);
+                let v = w.provide();
+                let t = v.and_then(|v| above.with(v)).unwrap_or(above);
+                let own = v.and_then(|v| v.downcast_ref::<Direction>());
                 of[i..ends[i]].fill(sets.len() as u32);
-                sets.push((t.fonts, t.text));
+                sets.push((t.fonts, t.text, own.map_or(rtl, |d| d.is_rtl())));
             }
         }
         TypeMap { sets, of }
@@ -462,6 +476,9 @@ impl Layout {
         for &i in at.iter().rev() {
             let w = found[i].unwrap();
             let mut style = w.style();
+            if types.get(i).2 {
+                mirror(&mut style);
+            }
             if i == 0 {
                 style.size = Size {
                     width: Dimension::length(viewport.0),

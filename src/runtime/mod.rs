@@ -567,7 +567,7 @@ impl<A: App> Runtime<A> {
         let (root, ends, links) = (&self.root, &self.ends, &self.links);
         let theme = self.app.theme();
         // New app fonts or text sizes reach every node, not only the rebuilt ones.
-        let stale = stale.filter(|_| (theme.fonts, theme.text) == self.types.base());
+        let stale = stale.filter(|_| (theme.fonts, theme.text, false) == self.types.base());
         self.types = TypeMap::new(&theme, ends, &self.kinds, |at| walk_to(root, links, at));
         self.measured = self.layout.measure(
             &self.ids,

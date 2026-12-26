@@ -8,6 +8,8 @@ use std::rc::Rc;
 use harfrust::{Buffer, ShapeOptions, ShapePlan, ShapePlanKey, ShaperFont};
 use read_fonts::model::Font as Face;
 use read_fonts::types::GlyphId;
+use taffy::Direction;
+use unicode_bidi::{Level, ParagraphBidiInfo};
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::outline::{Block, Outlines};
@@ -16,7 +18,8 @@ use crate::render::{Color, Rect, Scene};
 use crate::theme::{TextSize, TextSizes, TextStyle};
 
 /// The part of a theme that text is measured with.
-pub(crate) type Type = (Fonts, TextSizes);
+/// The last part: whether the interface reads right to left.
+pub(crate) type Type = (Fonts, TextSizes, bool);
 
 /// TrueType/OpenType font data. Fonts are told apart by address, so keep each
 /// one in a `static`; it is parsed on first use, and data that doesn't parse
@@ -225,6 +228,8 @@ pub struct Text {
     fonts: Cell<(Fonts, [FaceId; 4])>,
     /// The sizes of that node's theme.
     sizes: Cell<TextSizes>,
+    /// Whether that node's interface reads right to left.
+    rtl: Cell<bool>,
     /// Shape plans are costly to build; one per font, script and direction.
     plans: RefCell<Vec<(FaceId, Rc<ShapePlan>)>>,
     buffer: RefCell<Option<Buffer>>,
@@ -248,6 +253,7 @@ impl Default for Text {
             faces: RefCell::default(),
             fonts: Cell::new((Fonts::default(), [0; 4])),
             sizes: Cell::default(),
+            rtl: Cell::default(),
             plans: RefCell::default(),
             buffer: RefCell::default(),
             words: RefCell::default(),
@@ -272,6 +278,25 @@ fn line_box(f: &Face, size: f32) -> (f32, f32, f32) {
         -l.descender.to_f32() * s,
         l.line_gap.to_f32() * s,
     )
+}
+
+/// Whether `s` has letters or marks written right to left.
+pub(crate) fn has_rtl(s: &str) -> bool {
+    !s.is_ascii()
+        && s.chars().any(|c| {
+            matches!(c, '\u{590}'..='\u{8ff}' | '\u{200f}' | '\u{202b}' | '\u{202e}'
+                | '\u{2067}' | '\u{fb1d}'..='\u{fdff}' | '\u{fe70}'..='\u{feff}'
+                | '\u{10800}'..='\u{10fff}' | '\u{1e800}'..='\u{1efff}')
+        })
+}
+
+/// Part of a word at one embedding level, or, without glyphs, a space.
+struct Piece {
+    /// The word's bytes in the whole string; empty for a space.
+    word: std::ops::Range<usize>,
+    level: Level,
+    shaped: Option<Rc<ShapedWord>>,
+    width: f32,
 }
 
 /// Painted frames a shape survives without being drawn.
@@ -302,10 +327,27 @@ impl Text {
         self.sizes.get().style(size).size
     }
 
-    /// What the named fonts and sizes mean from here on.
-    pub(crate) fn use_type(&self, (fonts, sizes): Type) {
+    /// What the named fonts and sizes mean, and which way the interface
+    /// reads, from here on.
+    pub(crate) fn use_type(&self, (fonts, sizes, rtl): Type) {
         self.sizes.set(sizes);
+        self.rtl.set(rtl);
         self.use_fonts(fonts);
+    }
+
+    /// Which way the interface of the widget being measured, painted or sent
+    /// an event reads.
+    pub fn direction(&self) -> Direction {
+        match self.rtl.get() {
+            true => Direction::Rtl,
+            false => Direction::Ltr,
+        }
+    }
+
+    /// Lays out what follows as in a left-to-right interface, up to the next
+    /// widget: for typed text, whose caret counts from the left.
+    pub(crate) fn read_from_left(&self) {
+        self.rtl.set(false);
     }
 
     fn use_fonts(&self, f: Fonts) {
@@ -417,7 +459,7 @@ impl Text {
         glyphs: &mut Vec<PositionedGlyph>,
         clusters: &mut Vec<(usize, f32)>,
     ) -> f32 {
-        let w = self.shaped(face, word);
+        let w = self.shaped(face, word, None);
         glyphs.extend(w.glyphs.iter().map(|g| PositionedGlyph {
             face: g.face,
             id: g.id,
@@ -428,14 +470,15 @@ impl Text {
         w.advance * size
     }
 
-    fn shaped(&self, face: FaceId, word: &str) -> Rc<ShapedWord> {
-        let key = crate::idmap::hash((face, word));
+    /// `word` shaped at size 1, right to left or not; `None` goes by its script.
+    fn shaped(&self, face: FaceId, word: &str, rtl: Option<bool>) -> Rc<ShapedWord> {
+        let key = crate::idmap::hash((face, word, rtl));
         if let Some(w) = self.words.borrow().get(&key)
             && w.text == word
         {
             return w.clone();
         }
-        let w = Rc::new(self.shape_word(face, word));
+        let w = Rc::new(self.shape_word(face, word, rtl));
         if word.len() > CACHED_WORD {
             return w;
         }
@@ -448,7 +491,7 @@ impl Text {
     }
 
     /// Shapes `word` at size 1. Chars `face` lacks use the default font.
-    fn shape_word(&self, face: FaceId, word: &str) -> ShapedWord {
+    fn shape_word(&self, face: FaceId, word: &str, rtl: Option<bool>) -> ShapedWord {
         let (mut glyphs, mut clusters) = (Vec::new(), Vec::new());
         let faces = self.faces.borrow();
         // ponytail: fallback picks a font per char, so a mark can split from its base.
@@ -466,12 +509,21 @@ impl Text {
                 _ => runs.push((f, i, i + c.len_utf8())),
             }
         }
+        if rtl == Some(true) {
+            runs.reverse();
+        }
         let mut buf = self.buffer.borrow_mut();
         let mut x = 0.0;
         for (f, start, end) in runs {
             let font = &faces[f].face;
             let mut b = buf.take().unwrap_or_default();
             b.push_str(&word[start..end]);
+            if let Some(rtl) = rtl {
+                b.set_direction(match rtl {
+                    true => harfrust::Direction::RightToLeft,
+                    false => harfrust::Direction::LeftToRight,
+                });
+            }
             b.guess_segment_properties();
             let plan = self.plan(f, font, &b);
             harfrust::shape(
@@ -517,7 +569,11 @@ impl Text {
     }
 
     /// Greedy word wrap at spaces and explicit newlines; each word is shaped
-    /// on its own. No bidi. Cached until a frame passes without it being used.
+    /// on its own. Mixed directions are ordered by the Unicode bidirectional
+    /// algorithm, each line going by its first letter, or by
+    /// [`direction`](Self::direction) if it has none. Lines start at the right
+    /// in a right-to-left interface. Cached until a frame passes without it
+    /// being used.
     pub fn layout(
         &self,
         s: &str,
@@ -526,7 +582,7 @@ impl Text {
         max_width: Option<f32>,
     ) -> Rc<TextLayout> {
         let (face, style) = (self.face_id(font), self.style(size));
-        let key = crate::idmap::hash((s, face, style, max_width.map(f32::to_bits)));
+        let key = crate::idmap::hash((s, face, style, max_width.map(f32::to_bits), self.rtl.get()));
         if let Some(c) = self.layouts.borrow().get(&key)
             && c.text == s
         {
@@ -609,6 +665,9 @@ impl Text {
         max_width: Option<f32>,
         mut out: Option<&mut Wrapped>,
     ) -> TextLayout {
+        if self.rtl.get() || has_rtl(s) {
+            return self.shape_bidi(s, face, style, max_width, out);
+        }
         let ((ascent, lh), size) = (self.line(face, style), style.size);
         let space = self.space(face, size);
         let max = max_width.unwrap_or(f32::INFINITY);
@@ -675,6 +734,151 @@ impl Text {
         TextLayout {
             glyphs,
             width: width.ceil(),
+            height: (y - ascent).ceil(),
+        }
+    }
+
+    /// [`shape`](Self::shape) for text with a right-to-left part or place:
+    /// breaks lines in reading order, then puts each line's pieces in the
+    /// order they are seen.
+    fn shape_bidi(
+        &self,
+        s: &str,
+        face: FaceId,
+        style: TextStyle,
+        max_width: Option<f32>,
+        mut out: Option<&mut Wrapped>,
+    ) -> TextLayout {
+        let ((ascent, lh), size) = (self.line(face, style), style.size);
+        let space = self.space(face, size);
+        let max = max_width.unwrap_or(f32::INFINITY);
+        let base = match self.rtl.get() {
+            true => Level::rtl(),
+            false => Level::ltr(),
+        };
+        struct Line {
+            pieces: Vec<Piece>,
+            para: Level,
+            range: std::ops::Range<usize>,
+            width: f32,
+        }
+        let mut lines: Vec<Line> = Vec::new();
+        let mut at = 0;
+        for text in s.split('\n') {
+            let para = match unicode_bidi::get_base_direction(text) {
+                unicode_bidi::Direction::Ltr => Level::ltr(),
+                unicode_bidi::Direction::Rtl => Level::rtl(),
+                unicode_bidi::Direction::Mixed => base,
+            };
+            let levels = ParagraphBidiInfo::new(text, Some(para)).levels;
+            let (first, mut wrapped) = (at, false);
+            let line = |at: usize| Line {
+                pieces: Vec::new(),
+                para,
+                range: at..at,
+                width: 0.0,
+            };
+            let mut l = line(at);
+            for (i, word) in text.split(' ').enumerate() {
+                let from = at - first;
+                let mut pieces = Vec::new();
+                let mut start = 0;
+                for (b, _) in word.char_indices().skip(1).chain([(word.len(), ' ')]) {
+                    if b > start && (b == word.len() || levels[from + b] != levels[from + start]) {
+                        let level = levels[from + start];
+                        let w = self.shaped(face, &word[start..b], Some(level.is_rtl()));
+                        pieces.push(Piece {
+                            word: at..at + word.len(),
+                            level,
+                            width: w.advance * size,
+                            shaped: Some(w),
+                        });
+                        start = b;
+                    }
+                }
+                let ww: f32 = pieces.iter().map(|p| p.width).sum();
+                if l.width > 0.0 && l.width + space + ww > max {
+                    lines.push(std::mem::replace(&mut l, line(at)));
+                    wrapped = true;
+                } else if i > 0 {
+                    l.width += space;
+                    l.pieces.push(Piece {
+                        word: at..at,
+                        level: levels[from - 1],
+                        shaped: None,
+                        width: space,
+                    });
+                }
+                if !word.is_empty() {
+                    if std::mem::take(&mut wrapped) {
+                        l.range.start = at;
+                    }
+                    l.range.end = at + word.len();
+                }
+                l.width += ww;
+                l.pieces.append(&mut pieces);
+                at += word.len() + 1;
+            }
+            lines.push(l);
+        }
+
+        let width = lines.iter().fold(0.0f32, |w, l| w.max(l.width)).ceil();
+        let mut glyphs = Vec::new();
+        let mut y = ascent;
+        for (n, l) in lines.iter().enumerate() {
+            // Spaces at the end of a line go by the paragraph's direction.
+            let text = l.pieces.iter().rposition(|p| p.shaped.is_some());
+            let levels: Vec<Level> = (l.pieces.iter().enumerate())
+                .map(|(i, p)| {
+                    if text.is_some_and(|t| i <= t) {
+                        p.level
+                    } else {
+                        l.para
+                    }
+                })
+                .collect();
+            let mut x = match base.is_rtl() {
+                true => width - l.width,
+                false => 0.0,
+            };
+            let mut words: Vec<TextWord> = Vec::new();
+            for i in ParagraphBidiInfo::reorder_visual(&levels) {
+                let p = &l.pieces[i];
+                if let Some(w) = &p.shaped {
+                    glyphs.extend(w.glyphs.iter().map(|g| PositionedGlyph {
+                        face: g.face,
+                        id: g.id,
+                        x: x + g.x * size,
+                        y: y + g.y * size,
+                    }));
+                    if out.is_some() {
+                        let rect = Rect::new(x, y - ascent, p.width, lh);
+                        match words.iter_mut().find(|w| w.range == p.word) {
+                            Some(w) => w.rect = w.rect.union(&rect),
+                            None => words.push(TextWord {
+                                range: p.word.clone(),
+                                rect,
+                                line: n,
+                            }),
+                        }
+                    }
+                }
+                x += p.width;
+            }
+            if let Some(o) = out.as_deref_mut() {
+                words.sort_by_key(|w| w.range.start);
+                o.words.append(&mut words);
+                o.lines.push(TextLine {
+                    range: l.range.clone(),
+                    baseline: y,
+                    width: l.width,
+                });
+            }
+            y += lh;
+        }
+        TextLayout {
+            glyphs,
+            width,
             height: (y - ascent).ceil(),
         }
     }
@@ -1166,6 +1370,7 @@ mod tests {
                 body: (16.0, 30.0).into(),
                 ..TextSizes::default()
             },
+            false,
         ));
         let set = t.layout("a\nb", Font::DEFAULT, TextSize::Body, None);
         assert_eq!((set.width, set.height), (own.width, 60.0));
@@ -1178,5 +1383,50 @@ mod tests {
                 .height
                 <= 60.0
         );
+    }
+
+    /// The words of `s` left to right as they are seen.
+    fn seen<'a>(t: &Text, s: &'a str) -> Vec<&'a str> {
+        let mut w = t.wrap(s, Font::DEFAULT, 20.0, None).words;
+        w.sort_by(|a, b| a.rect.x.total_cmp(&b.rect.x));
+        w.into_iter().map(|w| &s[w.range]).collect()
+    }
+
+    #[test]
+    fn words_of_mixed_directions_are_seen_in_bidi_order() {
+        let t = Text::default();
+        assert_eq!(seen(&t, "אב גד הו"), ["הו", "גד", "אב"]);
+        assert_eq!(seen(&t, "one אב גד two"), ["one", "גד", "אב", "two"]);
+        assert_eq!(seen(&t, "אב one two גד"), ["גד", "one", "two", "אב"]);
+        assert_eq!(seen(&t, "אב 12 גד"), ["גד", "12", "אב"]);
+        // The interface's direction only decides for text without letters.
+        t.rtl.set(true);
+        assert_eq!(seen(&t, "one two"), ["one", "two"]);
+        assert_eq!(seen(&t, "12 34"), ["34", "12"]);
+    }
+
+    #[test]
+    fn punctuation_and_brackets_turn_with_their_word() {
+        let t = Text::default();
+        let l = t.layout("(אב)!", Font::DEFAULT, 20.0, None);
+        let first = l.glyphs.iter().min_by(|a, b| a.x.total_cmp(&b.x)).unwrap();
+        let bang = t.layout("!", Font::DEFAULT, 20.0, None);
+        assert_eq!(first.id, bang.glyphs[0].id, "it ends at the left");
+        let open = t.layout("(", Font::DEFAULT, 20.0, None);
+        assert_eq!(l.glyphs[1].id, open.glyphs[0].id, "still opens leftmost");
+    }
+
+    #[test]
+    fn lines_start_at_the_right_in_a_right_to_left_interface() {
+        let t = Text::default();
+        t.rtl.set(true);
+        let s = "אבגד הוזח טי";
+        let one = t.layout(s, Font::DEFAULT, 20.0, None).width;
+        let w = t.wrap(s, Font::DEFAULT, 20.0, Some(one - 1.0));
+        assert_eq!(w.lines.len(), 2);
+        assert_eq!(&s[w.lines[1].range.clone()], "טי");
+        let right = |i: usize| w.words[i].rect.x + w.words[i].rect.w;
+        assert!((right(0) - right(2)).abs() < 0.01, "both end at the edge");
+        assert!(w.words[1].rect.x < w.words[0].rect.x);
     }
 }

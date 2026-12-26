@@ -3235,3 +3235,25 @@ fn offset_moves_drawing_and_taps_and_eases() {
         "the tap lands where it is drawn"
     );
 }
+
+struct Mirrored;
+
+impl App for Mirrored {
+    fn view(&self) -> Element {
+        use taffy::Direction::{Ltr, Rtl};
+        let cell = || column([]).width(20.0).height(10.0).into();
+        let pair = || row([cell(), cell()]).padding_left(30.0);
+        provide(Rtl, column([pair().into(), provide(Ltr, pair()).into()])).into()
+    }
+}
+
+#[test]
+fn a_provided_direction_mirrors_rows_and_sides_below_it() {
+    let mut rt = Runtime::new(Mirrored);
+    rt.viewport = (200.0, 100.0);
+    rt.relayout();
+    let x = |i: usize| rt.placed[i].rect.x;
+    // provide, column, row, two cells; provide, row, two cells.
+    assert_eq!((x(3), x(4)), (150.0, 130.0), "from the right, padded there");
+    assert_eq!((x(7), x(8)), (30.0, 50.0), "turned back");
+}

@@ -467,6 +467,12 @@ impl PaintCx<'_> {
         self.text
     }
 
+    /// Which way the interface reads here: a widget that draws a left and a
+    /// right side itself swaps them when it is right to left.
+    pub fn direction(&self) -> taffy::Direction {
+        self.text.direction()
+    }
+
     /// Where the focused text field's caret is, so an input method's
     /// candidate window opens beside it.
     pub(crate) fn ime_area(&mut self, r: Rect) {

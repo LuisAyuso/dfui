@@ -16,8 +16,8 @@ use dfui::widgets::{
     toggle, tooltip, tree_view, wait_bar, wait_text,
 };
 use dfui::{
-    Animated, App, Bitmap, Color, Element, Elevation, EventCx, Font, Handle, PaintCx, Path, Rect,
-    Role, Scope, Theme, Widget,
+    Animated, App, Bitmap, Color, Direction, Element, Elevation, EventCx, Font, Handle, PaintCx,
+    Path, Rect, Role, Scope, Theme, Widget,
 };
 use futures_channel::{mpsc, oneshot};
 
@@ -30,6 +30,7 @@ pub struct Demo {
     dark: Rc<Cell<bool>>,
     /// The page it opens on.
     tab: usize,
+    direction: Direction,
 }
 
 impl App for Demo {
@@ -44,7 +45,8 @@ impl App for Demo {
             stateful_with(init, move |s: &Screen, h| s.view(h, ov, &dark)).fill()
         });
         // Grows to the window so each page's scroll is bounded.
-        provide(self.jobs.clone(), screen.grow(1.0)).into()
+        let screen = provide(self.direction, screen.grow(1.0)).grow(1.0);
+        provide(self.jobs.clone(), screen).into()
     }
 
     fn theme(&self) -> Theme {
@@ -1212,6 +1214,21 @@ mod tests {
                 let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../target");
                 save(img, &format!("{dir}/demo-{name}-{look}.png"));
             }
+        }
+    }
+
+    #[test]
+    #[ignore = "needs a GPU; writes target/rtl-*.png for eyeballing"]
+    fn mirrored() {
+        for (tab, name) in PAGES.iter().enumerate().take(5) {
+            let demo = Demo {
+                tab,
+                direction: Direction::Rtl,
+                ..Demo::default()
+            };
+            let img = shot(demo, (600.0, 950.0), 1.0);
+            let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../target");
+            save(img, &format!("{dir}/rtl-{name}.png"));
         }
     }
 

@@ -203,7 +203,11 @@ impl Widget for Label {
         }
         let font = bold.filter(|_| t >= 0.5).unwrap_or(self.font);
         let shown = self.shown(cx.text, font, max);
-        cx.text(&shown, font, s, c, max, (r.x, r.y));
+        let x = match cx.direction().is_rtl() {
+            true => r.x + (r.w - cx.text.layout(&shown, font, s, max).width).max(0.0),
+            false => r.x,
+        };
+        cx.text(&shown, font, s, c, max, (x, r.y));
     }
 }
 
@@ -222,9 +226,21 @@ pub(crate) fn weight(
     y: f32,
     center: bool,
 ) {
-    let start = |lw: f32| if center { x + (w - lw) / 2.0 } else { x };
-    if t <= 0.0 || t >= 1.0 {
-        let font = if t >= 1.0 { bold } else { regular };
+    let rtl = cx.direction().is_rtl();
+    let start = |lw: f32| match (center, rtl) {
+        (true, _) => x + (w - lw) / 2.0,
+        (false, true) => x + w - lw,
+        (false, false) => x,
+    };
+    // ponytail: joined letters don't morph one by one, so such text switches
+    // font halfway; morph its shaped glyphs if that shows.
+    let joined = crate::text::has_rtl(s);
+    if t <= 0.0 || t >= 1.0 || joined {
+        let font = if t >= if joined { 0.5 } else { 1.0 } {
+            bold
+        } else {
+            regular
+        };
         let lw = cx.text.layout(s, font, size, None).width;
         cx.text(s, font, size, color, None, (start(lw), y));
         return;

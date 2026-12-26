@@ -182,7 +182,11 @@ impl TextInput {
     /// Caret stops in `shown` and the horizontal shift that keeps the caret in view.
     fn stops(&self, text: &Text, shown: &str, caret: usize, width: f32) -> (Vec<f32>, f32) {
         let stops = text.caret_stops(shown, self.font, text.px(self.size));
-        let shift = (stops[caret] + 2.0 - width).max(0.0);
+        let mut shift = (stops[caret] + 2.0 - width).max(0.0);
+        if text.direction().is_rtl() && shift == 0.0 {
+            // Short text keeps to the right edge.
+            shift = (stops[stops.len() - 1] + 2.0 - width).min(0.0);
+        }
         (stops, shift)
     }
 
@@ -342,15 +346,18 @@ impl Widget for TextInput {
             }
             if shown.is_empty() {
                 let muted = cx.theme.muted;
-                cx.text(
-                    &self.placeholder,
-                    self.font,
-                    self.size,
-                    muted,
-                    None,
-                    (c.x, y),
-                );
+                let w = cx
+                    .measure(&self.placeholder, self.font, self.size, None)
+                    .width;
+                let x = match cx.direction().is_rtl() {
+                    true => c.x + c.w - w,
+                    false => c.x,
+                };
+                cx.text(&self.placeholder, self.font, self.size, muted, None, (x, y));
             } else {
+                // ponytail: the caret still counts from the left, so it is off in
+                // Arabic or Hebrew text; needs visual caret stops.
+                cx.text.read_from_left();
                 cx.text(&shown, self.font, self.size, color, None, (c.x - shift, y));
             }
             if cx.focused {

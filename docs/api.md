@@ -249,6 +249,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `struct TextLine`: A line of a [`Wrapped`] layout.
 - `struct Text`: Fonts plus lazily-built glyph outlines, rendered analytically on the GPU.
 - `Text::px(&self, size: TextSize) -> f32`: `size` in logical px, by the theme of the widget being measured, painted or sent an event.
+- `Text::direction(&self) -> Direction`: Which way the interface of the widget being measured, painted or sent an event reads.
 - `Text::ascent(&self, font: Font, size: impl Into<TextSize>) -> f32`: Baseline below the top of a line, logical px: text drawn at `y` sits on `y + ascent`, e.g. to line a label up with a chart's tick.
 - `Text::line_height(&self, font: Font, size: impl Into<TextSize>) -> f32`: Height of one line, logical px.
 - `Text::truncate<'a>(&self, s: &'a str, font: Font, size: impl Into<TextSize>, max_width: f32, max_lines: usize) -> Cow<'a, str>`
@@ -319,6 +320,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `struct BuildCx<'a>`
 - `struct PaintCx<'a>`
 - `PaintCx::text_engine(&self) -> &Text`: The text engine this widget paints with, in its theme's fonts and sizes: layouts, [`ascent`](Text::ascent), and glyph outlines for text drawn as paths, without loading the fonts again.
+- `PaintCx::direction(&self) -> taffy::Direction`: Which way the interface reads here: a widget that draws a left and a right side itself swaps them when it is right to left.
 - `PaintCx::px(&self, size: impl Into<TextSize>) -> f32`: `size` in logical px, in this widget's theme.
 - `PaintCx::hero(&mut self, tag: impl std::hash::Hash, rect: Rect, f: impl FnOnce(&mut Self, Flight))`: Paints a picture several widgets share under `tag`, e.g. a thumbnail and the photo it opens: `f` draws it in [`Flight::rect`].
 - `PaintCx::scale(&self) -> f32`: Physical pixels per logical px on the display painted to: the window's scale factor times [`App::zoom`](crate::App::zoom); 1 off screen.

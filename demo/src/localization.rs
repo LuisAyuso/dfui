@@ -3,9 +3,9 @@
 
 use dfui::taffy::AlignItems;
 use dfui::widgets::{
-    Styled, button, column, number_input, row, segmented, stateful, text, text_input,
+    Styled, button, column, number_input, provide, row, segmented, stateful, text, text_input,
 };
-use dfui::{Element, Font, Handle, Role};
+use dfui::{Direction, Element, Font, Handle, Role};
 use i18n_embed::LanguageLoader;
 use i18n_embed::fluent::{FluentLanguageLoader, fluent_language_loader};
 use i18n_embed_fl::fl;
@@ -23,26 +23,37 @@ struct Language {
     // Fluent doesn't localize numbers. ponytail: an app with many locales takes these from `icu`.
     decimal: char,
     thousands: char,
+    direction: Direction,
 }
 
-const LANGUAGES: [Language; 3] = [
+const LANGUAGES: [Language; 4] = [
     Language {
         id: "en",
         name: "English",
         decimal: '.',
         thousands: ',',
+        direction: Direction::Ltr,
     },
     Language {
         id: "de",
         name: "Deutsch",
         decimal: ',',
         thousands: '.',
+        direction: Direction::Ltr,
     },
     Language {
         id: "es",
         name: "Español",
         decimal: ',',
         thousands: '.',
+        direction: Direction::Ltr,
+    },
+    Language {
+        id: "ar",
+        name: "العربية",
+        decimal: '.',
+        thousands: ',',
+        direction: Direction::Rtl,
     },
 ];
 
@@ -133,16 +144,21 @@ impl Booking {
             .on_change(h.set(|ui, v| ui.price = v));
         let total = lang.amount(s.price * f64::from(s.tickets));
 
-        column([
-            segmented(LANGUAGES.map(|l| l.name), s.language)
-                .on_change(h.set(|ui, v| ui.set_language(v)))
-                .into(),
+        let page = column([
             text(fl!(tr, "title")).font(Font::BOLD).size(24.0).into(),
             text(fl!(tr, "intro")).size(15.0).color(Role::Muted).into(),
             section(&fl!(tr, "name"), column(name).gap(8.0).into()),
             section(&fl!(tr, "tickets"), tickets.into()),
             section(&fl!(tr, "price"), price.into()),
             panel(text(fl!(tr, "total", amount = total)).size(18.0).into()),
+        ])
+        .gap(16.0);
+        column([
+            // Stays put while the page below turns around.
+            segmented(LANGUAGES.map(|l| l.name), s.language)
+                .on_change(h.set(|ui, v| ui.set_language(v)))
+                .into(),
+            provide(lang.direction, page).into(),
         ])
         .gap(16.0)
         .into()
@@ -156,7 +172,15 @@ mod tests {
     #[test]
     fn amounts_follow_the_language() {
         let amounts = LANGUAGES.map(|l| l.amount(1234567.5));
-        assert_eq!(amounts, ["1,234,567.50", "1.234.567,50", "1.234.567,50"]);
+        assert_eq!(
+            amounts,
+            [
+                "1,234,567.50",
+                "1.234.567,50",
+                "1.234.567,50",
+                "1,234,567.50"
+            ]
+        );
         assert_eq!(LANGUAGES[1].amount(999.0), "999,00");
     }
 
@@ -197,36 +221,38 @@ mod tests {
         }
     }
 
-    struct Page;
+    /// The language shown.
+    struct Page(usize);
 
     impl dfui::App for Page {
         fn view(&self) -> Element {
-            let german = || {
+            let language = self.0;
+            let booking = move || {
                 let mut b = Booking {
                     name: "Ana".into(),
                     tickets: 3,
                     ..Booking::default()
                 };
-                b.set_language(1);
+                b.set_language(language);
                 b
             };
-            column([dfui::widgets::stateful_with(german, Booking::view).into()])
+            column([dfui::widgets::stateful_with(booking, Booking::view).into()])
                 .padding(20.0)
                 .into()
         }
     }
 
     #[test]
-    #[ignore = "needs a GPU; writes target/localization.png for eyeballing"]
+    #[ignore = "needs a GPU; writes target/localization-*.png for eyeballing"]
     fn snapshot() {
-        let mut b = dfui::Bench::new(Page, (600.0, 640.0));
-        b.advance(std::time::Duration::from_secs(2));
-        let p = b.shot(1.0);
-        let img = image::RgbaImage::from_raw(p.width, p.height, p.rgba).unwrap();
-        img.save(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../target/localization.png"
-        ))
-        .unwrap();
+        for (i, l) in LANGUAGES.iter().enumerate() {
+            let mut b = dfui::Bench::new(Page(i), (600.0, 640.0));
+            b.advance(std::time::Duration::from_secs(2));
+            let p = b.shot(1.0);
+            let img = image::RgbaImage::from_raw(p.width, p.height, p.rgba).unwrap();
+            let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../target");
+            img.save(format!("{dir}/localization-{}.png", l.id))
+                .unwrap();
+        }
     }
 }
