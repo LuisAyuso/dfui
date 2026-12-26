@@ -784,7 +784,10 @@ impl Text {
                 unicode_bidi::Direction::Ltr => Level::ltr(),
                 unicode_bidi::Direction::Rtl => Level::rtl(),
                 // A number keeps its sign in front and its groups in order.
-                _ if text.contains(char::is_numeric) => Level::ltr(),
+                // Letters may still be there, isolated as Fluent does with values.
+                _ if text.contains(char::is_numeric) && !text.contains(char::is_alphabetic) => {
+                    Level::ltr()
+                }
                 unicode_bidi::Direction::Mixed => base,
             };
             let levels = ParagraphBidiInfo::new(text, Some(para)).levels;
@@ -1421,6 +1424,8 @@ mod tests {
         assert_eq!(seen(&t, "one two"), ["one", "two"]);
         assert_eq!(seen(&t, "– !"), ["!", "–"]);
         assert_eq!(seen(&t, "+43 12"), ["+43", "12"], "numbers never turn");
+        let isolated = "\u{2068}אב\u{2069} (\u{2068}3\u{2069})";
+        assert!(seen(&t, isolated)[0].contains('3'), "the count follows");
     }
 
     #[test]

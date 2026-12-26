@@ -1,56 +1,77 @@
-mod localization;
+mod i18n;
 
-use std::cell::Cell;
-use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use dfui::anim::{Lerp, Morph, ease};
 use dfui::model::{Keyed, Row, Tree};
 use dfui::taffy::{AlignItems, Dimension, JustifyContent, Size, Style};
 use dfui::widgets::{
-    Column, Overlay, Overlays, Shown, Snapshot, Styled, badge, bottom_sheet, button, checkbox,
-    chip, choice_chip, column, container, dialog, drawer, dropdown, future_builder, icon,
+    Column, Overlay, Overlays, Shown, Snapshot, Store, Styled, badge, bottom_sheet, button,
+    checkbox, chip, choice_chip, column, container, dialog, drawer, dropdown, future_builder, icon,
     icon_button, image, list, number_input, opacity, overlay, overlays, progress, provide, radio,
     row, scroll, segmented, side_panel, slider, snackbar, snackbar_action, spacer, spinner,
     stacked_progress, stateful, stateful_with, stream_builder, table, tabs, text, text_input,
     toggle, tooltip, tree_view, wait_bar, wait_text,
 };
 use dfui::{
-    Animated, App, Bitmap, Color, Direction, Element, Elevation, EventCx, Font, Handle, PaintCx,
-    Path, Rect, Role, Scope, Theme, Widget,
+    Animated, App, Bitmap, Color, Element, Elevation, Font, Handle, PaintCx, Path, Rect, Role,
+    Scope, Theme, Widget,
 };
 use futures_channel::{mpsc, oneshot};
+
+use i18n::{LANGUAGES, tr};
 
 const CHIPS: [u32; 5] = [0xe25c5c, 0xe0a23b, 0x4cae6e, 0x3b9ee0, 0x8a5ce2];
 
 /// The app owns external services and hands them to the UI through providers.
-#[derive(Default)]
 pub struct Demo {
     jobs: Jobs,
-    dark: Rc<Cell<bool>>,
+    look: Store<Look>,
     /// The page it opens on.
     tab: usize,
-    direction: Direction,
+}
+
+/// What the header changes for the whole app: the theme and the language.
+#[derive(Clone, Copy, Default)]
+struct Look {
+    dark: bool,
+    /// Index into [`LANGUAGES`].
+    language: usize,
+}
+
+impl Default for Demo {
+    fn default() -> Self {
+        Demo {
+            jobs: Jobs::default(),
+            look: Store::new(Look::default()),
+            tab: 0,
+        }
+    }
 }
 
 impl App for Demo {
     fn view(&self) -> Element {
-        let (dark, tab) = (self.dark.clone(), self.tab);
-        let screen = overlays(move |ov| {
-            let dark = dark.clone();
-            let init = move || Screen {
-                tab,
-                ..Screen::default()
-            };
-            stateful_with(init, move |s: &Screen, h| s.view(h, ov, &dark)).fill()
+        let (store, tab) = (self.look.clone(), self.tab);
+        // Built from the store, so a new language rebuilds every text.
+        let screen = self.look.view(move |look| {
+            let language = i18n::select(look.language);
+            let store = store.clone();
+            let screen = overlays(move |ov| {
+                let store = store.clone();
+                let init = move || Screen {
+                    tab,
+                    ..Screen::default()
+                };
+                stateful_with(init, move |s: &Screen, h| s.view(h, ov, &store)).fill()
+            });
+            provide(language.direction, screen.grow(1.0)).grow(1.0)
         });
         // Grows to the window so each page's scroll is bounded.
-        let screen = provide(self.direction, screen.grow(1.0)).grow(1.0);
-        provide(self.jobs.clone(), screen).into()
+        provide(self.jobs.clone(), screen.grow(1.0)).into()
     }
 
     fn theme(&self) -> Theme {
-        match self.dark.get() {
+        match self.look.lock().dark {
             true => Theme::dark(),
             false => Theme::default(),
         }
@@ -79,35 +100,33 @@ impl Default for Screen {
     }
 }
 
-const PAGES: [&str; 8] = [
-    "Basics",
-    "Controls",
-    "Overlays",
-    "Motion",
-    "Cards",
-    "Async",
-    "Images",
-    "Localization",
-];
+fn pages() -> [String; 7] {
+    [
+        tr!("page-basics"),
+        tr!("page-controls"),
+        tr!("page-overlays"),
+        tr!("page-motion"),
+        tr!("page-cards"),
+        tr!("page-async"),
+        tr!("page-images"),
+    ]
+}
 
 impl Screen {
-    fn view(&self, h: Handle<Screen>, ov: Handle<Overlays>, dark: &Rc<Cell<bool>>) -> Element {
-        let set_dark = dark.clone();
+    fn view(&self, h: Handle<Screen>, ov: Handle<Overlays>, look: &Store<Look>) -> Element {
+        let Look { dark, language } = *look.lock();
         let header = row([
             text("dfui").font(Font::BOLD).size(28.0).into(),
             spacer().grow(1.0).into(),
-            text("Dark mode").into(),
-            toggle(dark.get())
-                .on_change(move |cx, on| {
-                    set_dark.set(on);
-                    // The theme is the app's; this only asks for a rebuild.
-                    cx.update(h, |_| {});
-                })
+            dropdown(LANGUAGES.map(|l| l.code), language)
+                .on_change(look.set(|l, i| l.language = i))
                 .into(),
+            text(tr!("dark-mode")).into(),
+            toggle(dark).on_change(look.set(|l, on| l.dark = on)).into(),
         ])
         .align(AlignItems::CENTER)
         .gap(12.0);
-        let pages: Element = tabs(PAGES, self.tab)
+        let pages: Element = tabs(pages(), self.tab)
             .on_change(h.set(|ui, v| ui.tab = v))
             .into();
 
@@ -118,8 +137,7 @@ impl Screen {
             3 => self.motion(h),
             4 => self.cards(h),
             5 => jobs(),
-            6 => gallery(ov),
-            _ => localization::page(),
+            _ => gallery(ov),
         };
         // The Cards page scrolls itself, virtualized.
         let body: Element = if self.tab == 4 {
@@ -146,13 +164,13 @@ impl Screen {
     fn basics(&self, h: Handle<Screen>) -> Element {
         let greeting = stateful(|name: &String, h| {
             let hi = if name.is_empty() {
-                "Hi!".into()
+                tr!("hi")
             } else {
-                format!("Hi, {name}!")
+                tr!("hi-name", name = name.as_str())
             };
             row([
                 text_input(name.clone())
-                    .placeholder("Your name")
+                    .placeholder(tr!("your-name"))
                     .on_change(h.set(|ui, v| *ui = v))
                     .grow(1.0)
                     .into(),
@@ -165,7 +183,7 @@ impl Screen {
         let password = stateful(|pw: &String, h| {
             text_input(pw.clone())
                 .password()
-                .placeholder("Password")
+                .placeholder(tr!("password"))
                 .on_change(h.set(|ui, v| *ui = v))
         });
 
@@ -184,33 +202,37 @@ impl Screen {
         .gap(16.0);
 
         let chips = row(CHIPS.iter().enumerate().map(|(i, &c)| {
-            container(text(format!("chip {i}")).size(14.0).color(Color::WHITE))
-                .bg(Color::hex(c))
-                .radius(999.0)
-                .padding_xy(12.0, 6.0)
-                .into()
+            container(
+                text(tr!("chip-number", n = i))
+                    .size(14.0)
+                    .color(Color::WHITE),
+            )
+            .bg(Color::hex(c))
+            .radius(999.0)
+            .padding_xy(12.0, 6.0)
+            .into()
         }))
         .wrap()
         .gap(8.0);
 
         column([
-            section("Text input", greeting.into()),
-            section("Password", password.into()),
-            section("Buttons", counter.into()),
-            section("Wrapping row", chips.into()),
+            section(&tr!("text-input"), greeting.into()),
+            section(&tr!("password"), password.into()),
+            section(&tr!("buttons"), counter.into()),
+            section(&tr!("wrapping-row"), chips.into()),
             section(
-                "Fonts",
+                &tr!("fonts"),
                 row([
-                    text("Regular").into(),
-                    text("Bold").font(Font::BOLD).into(),
-                    text("Italic").font(Font::ITALIC).into(),
-                    text("Bold italic").font(Font::BOLD_ITALIC).into(),
+                    text(tr!("font-regular")).into(),
+                    text(tr!("font-bold")).font(Font::BOLD).into(),
+                    text(tr!("font-italic")).font(Font::ITALIC).into(),
+                    text(tr!("font-bold-italic")).font(Font::BOLD_ITALIC).into(),
                 ])
                 .wrap()
                 .gap(12.0)
                 .into(),
             ),
-            text("Shapes are distance fields and glyphs are evaluated from their outlines, so both stay crisp at any size. Resize the window to watch the flex layout reflow, and this paragraph end in an ellipsis once it needs more than three lines.")
+            text(tr!("about-shapes"))
                 .max_lines(3)
                 .size(15.0)
                 .color(Role::Muted)
@@ -236,11 +258,15 @@ impl Screen {
                 playing: self.playing,
             }
             .into(),
-            button(text(if self.playing { "Pause" } else { "Resume" }))
-                .on_click(h.with(|ui| ui.playing = !ui.playing))
-                .color(Role::Track)
-                .width(96.0)
-                .into(),
+            button(text(if self.playing {
+                tr!("pause")
+            } else {
+                tr!("resume")
+            }))
+            .on_click(h.with(|ui| ui.playing = !ui.playing))
+            .color(Role::Track)
+            .width(120.0)
+            .into(),
         ])
         .align(AlignItems::CENTER)
         .gap(12.0);
@@ -249,7 +275,7 @@ impl Screen {
         let zoom = stateful(move |typed: &String, h| {
             column([
                 text_input(typed.clone())
-                    .placeholder("Type a character")
+                    .placeholder(tr!("type-character"))
                     .on_change(h.set(|ui, v| *ui = v))
                     .into(),
                 Zoom {
@@ -264,12 +290,12 @@ impl Screen {
 
         let fade = stateful(|&dim: &bool, h| {
             row([
-                button(text(if dim { "Show" } else { "Dim" }))
+                button(text(if dim { tr!("show") } else { tr!("dim") }))
                     .color(Role::Track)
                     .on_click(h.with(|d| *d = !*d))
-                    .width(96.0)
+                    .width(120.0)
                     .into(),
-                opacity(if dim { 0.2 } else { 1.0 }, text("Fades to a new opacity"))
+                opacity(if dim { 0.2 } else { 1.0 }, text(tr!("fades")))
                     .ease(Duration::from_millis(400))
                     .into(),
             ])
@@ -278,8 +304,8 @@ impl Screen {
         });
 
         column([
-            section("Morphs and easing", shapes.into()),
-            section("Opacity", fade.into()),
+            section(&tr!("morphs"), shapes.into()),
+            section(&tr!("opacity"), fade.into()),
             zoom.into(),
         ])
         .gap(16.0)
@@ -288,7 +314,7 @@ impl Screen {
 
     fn cards(&self, h: Handle<Screen>) -> Element {
         let next = |s: &Screen| s.items.iter().map(|i| i.0).max().unwrap_or(0) + 1;
-        let add = button(text("Add")).on_click(h.with(move |ui| {
+        let add = button(text(tr!("add"))).on_click(h.with(move |ui| {
             let n = next(ui);
             ui.items.insert(0, Item(n));
         }));
@@ -298,7 +324,7 @@ impl Screen {
                 ui.items.extend((n..n + 100).map(Item));
             }))
             .color(Role::Track);
-        let shuffle = button(text("Shuffle"))
+        let shuffle = button(text(tr!("shuffle")))
             .on_click(h.with(|ui| {
                 // Deterministic shuffle: a fixed stride through the list.
                 let n = ui.items.len();
@@ -309,8 +335,11 @@ impl Screen {
                 ui.items = (0..n).map(|i| ui.items[i * stride % n].clone()).collect();
             }))
             .color(Role::Track);
-        let views = segmented(["List", "Table", "Tree"], self.cards_view)
-            .on_change(h.set(|ui, v| ui.cards_view = v));
+        let views = segmented(
+            [tr!("view-list"), tr!("view-table"), tr!("view-tree")],
+            self.cards_view,
+        )
+        .on_change(h.set(|ui, v| ui.cards_view = v));
         let controls = row([add.into(), many.into(), shuffle.into()])
             .gap(8.0)
             .wrap();
@@ -328,10 +357,11 @@ impl Screen {
                         Column::new("#", |it: &Item| text(it.0.to_string()))
                             .width(64.0)
                             .sort_by(|a: &Item, b| a.0.cmp(&b.0)),
-                        Column::new("Name", |it: &Item| text(it.name()))
+                        Column::new(tr!("column-name"), |it: &Item| text(it.name()))
+                            // ponytail: by code point, so "Ámbar" comes last; `icu` has collation.
                             .sort_by(|a: &Item, b| a.name().cmp(&b.name())),
-                        Column::new("Size", |it: &Item| {
-                            text(format!("{} kB", it.size())).color(Role::Muted)
+                        Column::new(tr!("column-size"), |it: &Item| {
+                            text(tr!("kilobytes", n = it.size())).color(Role::Muted)
                         })
                         .width(96.0)
                         .sort_by(|a: &Item, b| a.size().cmp(&b.size())),
@@ -351,7 +381,7 @@ impl Screen {
                                 .width(12.0)
                                 .height(12.0)
                                 .into(),
-                            text(format!("{} ({count})", GROUPS[*g])).into(),
+                            text(tr!("group", name = sizes()[*g].clone(), n = (*count))).into(),
                         ])
                         .align(AlignItems::CENTER)
                         .gap(10.0)
@@ -388,17 +418,26 @@ impl Keyed for Item {
 
 impl Item {
     fn name(&self) -> String {
-        const WORDS: [&str; 8] = [
-            "Amber", "Birch", "Cobalt", "Dune", "Ember", "Fjord", "Garnet", "Haze",
-        ];
-        format!("{} {}", WORDS[self.0 as usize * 5 % 8], self.0)
+        let word = match self.0 * 5 % 8 {
+            0 => tr!("word-amber"),
+            1 => tr!("word-birch"),
+            2 => tr!("word-cobalt"),
+            3 => tr!("word-dune"),
+            4 => tr!("word-ember"),
+            5 => tr!("word-fjord"),
+            6 => tr!("word-garnet"),
+            _ => tr!("word-haze"),
+        };
+        tr!("item", word = word, n = self.0)
     }
     fn size(&self) -> u32 {
         self.0 * 37 % 100 + 4
     }
 }
 
-const GROUPS: [&str; 3] = ["Small", "Medium", "Large"];
+fn sizes() -> [String; 3] {
+    [tr!("size-small"), tr!("size-medium"), tr!("size-large")]
+}
 
 /// Tree rows: a size group with its card count, or a card.
 #[derive(Clone)]
@@ -463,6 +502,12 @@ struct Jobs {
     entries: u32,
 }
 
+/// What a job reports; put into words when shown.
+struct Entry {
+    n: u32,
+    secs: f32,
+}
+
 impl Default for Jobs {
     fn default() -> Self {
         Jobs {
@@ -473,19 +518,16 @@ impl Default for Jobs {
 }
 
 impl Jobs {
-    fn start(&self, run: u32) -> mpsc::UnboundedReceiver<String> {
+    fn start(&self) -> mpsc::UnboundedReceiver<Entry> {
         let (tx, rx) = mpsc::unbounded();
         let (every, entries) = (self.every, self.entries);
         std::thread::spawn(move || {
             let t0 = Instant::now();
-            for i in 1..=entries {
+            for n in 1..=entries {
                 std::thread::sleep(every);
-                let entry = format!(
-                    "Job {run} · entry {i} · {:.1} s",
-                    t0.elapsed().as_secs_f32()
-                );
+                let secs = t0.elapsed().as_secs_f32();
                 // Fails once the list is gone, which ends the job.
-                if tx.unbounded_send(entry).is_err() {
+                if tx.unbounded_send(Entry { n, secs }).is_err() {
                     return;
                 }
             }
@@ -498,26 +540,30 @@ impl Jobs {
 /// page drops the stream, which stops the job.
 fn jobs() -> Element {
     stateful(|&run: &u32, h| {
-        let start = button(text(if run == 0 { "Start job" } else { "Restart job" }))
-            .on_click(h.with(|ui| *ui += 1));
+        let start = button(text(if run == 0 {
+            tr!("start-job")
+        } else {
+            tr!("restart-job")
+        }))
+        .on_click(h.with(|ui| *ui += 1));
         let log: Element = if run == 0 {
-            text("A background thread sends an entry every 300 ms; a stream builder collects them.")
-                .size(15.0)
-                .color(Role::Muted)
-                .into()
+            text(tr!("job-intro")).size(15.0).color(Role::Muted).into()
         } else {
             stream_builder(
                 run,
-                move |scope: Scope| scope.get::<Jobs>().expect("Jobs is provided").start(run),
-                |snap: &Snapshot<Vec<String>>| {
+                move |scope: Scope| scope.get::<Jobs>().expect("Jobs is provided").start(),
+                move |snap: &Snapshot<Vec<Entry>>| {
                     let n = snap.data.len();
                     let status = if snap.done {
-                        format!("Done, {n} entries")
+                        tr!("job-done", n = n)
                     } else {
-                        format!("Running… {n} entries")
+                        tr!("job-running", n = n)
                     };
                     let rows = snap.data.iter().rev().map(|e| {
-                        container(text(e).size(15.0))
+                        let point = i18n::current().decimal.to_string();
+                        let secs = format!("{:.1}", e.secs).replace('.', &point);
+                        let line = tr!("job-entry", run = run, n = e.n, secs = secs);
+                        container(text(line).size(15.0))
                             .padding_xy(12.0, 8.0)
                             .bg(Role::Surface)
                             .radius(8.0)
@@ -532,7 +578,7 @@ fn jobs() -> Element {
             )
             .into()
         };
-        column([section("Background job", start.into()), log]).gap(16.0)
+        column([section(&tr!("background-job"), start.into()), log]).gap(16.0)
     })
     .into()
 }
@@ -563,7 +609,7 @@ fn fetch(url: String) -> oneshot::Receiver<Result<Bitmap, String>> {
 fn gallery(ov: Handle<Overlays>) -> Element {
     let tiles = (1..=24u32).map(|n| {
         let [bg, fg] = [CHIPS[n as usize % CHIPS.len()], 0xffffff];
-        let url = format!("https://placehold.co/600x400/{bg:06x}/{fg:06x}/png?text=Poster+{n}");
+        let url = format!("https://placehold.co/600x400/{bg:06x}/{fg:06x}/png?text={n}");
         future_builder(
             n,
             move |_| async move { fetch(url).await.unwrap_or_else(|e| Err(e.to_string())) },
@@ -594,8 +640,8 @@ fn gallery(ov: Handle<Overlays>) -> Element {
                     }
                     other => {
                         let msg = match other {
-                            Some(Err(e)) => e.as_str(),
-                            _ => "Loading…",
+                            Some(Err(e)) => tr!("load-failed", error = e.as_str()),
+                            _ => tr!("loading"),
                         };
                         let mut tile = container(text(msg).size(14.0).color(Role::Muted))
                             .bg(Role::Track)
@@ -613,7 +659,7 @@ fn gallery(ov: Handle<Overlays>) -> Element {
         .into()
     });
     column([
-        text("Tap a photo to see the hero animation: it flies from its tile to the middle, and back when you tap outside it.")
+        text(tr!("images-intro"))
             .size(15.0)
             .color(Role::Muted)
             .into(),
@@ -890,32 +936,38 @@ struct Settings {
 fn controls() -> Element {
     stateful(|s: &Settings, h| {
         let buttons = row([
-            button(text("Primary"))
+            button(text(tr!("button-primary")))
                 .on_click(h.with(|ui| ui.clicks += 1))
                 .into(),
-            button(text("Flat"))
+            button(text(tr!("button-flat")))
                 .flat()
                 .color(Role::Track)
                 .on_click(h.with(|ui| ui.clicks += 1))
                 .into(),
-            button(text("Delete"))
+            button(text(tr!("delete")))
                 .color(Role::Danger)
                 .on_click(h.with(|ui| ui.clicks += 1))
                 .into(),
-            button(text("Disabled")).enabled(false).into(),
+            button(text(tr!("button-disabled"))).enabled(false).into(),
             CLOSE.with(|c| {
                 tooltip(
                     icon_button(c).on_click(h.with(|ui| ui.clicks = 0)),
-                    "Resets the count",
+                    tr!("reset-count"),
                 )
                 .into()
             }),
-            text(format!("{} clicks", s.clicks)).into(),
+            text(tr!("clicks", n = s.clicks)).into(),
         ])
         .wrap()
         .gap(12.0)
         .align(AlignItems::CENTER);
-        let choices = ["All", "Unread", "Starred"].into_iter().enumerate();
+        let choices = [
+            tr!("filter-all"),
+            tr!("filter-unread"),
+            tr!("filter-starred"),
+        ]
+        .into_iter()
+        .enumerate();
         let choices = choices.map(|(i, l)| {
             choice_chip(l, s.chip == i)
                 .on_click(h.with(move |ui| ui.chip = i))
@@ -924,9 +976,9 @@ fn controls() -> Element {
         let chips = column([
             row(choices).gap(8.0).into(),
             row([
-                chip("Label").into(),
+                chip(tr!("label")).into(),
                 CLOSE.with(|c| icon(c).size(16.0).color(Role::Muted).into()),
-                badge(button(text("Inbox")).color(Role::Track), "3").into(),
+                badge(button(text(tr!("inbox"))).color(Role::Track), "3").into(),
             ])
             .gap(12.0)
             .align(AlignItems::CENTER)
@@ -935,16 +987,14 @@ fn controls() -> Element {
         .gap(12.0);
         let switches = column([
             row([
-                text("Wi-Fi").into(),
+                text(tr!("wifi")).into(),
                 spacer().grow(1.0).into(),
-                toggle(s.wifi)
-                    .on_change(h.set(|ui, v| ui.wifi = v))
-                    .into(),
+                toggle(s.wifi).on_change(h.set(|ui, v| ui.wifi = v)).into(),
             ])
             .align(AlignItems::CENTER)
             .into(),
             row([
-                text("Gift wrap").into(),
+                text(tr!("gift-wrap")).into(),
                 spacer().grow(1.0).into(),
                 checkbox(s.gift)
                     .on_change(h.set(|ui, v| ui.gift = v))
@@ -953,7 +1003,9 @@ fn controls() -> Element {
             .align(AlignItems::CENTER)
             .into(),
             row([
-                text(format!("Volume {:.0}", s.volume)).width(100.0).into(),
+                text(tr!("volume", n = (s.volume.round() as u32)))
+                    .width(128.0)
+                    .into(),
                 slider(s.volume, 0.0..=100.0)
                     .on_change(h.set(|ui, v| ui.volume = v))
                     .grow(1.0)
@@ -974,7 +1026,7 @@ fn controls() -> Element {
             .into(),
             row([
                 wait_bar().grow(1.0).into(),
-                wait_text("Loading…").into(),
+                wait_text(tr!("loading")).into(),
                 spinner().into(),
             ])
             .gap(16.0)
@@ -982,19 +1034,24 @@ fn controls() -> Element {
             .into(),
         ])
         .gap(14.0);
-        let sizes = ["Small", "Medium", "Large"].into_iter().enumerate();
-        let sizes = column(sizes.map(|(i, l)| {
+        let sizes = column(sizes().into_iter().enumerate().map(|(i, l)| {
             radio(s.size == i, text(l))
                 .on_select(h.with(move |ui| ui.size = i))
                 .into()
         }));
         let pickers = row([
-            segmented(["Day", "Week", "Month"], s.range)
-                .on_change(h.set(|ui, v| ui.range = v))
-                .into(),
-            dropdown(["Apple", "Pear", "Plum"], s.fruit)
-                .on_change(h.set(|ui, v| ui.fruit = v))
-                .into(),
+            segmented(
+                [tr!("range-day"), tr!("range-week"), tr!("range-month")],
+                s.range,
+            )
+            .on_change(h.set(|ui, v| ui.range = v))
+            .into(),
+            dropdown(
+                [tr!("fruit-apple"), tr!("fruit-pear"), tr!("fruit-plum")],
+                s.fruit,
+            )
+            .on_change(h.set(|ui, v| ui.fruit = v))
+            .into(),
         ])
         .wrap()
         .gap(12.0)
@@ -1005,26 +1062,58 @@ fn controls() -> Element {
                 .on_change(h.set(|ui, v| ui.players = v))
                 .width(96.0)
                 .into(),
-            text(format!("{} players, 16 at most", s.players)).into(),
+            text(tr!("players", n = (s.players as u32))).into(),
         ])
         .gap(12.0)
         .align(AlignItems::CENTER);
         column([
-            text("Tab and Shift+Tab move the focus, Enter or Space presses, arrows change sliders and segments.")
+            text(tr!("controls-intro"))
                 .size(15.0)
                 .color(Role::Muted)
                 .into(),
-            section("Buttons", panel(buttons.into())),
-            section("Chips, icon and badge", panel(chips.into())),
-            section("Toggle, checkbox and slider", panel(switches.into())),
-            section("Progress (follows the volume)", panel(bars.into())),
-            section("Radio buttons", panel(sizes.into())),
-            section("Segmented and dropdown", panel(pickers.into())),
-            section("Number input", panel(number.into())),
+            section(&tr!("buttons"), panel(buttons.into())),
+            section(&tr!("chips-section"), panel(chips.into())),
+            section(&tr!("switches-section"), panel(switches.into())),
+            section(&tr!("progress-section"), panel(bars.into())),
+            section(&tr!("radio-section"), panel(sizes.into())),
+            section(&tr!("pickers-section"), panel(pickers.into())),
+            section(&tr!("number-section"), panel(number.into())),
         ])
         .gap(16.0)
     })
     .into()
+}
+
+/// Like `Overlays::confirm`, whose Cancel is always in English.
+fn confirm_delete(ov: Handle<Overlays>, me: Shown) -> Overlay {
+    let buttons = row([
+        button(text(tr!("cancel")).color(Role::Ink))
+            .color(Role::Surface)
+            .flat()
+            .on_click(move |cx| me.close(cx))
+            .into(),
+        button(text(tr!("delete")))
+            .color(Role::Danger)
+            .flat()
+            .on_click(move |cx| {
+                me.close(cx);
+                ov.show(cx, |_| snackbar(tr!("deleted")));
+            })
+            .into(),
+    ])
+    .gap(8.0)
+    .justify(JustifyContent::FLEX_END);
+    dialog(
+        column([
+            text(tr!("delete-title")).size(20.0).into(),
+            text(tr!("delete-body"))
+                .size(14.0)
+                .color(Role::Muted)
+                .into(),
+            buttons.into(),
+        ])
+        .gap(12.0),
+    )
 }
 
 /// What opens over the page.
@@ -1032,7 +1121,7 @@ fn popups(ov: Handle<Overlays>) -> Element {
     fn body(title: &str, me: Shown) -> Element {
         column([
             text(title).size(20.0).into(),
-            button(text("Close"))
+            button(text(tr!("close")))
                 .on_click(move |cx| me.close(cx))
                 .into(),
         ])
@@ -1046,29 +1135,30 @@ fn popups(ov: Handle<Overlays>) -> Element {
             .into()
     };
     let panels = row([
-        open("Dialog", |me| dialog(body("A dialog", me))),
-        open("Drawer", |me| drawer(body("A drawer", me)).into()),
-        open("Bottom sheet", |me| {
-            bottom_sheet(body("A bottom sheet", me))
+        open(&tr!("dialog"), |me| dialog(body(&tr!("dialog-title"), me))),
+        open(&tr!("drawer"), |me| {
+            drawer(body(&tr!("drawer-title"), me)).into()
         }),
-        button(text("Delete…"))
+        open(&tr!("bottom-sheet"), |me| {
+            bottom_sheet(body(&tr!("bottom-sheet-title"), me))
+        }),
+        button(text(tr!("delete-more")))
             .color(Role::Danger)
             .on_click(move |cx| {
-                let done = move |cx: &mut EventCx| ov.show(cx, |_| snackbar("Deleted"));
-                ov.confirm(cx, "Delete it?", "This can't be undone.", "Delete", done);
+                ov.show(cx, move |me| confirm_delete(ov, me));
             })
             .into(),
     ])
     .wrap()
     .gap(8.0);
     let messages = row([
-        open("Snackbar", |_| snackbar("Saved")),
-        open("With an action", |_| {
-            snackbar_action("Archived", "Undo", |_| {})
+        open(&tr!("snackbar"), |_| snackbar(tr!("saved"))),
+        open(&tr!("snackbar-action"), |_| {
+            snackbar_action(tr!("archived"), tr!("undo"), |_| {})
         }),
         tooltip(
-            button(text("Hover me")).color(Role::Track),
-            "A tooltip, for a mouse",
+            button(text(tr!("hover-me"))).color(Role::Track),
+            tr!("tooltip"),
         )
         .into(),
     ])
@@ -1076,14 +1166,14 @@ fn popups(ov: Handle<Overlays>) -> Element {
     .gap(8.0);
     let side = stateful(|&shown: &bool, h| {
         let details = column([
-            text("Details").size(20.0).into(),
-            button(text("Close"))
+            text(tr!("details")).size(20.0).into(),
+            button(text(tr!("close")))
                 .on_click(h.with(|open| *open = false))
                 .into(),
         ])
         .gap(12.0);
         column([
-            button(text("Side panel"))
+            button(text(tr!("side-panel")))
                 .color(Role::Track)
                 .on_click(h.with(|open| *open = !*open))
                 .into(),
@@ -1094,9 +1184,9 @@ fn popups(ov: Handle<Overlays>) -> Element {
         .height(180.0)
     });
     column([
-        section("Over the window", panel(panels.into())),
-        section("Messages", panel(messages.into())),
-        section("Over a part of the page", panel(side.into())),
+        section(&tr!("over-window"), panel(panels.into())),
+        section(&tr!("messages"), panel(messages.into())),
+        section(&tr!("over-part"), panel(side.into())),
     ])
     .gap(16.0)
     .into()
@@ -1115,14 +1205,9 @@ fn panel(body: Element) -> Element {
 /// Expanded/collapsed is ephemeral UI state, so it stays local to the card.
 fn card(n: u32, root: Handle<Screen>) -> Element {
     stateful(move |&open: &bool, h| {
-        let mut body = vec![text(format!("Card {n}")).size(18.0).into()];
+        let mut body = vec![text(tr!("card", n = n)).size(18.0).into()];
         if open {
-            body.push(
-                text("Rounded box SDF with border and soft shadow. This text lives in local widget state, toggled without an app message.")
-                    .size(14.0)
-                    .color(Role::Muted)
-                    .into(),
-            );
+            body.push(text(tr!("card-text")).size(14.0).color(Role::Muted).into());
         }
         row([
             container(text(n.to_string()).size(20.0).color(Role::OnAccent))
@@ -1135,7 +1220,7 @@ fn card(n: u32, root: Handle<Screen>) -> Element {
                 .justify(JustifyContent::CENTER)
                 .into(),
             column(body).gap(4.0).grow(1.0).shrink(1.0).into(),
-            button(text(if open { "less" } else { "more" }).size(14.0))
+            button(text(if open { tr!("less") } else { tr!("more") }).size(14.0))
                 .on_click(h.with(|ui| *ui = !*ui))
                 .color(Role::Track)
                 .into(),
@@ -1201,46 +1286,69 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "needs a GPU; writes target/demo-*.png for eyeballing"]
-    fn snapshot() {
-        for (tab, name) in PAGES.iter().enumerate() {
-            for (dark, look) in [(false, "light"), (true, "dark")] {
-                let demo = Demo {
-                    dark: Rc::new(Cell::new(dark)),
-                    tab,
-                    ..Demo::default()
-                };
-                let img = shot(demo, (412.0, 950.0), 2.0);
-                let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../target");
-                save(img, &format!("{dir}/demo-{name}-{look}.png"));
-            }
+    fn the_picker_switches_language_and_direction() {
+        let mut b = Bench::new(Demo::default(), (800.0, 600.0));
+        // The header mirrors with Arabic, so the picker is then at the left.
+        for (field, option, language) in [((583.0, 40.0), 208.0, 3), ((214.0, 40.0), 128.0, 1)] {
+            b.tap(field.0, field.1);
+            b.advance(Duration::from_secs(1));
+            b.tap(field.0, option);
+            b.advance(Duration::from_secs(1));
+            // What the view last asked for; `b.update` would rebuild it here.
+            assert_eq!(i18n::current().id, LANGUAGES[language].id);
+        }
+        assert_eq!(tr!("dark-mode"), "Dunkel");
+    }
+
+    fn demo(tab: usize, dark: bool, language: usize) -> Demo {
+        Demo {
+            look: Store::new(Look { dark, language }),
+            tab,
+            ..Demo::default()
         }
     }
 
+    const TARGET: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../target");
+
     #[test]
-    #[ignore = "needs a GPU; writes target/rtl-*.png for eyeballing"]
-    fn mirrored() {
-        for (tab, name) in PAGES.iter().enumerate().take(5) {
-            let demo = Demo {
-                tab,
-                direction: Direction::Rtl,
-                ..Demo::default()
-            };
-            let img = shot(demo, (600.0, 950.0), 1.0);
-            let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../target");
-            save(img, &format!("{dir}/rtl-{name}.png"));
+    #[ignore = "needs a GPU; writes target/demo-*.png for eyeballing"]
+    fn snapshot() {
+        let names = [
+            "basics", "controls", "overlays", "motion", "cards", "async", "images",
+        ];
+        for (tab, name) in names.into_iter().enumerate() {
+            for (i, l) in LANGUAGES.iter().enumerate() {
+                let img = shot(demo(tab, false, i), (412.0, 950.0), 2.0);
+                save(img, &format!("{TARGET}/demo-{name}-{}.png", l.id));
+            }
+            let img = shot(demo(tab, true, 0), (412.0, 950.0), 2.0);
+            save(img, &format!("{TARGET}/demo-{name}-dark.png"));
         }
-        let demo = Demo {
-            tab: 4,
-            direction: Direction::Rtl,
-            ..Demo::default()
-        };
-        let mut b = Bench::new(demo, (600.0, 500.0));
-        // The Tree segment, now leftmost.
-        b.tap(100.0, 149.0);
+        // Switching while it runs shows the same as starting in that language.
+        let mut b = Bench::new(demo(0, false, 0), (800.0, 600.0));
+        b.tap(583.0, 40.0);
         b.advance(Duration::from_secs(1));
-        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../target");
-        save(b.shot(1.0), &format!("{dir}/rtl-Tree.png"));
+        b.tap(583.0, 208.0);
+        b.advance(Duration::from_secs(2));
+        let (switched, fresh) = (b.shot(1.0), shot(demo(0, false, 3), (800.0, 600.0), 1.0));
+        let same = switched.rgba == fresh.rgba;
+        save(switched, &format!("{TARGET}/demo-switched.png"));
+        assert!(same, "see target/demo-switched.png");
+        // Opened: the picker, a drawer, the delete dialog and the tree, mirrored.
+        let taps = [
+            ("picker", 0, (214.0, 40.0)),
+            ("drawer", 2, (239.0, 195.0)),
+            ("dialog", 2, (332.0, 243.0)),
+            ("tree", 4, (87.0, 156.0)),
+            ("job", 5, (200.0, 181.0)),
+        ];
+        for (name, tab, at) in taps {
+            let mut b = Bench::new(demo(tab, false, 3), (412.0, 500.0));
+            b.advance(Duration::from_secs(1));
+            b.tap(at.0, at.1);
+            b.advance(Duration::from_secs(1));
+            save(b.shot(1.0), &format!("{TARGET}/demo-open-{name}.png"));
+        }
     }
 
     /// `app` once its builders have resolved and animations come to rest.

@@ -9,8 +9,8 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
   comma.
 - `fullscreen()`: whether the window is fullscreen now, also when the window
   manager changed it.
-- A Localization section in `docs/apps.md`, and a demo tab that switches
-  between four languages with Fluent.
+- A Localization section in `docs/apps.md`, and the demo in English, German,
+  Spanish and Arabic, switched in its header.
 - Experimental right-to-left interfaces: `provide(Direction::Rtl, page)`
   mirrors layout, widgets and their input below it, and mixed text is ordered
   by the Unicode bidirectional algorithm. `Icon::directional` and

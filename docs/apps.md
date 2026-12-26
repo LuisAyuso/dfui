@@ -177,8 +177,9 @@ Widgets take roles (`Role::Accent`, `Role::Muted`, ...) or plain colors.
 
 ## Localization
 
-dfui has no built-in texts and takes any string, so translate with whichever
-crate you like; no dfui crate is needed. [`i18n-embed`](https://docs.rs/i18n-embed)
+dfui takes any string and has one text of its own, the Cancel of
+`Overlays::confirm` (build a `dialog` for other languages), so translate with
+whichever crate you like; no dfui crate is needed. [`i18n-embed`](https://docs.rs/i18n-embed)
 with [`i18n-embed-fl`](https://docs.rs/i18n-embed-fl) works well: messages and
 plurals in [Fluent](https://projectfluent.org) files, a compile error for an
 unknown message, and the fallback language for one not yet translated.
@@ -246,9 +247,9 @@ text(fl!(m.tr, "stops", n = 3))
   that draws its own sides asks `cx.direction()`. Experimental: the caret is
   off in right-to-left typed text.
 
-The demo's Localization tab is a working example with four languages, one
-of them right to left:
-`demo/src/localization.rs`, `demo/i18n.toml` and `demo/i18n/`.
+The demo is a working example: every text in four languages, one of them
+right to left, picked in its header. See `demo/src/i18n.rs`, `demo/i18n.toml`
+and `demo/i18n/`.
 
 ## Testing
 

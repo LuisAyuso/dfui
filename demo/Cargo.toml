@@ -10,7 +10,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 dfui = { path = ".." }
 futures-channel = "0.3"
-# The Localization tab's translations.
+# The translations.
 i18n-embed = { version = "0.16", features = ["fluent-system"] }
 i18n-embed-fl = "0.10"
 # Debug builds would read the files from disk, which a phone doesn't have.

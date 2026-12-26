@@ -65,6 +65,7 @@ Each hit by an app and decided on 2026-12-22; keep each additive.
 - [ ] Fallback chains beyond the default font (emoji, CJK), system fonts.
 - [ ] Line breaking beyond spaces (long words/URLs; Chinese, Japanese and Thai
       have no spaces to break at).
+- [ ] `Overlays::confirm` says "Cancel" in English only; let an app set it.
 - [x] Mirrored layouts for right-to-left languages: `provide(Direction::Rtl, ..)`.
 - [ ] Adaptive cubic→quadratic split for CFF fonts (fixed 4-way split today).
 - [ ] Test with variable fonts / overlapping contours.
