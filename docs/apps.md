@@ -243,9 +243,10 @@ text(fl!(m.tr, "stops", n = 3))
   turns a part back, e.g. a video player's controls. Mixed text is ordered by
   the Unicode bidirectional algorithm in any direction. Sliders, tabs,
   drawers and sideways scrolls turn around too, with their drags and arrow
-  keys. An icon that points along the text needs `.directional()`; a widget
-  that draws its own sides asks `cx.direction()`. Experimental: the caret is
-  off in right-to-left typed text.
+  keys. In text fields the caret, clicks, selections and Left and Right go by
+  what is seen, also where both directions meet. An icon that points along the
+  text needs `.directional()`; a widget that draws its own sides asks
+  `cx.direction()`.
 
 The demo is a working example: every text in four languages, one of them
 right to left, picked in its header. See `demo/src/i18n.rs`, `demo/i18n.toml`

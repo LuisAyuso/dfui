@@ -1334,6 +1334,20 @@ mod tests {
         let same = switched.rgba == fresh.rgba;
         save(switched, &format!("{TARGET}/demo-switched.png"));
         assert!(same, "see target/demo-switched.png");
+        // The caret and a selection in text of both directions.
+        for (i, l) in [(0, "en"), (3, "ar")] {
+            let mut b = Bench::new(demo(0, false, i), (412.0, 300.0));
+            b.tap(200.0, 181.0);
+            b.type_text("مرحبا dfui 12 سلام");
+            save(b.shot(2.0), &format!("{TARGET}/demo-caret-{l}.png"));
+            let from = if i == 0 { 60.0 } else { 375.0 };
+            b.drag(
+                (from, 181.0),
+                (from + if i == 0 { 90.0 } else { -90.0 }, 181.0),
+                Duration::from_millis(200),
+            );
+            save(b.shot(2.0), &format!("{TARGET}/demo-selection-{l}.png"));
+        }
         // Opened: the picker, a drawer, the delete dialog and the tree, mirrored.
         let taps = [
             ("picker", 0, (214.0, 40.0)),

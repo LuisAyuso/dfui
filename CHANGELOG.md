@@ -13,7 +13,8 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
   Spanish and Arabic, switched in its header.
 - Experimental right-to-left interfaces: `provide(Direction::Rtl, page)`
   mirrors layout, widgets and their input below it, and mixed text is ordered
-  by the Unicode bidirectional algorithm. `Icon::directional` and
+  by the Unicode bidirectional algorithm, text fields and their caret
+  included. `Icon::directional` and
   `Shape::mirrored` turn arrows around; `direction()` on `PaintCx`, `EventCx`
   and `Text` tells a widget which way it reads.
 

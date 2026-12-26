@@ -4,6 +4,7 @@
 #![recursion_limit = "256"]
 
 pub mod anim;
+mod caret;
 mod hero;
 pub mod icons;
 mod idmap;

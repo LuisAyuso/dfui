@@ -3359,3 +3359,51 @@ fn drawers_and_side_panels_swap_edges_right_to_left() {
     b.advance(Duration::from_secs(2));
     assert_eq!((find(&b, 80.0), find(&b, 60.0)), (320.0, 0.0));
 }
+
+struct RtlField;
+
+impl App for RtlField {
+    fn view(&self) -> Element {
+        provide(taffy::Direction::Rtl, Field.view()).into()
+    }
+}
+
+#[test]
+fn typing_arabic_moves_the_caret_left_and_arrows_go_as_seen() {
+    let mut rt = Runtime::new(RtlField);
+    rt.viewport = (200.0, 200.0);
+    rt.relayout();
+    fn caret(rt: &mut Runtime<RtlField>) -> f32 {
+        rt.scene(&mut false);
+        rt.ime_area.expect("the focused field reports its caret").x
+    }
+    fn value(rt: &mut Runtime<RtlField>) -> String {
+        rt.dispatch(Event::Key(Key::SelectAll));
+        rt.dispatch(Event::Key(Key::Copy));
+        rt.clipboard.get().unwrap()
+    }
+    let tap = |rt: &mut Runtime<RtlField>, x: f32| {
+        rt.dispatch(Event::PointerDown { x, y: 10.0 });
+        rt.dispatch(Event::PointerUp { x, y: 10.0 });
+    };
+    tap(&mut rt, 10.0);
+    let empty = caret(&mut rt);
+    assert_eq!(empty, 186.0, "at the right edge, inside the padding");
+    rt.dispatch(Event::Text("سلام".into()));
+    let typed = caret(&mut rt);
+    assert!(typed < empty - 20.0, "after the last letter, at its left");
+    rt.dispatch(Event::Key(Key::Left));
+    assert_eq!(caret(&mut rt), typed, "nothing further left");
+    rt.dispatch(Event::Key(Key::Right));
+    assert!(caret(&mut rt) > typed);
+    rt.dispatch(Event::Key(Key::Backspace));
+    assert_eq!(value(&mut rt), "سلم", "the letter before the caret");
+    // A tap at the right of the text is its start.
+    tap(&mut rt, 185.0);
+    rt.dispatch(Event::Text("א".into()));
+    assert_eq!(value(&mut rt), "אسلم");
+    // Left after selecting all goes to the end, which is the left one.
+    rt.dispatch(Event::Key(Key::Left));
+    rt.dispatch(Event::Text("!".into()));
+    assert_eq!(value(&mut rt), "אسلم!");
+}

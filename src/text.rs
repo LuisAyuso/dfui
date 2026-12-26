@@ -290,6 +290,15 @@ pub(crate) fn has_rtl(s: &str) -> bool {
         })
 }
 
+/// Where a char of an unwrapped line is, and its `order` from the left.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct CharBox {
+    pub left: f32,
+    pub right: f32,
+    pub rtl: bool,
+    pub order: usize,
+}
+
 /// Part of a word at one embedding level, or, without glyphs, a space.
 struct Piece {
     /// The word's bytes in the whole string; empty for a space.
@@ -297,6 +306,21 @@ struct Piece {
     level: Level,
     shaped: Option<Rc<ShapedWord>>,
     width: f32,
+}
+
+/// The level piece `i` of a line is placed by: spaces at the line's end go by
+/// the paragraph's direction.
+fn seen_level(line: &[Piece], para: Level, i: usize) -> Level {
+    match line[i..].iter().any(|p| p.shaped.is_some()) {
+        true => line[i].level,
+        false => para,
+    }
+}
+
+/// The pieces of a line in the order they are seen, left to right.
+fn visual(line: &[Piece], para: Level) -> Vec<usize> {
+    let levels: Vec<Level> = (0..line.len()).map(|i| seen_level(line, para, i)).collect();
+    ParagraphBidiInfo::reorder_visual(&levels)
 }
 
 /// Painted frames a shape survives without being drawn.
@@ -335,6 +359,11 @@ impl Text {
         self.use_fonts(fonts);
     }
 
+    #[cfg(test)]
+    pub(crate) fn set_rtl(&self, rtl: bool) {
+        self.rtl.set(rtl);
+    }
+
     /// Which way the interface of the widget being measured, painted or sent
     /// an event reads.
     pub fn direction(&self) -> Direction {
@@ -356,12 +385,6 @@ impl Text {
     /// [`mirror`](Self::mirror) for a point, e.g. the pointer's.
     pub(crate) fn mirror_x(&self, within: Rect, x: f32) -> f32 {
         self.mirror(within, Rect::new(x, 0.0, 0.0, 0.0)).x
-    }
-
-    /// Lays out what follows as in a left-to-right interface, up to the next
-    /// widget: for typed text, whose caret counts from the left.
-    pub(crate) fn read_from_left(&self) {
-        self.rtl.set(false);
     }
 
     fn use_fonts(&self, f: Fonts) {
@@ -753,6 +776,144 @@ impl Text {
         }
     }
 
+    /// The direction of a paragraph and the embedding level of each byte.
+    fn levels(&self, text: &str) -> (Level, Vec<Level>) {
+        let base = match self.rtl.get() {
+            true => Level::rtl(),
+            false => Level::ltr(),
+        };
+        let para = match unicode_bidi::get_base_direction(text) {
+            unicode_bidi::Direction::Ltr => Level::ltr(),
+            unicode_bidi::Direction::Rtl => Level::rtl(),
+            // A number keeps its sign in front and its groups in order.
+            // Letters may still be there, isolated as Fluent does with values.
+            _ if text.contains(char::is_numeric) && !text.contains(char::is_alphabetic) => {
+                Level::ltr()
+            }
+            unicode_bidi::Direction::Mixed => base,
+        };
+        (para, ParagraphBidiInfo::new(text, Some(para)).levels)
+    }
+
+    /// `word`, at byte `at` of the whole string, cut where its level changes.
+    fn pieces(
+        &self,
+        face: FaceId,
+        size: f32,
+        word: &str,
+        at: usize,
+        levels: &[Level],
+    ) -> Vec<Piece> {
+        let mut pieces = Vec::new();
+        let mut start = 0;
+        for (b, _) in word.char_indices().skip(1).chain([(word.len(), ' ')]) {
+            if b > start && (b == word.len() || levels[b] != levels[start]) {
+                let level = levels[start];
+                let w = self.shaped(face, &word[start..b], Some(level.is_rtl()));
+                pieces.push(Piece {
+                    word: at..at + word.len(),
+                    level,
+                    width: w.advance * size,
+                    shaped: Some(w),
+                });
+                start = b;
+            }
+        }
+        pieces
+    }
+
+    /// Where [`layout`](Self::layout) puts each char of `s`, unwrapped, and
+    /// the width they are placed in. A cluster's width is split evenly among
+    /// its chars, so carets land inside ligatures.
+    pub(crate) fn char_boxes(&self, s: &str, font: Font, size: f32) -> (Vec<CharBox>, f32) {
+        let face = self.face_id(font);
+        let space = self.space(face, size);
+        let mut pieces: Vec<Piece> = Vec::new();
+        let bidi = self.rtl.get() || has_rtl(s);
+        let (para, levels) = match bidi {
+            true => self.levels(s),
+            false => (Level::ltr(), Vec::new()),
+        };
+        let mut at = 0;
+        for (i, word) in s.split(' ').enumerate() {
+            if i > 0 {
+                pieces.push(Piece {
+                    word: at..at,
+                    level: levels.get(at - 1).copied().unwrap_or(para),
+                    shaped: None,
+                    width: space,
+                });
+            }
+            if bidi {
+                pieces.append(&mut self.pieces(face, size, word, at, &levels[at..]));
+            } else if !word.is_empty() {
+                let w = self.shaped(face, word, None);
+                pieces.push(Piece {
+                    word: at..at + word.len(),
+                    level: para,
+                    width: w.advance * size,
+                    shaped: Some(w),
+                });
+            }
+            at += word.len() + 1;
+        }
+        // Index of each piece's first char.
+        let mut starts = Vec::with_capacity(pieces.len());
+        let mut n = 0;
+        for p in &pieces {
+            starts.push(n);
+            n += p.shaped.as_ref().map_or(1, |w| w.text.chars().count());
+        }
+        let mut out = vec![CharBox::default(); n];
+        let mut order = 0;
+        let width: f32 = pieces.iter().map(|p| p.width).sum();
+        let (mut x, width) = match self.rtl.get() {
+            true => (width.ceil() - width, width.ceil()),
+            false => (0.0, width),
+        };
+        for i in visual(&pieces, para) {
+            let p = &pieces[i];
+            let rtl = seen_level(&pieces, para, i).is_rtl();
+            let Some(w) = &p.shaped else {
+                out[starts[i]] = CharBox {
+                    left: x,
+                    right: x + p.width,
+                    rtl,
+                    order,
+                };
+                order += 1;
+                x += p.width;
+                continue;
+            };
+            let mut bytes: Vec<usize> = w.clusters.iter().map(|c| c.0).collect();
+            bytes.sort_unstable();
+            for (k, &(b, cx)) in w.clusters.iter().enumerate() {
+                let end = bytes.partition_point(|&o| o <= b);
+                let end = bytes.get(end).copied().unwrap_or(w.text.len());
+                let next = w.clusters.get(k + 1).map_or(p.width, |c| c.1 * size);
+                let (left, right) = (x + cx * size, x + next);
+                let first = starts[i] + w.text[..b].chars().count();
+                let n = w.text[b..end].chars().count();
+                let edge = |j: usize| match j == n {
+                    true => right,
+                    false => left + (right - left) * j as f32 / n as f32,
+                };
+                for j in 0..n {
+                    let char = if rtl { n - 1 - j } else { j };
+                    out[first + char] = CharBox {
+                        left: edge(j),
+                        right: edge(j + 1),
+                        rtl,
+                        order,
+                    };
+                    order += 1;
+                }
+            }
+            x += p.width;
+        }
+        (out, width)
+    }
+
     /// [`shape`](Self::shape) for text with a right-to-left part or place:
     /// breaks lines in reading order, then puts each line's pieces in the
     /// order they are seen.
@@ -767,10 +928,6 @@ impl Text {
         let ((ascent, lh), size) = (self.line(face, style), style.size);
         let space = self.space(face, size);
         let max = max_width.unwrap_or(f32::INFINITY);
-        let base = match self.rtl.get() {
-            true => Level::rtl(),
-            false => Level::ltr(),
-        };
         struct Line {
             pieces: Vec<Piece>,
             para: Level,
@@ -780,17 +937,7 @@ impl Text {
         let mut lines: Vec<Line> = Vec::new();
         let mut at = 0;
         for text in s.split('\n') {
-            let para = match unicode_bidi::get_base_direction(text) {
-                unicode_bidi::Direction::Ltr => Level::ltr(),
-                unicode_bidi::Direction::Rtl => Level::rtl(),
-                // A number keeps its sign in front and its groups in order.
-                // Letters may still be there, isolated as Fluent does with values.
-                _ if text.contains(char::is_numeric) && !text.contains(char::is_alphabetic) => {
-                    Level::ltr()
-                }
-                unicode_bidi::Direction::Mixed => base,
-            };
-            let levels = ParagraphBidiInfo::new(text, Some(para)).levels;
+            let (para, levels) = self.levels(text);
             let (first, mut wrapped) = (at, false);
             let line = |at: usize| Line {
                 pieces: Vec::new(),
@@ -801,21 +948,7 @@ impl Text {
             let mut l = line(at);
             for (i, word) in text.split(' ').enumerate() {
                 let from = at - first;
-                let mut pieces = Vec::new();
-                let mut start = 0;
-                for (b, _) in word.char_indices().skip(1).chain([(word.len(), ' ')]) {
-                    if b > start && (b == word.len() || levels[from + b] != levels[from + start]) {
-                        let level = levels[from + start];
-                        let w = self.shaped(face, &word[start..b], Some(level.is_rtl()));
-                        pieces.push(Piece {
-                            word: at..at + word.len(),
-                            level,
-                            width: w.advance * size,
-                            shaped: Some(w),
-                        });
-                        start = b;
-                    }
-                }
+                let mut pieces = self.pieces(face, size, word, at, &levels[from..]);
                 let ww: f32 = pieces.iter().map(|p| p.width).sum();
                 if l.width > 0.0 && l.width + space + ww > max {
                     lines.push(std::mem::replace(&mut l, line(at)));
@@ -846,23 +979,12 @@ impl Text {
         let mut glyphs = Vec::new();
         let mut y = ascent;
         for (n, l) in lines.iter().enumerate() {
-            // Spaces at the end of a line go by the paragraph's direction.
-            let text = l.pieces.iter().rposition(|p| p.shaped.is_some());
-            let levels: Vec<Level> = (l.pieces.iter().enumerate())
-                .map(|(i, p)| {
-                    if text.is_some_and(|t| i <= t) {
-                        p.level
-                    } else {
-                        l.para
-                    }
-                })
-                .collect();
-            let mut x = match base.is_rtl() {
+            let mut x = match self.rtl.get() {
                 true => width - l.width,
                 false => 0.0,
             };
             let mut words: Vec<TextWord> = Vec::new();
-            for i in ParagraphBidiInfo::reorder_visual(&levels) {
+            for i in visual(&l.pieces, l.para) {
                 let p = &l.pieces[i];
                 if let Some(w) = &p.shaped {
                     glyphs.extend(w.glyphs.iter().map(|g| PositionedGlyph {

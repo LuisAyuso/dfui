@@ -9,6 +9,7 @@ use unicode_segmentation::UnicodeSegmentation;
 use web_time::Instant;
 
 use super::Styled;
+use crate::caret::{CaretLine, Spot};
 use crate::render::Rect;
 use crate::text::{Font, Text};
 use crate::theme::{Ink, Role};
@@ -24,6 +25,8 @@ use super::button::Handler;
 #[derive(Default)]
 struct Caret {
     pos: usize,
+    /// Shown before the next char, not after the last; see [`Spot`].
+    lead: bool,
     anchor: usize,
     dragging: bool,
     /// Start of the blink cycle: the next paint after the caret last moved.
@@ -179,15 +182,8 @@ impl TextInput {
         )
     }
 
-    /// Caret stops in `shown` and the horizontal shift that keeps the caret in view.
-    fn stops(&self, text: &Text, shown: &str, caret: usize, width: f32) -> (Vec<f32>, f32) {
-        let stops = text.caret_stops(shown, self.font, text.px(self.size));
-        let mut shift = (stops[caret] + 2.0 - width).max(0.0);
-        if text.direction().is_rtl() && shift == 0.0 {
-            // Short text keeps to the right edge.
-            shift = (stops[stops.len() - 1] + 2.0 - width).min(0.0);
-        }
-        (stops, shift)
+    fn line(&self, text: &Text, shown: &str) -> CaretLine {
+        CaretLine::new(text, shown, self.font, text.px(self.size))
     }
 
     /// Char indices where the caret may sit: grapheme cluster boundaries, so
@@ -207,21 +203,18 @@ impl TextInput {
         if c.seen != self.value {
             let end = *bounds.last().unwrap();
             (c.pos, c.anchor, c.seen) = (end, end, self.value.clone());
+            c.lead = false;
         }
         let snap = |i: usize| bounds.iter().copied().rfind(|&b| b <= i).unwrap_or(0);
         (c.pos, c.anchor) = (snap(c.pos), snap(c.anchor));
         (c.pos, c.anchor)
     }
 
-    /// Boundary nearest to `x`, with the field laid out for `caret`.
-    fn index_at(&self, text: &Text, r: Rect, caret: usize, x: f32) -> usize {
+    /// Spot nearest to `x`, with the field laid out for a caret at `spot`.
+    fn spot_at(&self, text: &Text, r: Rect, spot: Spot, x: f32) -> Spot {
         let c = self.content(r);
-        let (stops, shift) = self.stops(text, &self.shown(), caret, c.w);
-        let at = x - c.x + shift;
-        self.boundaries()
-            .into_iter()
-            .min_by(|&a, &b| (stops[a] - at).abs().total_cmp(&(stops[b] - at).abs()))
-            .unwrap_or(0)
+        let line = self.line(text, &self.shown());
+        line.at(x - c.x + line.shift(spot, c.w))
     }
 
     /// The word at char `at`, or ending there, as chars; empty between words.
@@ -312,7 +305,11 @@ impl Widget for TextInput {
         cx.fill_bordered(r, Rounding::Medium, cx.theme.surface, bw, bc);
 
         let c = self.content(r);
-        let (mut caret, anchor) = self.caret(cx.state.get::<Caret>());
+        let (caret, anchor) = self.caret(cx.state.get::<Caret>());
+        let mut spot = Spot {
+            pos: caret,
+            lead: cx.state.get::<Caret>().lead,
+        };
         let compose = std::mem::take(&mut cx.state.get::<Caret>().compose);
         let mut shown = self.shown();
         // A composition shows in place of the selection, underlined, the caret after it.
@@ -324,25 +321,28 @@ impl Widget for TextInput {
                 &shown[..byte(a)],
                 &shown[byte(b)..]
             ));
-            caret = a + compose.chars().count();
-            a..caret
+            spot = Spot {
+                pos: a + compose.chars().count(),
+                lead: false,
+            };
+            a..spot.pos
         });
         cx.state.get::<Caret>().compose = compose;
-        let (stops, shift) = self.stops(cx.text, &shown, caret, c.w);
+        let line = self.line(cx.text, &shown);
+        let shift = line.shift(spot, c.w);
         let h = cx.text.line_height(self.font, self.size);
         let y = c.y + ((c.h - h) / 2.0).max(0.0);
         cx.with_clip(c, |cx| {
             if let Some(k) = &composing {
-                let (a, b) = (stops[k.start], stops[k.end]);
-                cx.fill(
-                    Rect::new(c.x + a - shift, y + h - 2.0, b - a, 1.5),
-                    0.0,
-                    color,
-                );
+                for (a, b) in line.spans(k) {
+                    let under = Rect::new(c.x + a - shift, y + h - 2.0, b - a, 1.5);
+                    cx.fill(under, 0.0, color);
+                }
             } else if cx.focused && caret != anchor {
-                let (a, b) = (stops[caret.min(anchor)], stops[caret.max(anchor)]);
-                let sel = Rect::new(c.x + a - shift, y, b - a, h);
-                cx.fill(sel, 0.0, accent.alpha(0.25));
+                for (a, b) in line.spans(&(caret.min(anchor)..caret.max(anchor))) {
+                    let sel = Rect::new(c.x + a - shift, y, b - a, h);
+                    cx.fill(sel, 0.0, accent.alpha(0.25));
+                }
             }
             if shown.is_empty() {
                 let muted = cx.theme.muted;
@@ -355,16 +355,13 @@ impl Widget for TextInput {
                 };
                 cx.text(&self.placeholder, self.font, self.size, muted, None, (x, y));
             } else {
-                // ponytail: the caret still counts from the left, so it is off in
-                // Arabic or Hebrew text; needs visual caret stops.
-                cx.text.read_from_left();
                 cx.text(&shown, self.font, self.size, color, None, (c.x - shift, y));
             }
             if cx.focused {
                 let now = cx.now;
                 let start = *cx.state.get::<Caret>().blink.get_or_insert(now);
                 let phase = now.saturating_duration_since(start).as_millis() / BLINK.as_millis();
-                let bar = Rect::new(c.x + stops[caret] - shift, y, 1.5, h);
+                let bar = Rect::new(c.x + line.x(spot) - shift, y, 1.5, h);
                 cx.ime_area(bar);
                 if phase.is_multiple_of(2) {
                     cx.fill(bar, 0.0, accent);
@@ -389,16 +386,23 @@ impl Widget for TextInput {
             }
         }
         let (caret, anchor) = self.caret(cx.state.get::<Caret>());
+        let spot = Spot {
+            pos: caret,
+            lead: cx.state.get::<Caret>().lead,
+        };
         let sel = caret.min(anchor)..caret.max(anchor);
         let bounds = self.boundaries();
         let prev = bounds.iter().rfind(|&&b| b < caret).copied();
         let next = bounds.iter().find(|&&b| b > caret).copied();
-        let select = |cx: &mut EventCx, pos: usize, anchor: usize| {
+        let place = |cx: &mut EventCx, to: Spot, anchor: usize| {
             let c = cx.state.get::<Caret>();
-            (c.pos, c.anchor) = (pos, anchor);
+            (c.pos, c.lead, c.anchor) = (to.pos, to.lead, anchor);
             // Restart the blink, solid first, so the caret shows while typing.
             c.blink = None;
             cx.request_redraw();
+        };
+        let select = |cx: &mut EventCx, pos: usize, anchor: usize| {
+            place(cx, Spot { pos, lead: false }, anchor);
         };
         // Replaces `range` (chars) with `with` and puts the caret after it.
         let replace = |cx: &mut EventCx, range: Range<usize>, with: &str| {
@@ -428,9 +432,9 @@ impl Widget for TextInput {
                 cx.request_redraw();
             }
             Event::PointerDown { x, y } if cx.hit(*x, *y) => {
-                let at = self.index_at(cx.text, cx.rect, caret, *x);
-                let keep = if cx.shift { anchor } else { at };
-                select(cx, at, keep);
+                let at = self.spot_at(cx.text, cx.rect, spot, *x);
+                let keep = if cx.shift { anchor } else { at.pos };
+                place(cx, at, keep);
                 cx.state.get::<Caret>().dragging = true;
                 cx.focus(self.keyboard);
                 if editable && !cx.mouse {
@@ -445,30 +449,30 @@ impl Widget for TextInput {
                     return;
                 };
                 (c.press, c.dragging) = (None, false);
-                let at = self.index_at(cx.text, cx.rect, caret, x);
+                let at = self.spot_at(cx.text, cx.rect, spot, x);
                 let w = match self.is_password() {
                     true => 0..*bounds.last().unwrap(),
-                    false => self.word_at(at),
+                    false => self.word_at(at.pos),
                 };
                 select(cx, w.end, w.start);
                 cx.edit_menu((x, y), self.edits(&w));
             }
             Event::ContextMenu { x, y } if editable && cx.hit(*x, *y) => {
-                let at = self.index_at(cx.text, cx.rect, caret, *x);
+                let at = self.spot_at(cx.text, cx.rect, spot, *x);
                 // A click on the selection keeps it, to cut or copy.
-                let sel = if sel.contains(&at) || (!sel.is_empty() && at == sel.end) {
+                let sel = if sel.contains(&at.pos) || (!sel.is_empty() && at.pos == sel.end) {
                     sel
                 } else {
-                    select(cx, at, at);
-                    at..at
+                    place(cx, at, at.pos);
+                    at.pos..at.pos
                 };
                 cx.focus(self.keyboard);
                 cx.edit_menu((*x, *y), self.edits(&sel));
             }
             Event::PointerMove { x, .. } if cx.state.get::<Caret>().dragging => {
-                let at = self.index_at(cx.text, cx.rect, caret, *x);
-                if at != caret {
-                    select(cx, at, anchor);
+                let at = self.spot_at(cx.text, cx.rect, spot, *x);
+                if at.pos != caret {
+                    place(cx, at, anchor);
                 }
             }
             Event::PointerUp { .. } | Event::Cancel => {
@@ -500,15 +504,20 @@ impl Widget for TextInput {
             Event::Key(Key::Delete) if let Some(n) = next => replace(cx, caret..n, ""),
             Event::Key(k @ (Key::Left | Key::Right | Key::Home | Key::End)) => {
                 let collapse = !cx.shift && !sel.is_empty();
+                let end = |pos| Spot { pos, lead: false };
                 let to = match k {
-                    Key::Left if collapse => sel.start,
-                    Key::Right if collapse => sel.end,
-                    Key::Left => prev.unwrap_or(caret),
-                    Key::Right => next.unwrap_or(caret),
-                    Key::Home => 0,
-                    _ => *bounds.last().unwrap(),
+                    Key::Home => end(0),
+                    Key::End => end(*bounds.last().unwrap()),
+                    _ => {
+                        let line = self.line(cx.text, &self.shown());
+                        let right = *k == Key::Right;
+                        match collapse {
+                            true => line.side(&sel, right),
+                            false => line.step(spot, right),
+                        }
+                    }
                 };
-                select(cx, to, if cx.shift { anchor } else { to });
+                place(cx, to, if cx.shift { anchor } else { to.pos });
             }
             Event::Key(Key::Enter) => {
                 if let Some(f) = &self.on_submit {

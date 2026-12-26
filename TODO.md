@@ -60,8 +60,7 @@ Each hit by an app and decided on 2026-12-22; keep each additive.
       Password fields only turn the IME off; `set_ime_purpose` is
       Wayland-only in winit 0.30.
 - [x] Bidi (unicode-bidi): mixed-direction lines in visual order.
-- [ ] Caret, selection and hit-testing in right-to-left typed text: `caret_stops`
-  counts from the left.
+- [x] Caret, selection and hit-testing in right-to-left typed text (`src/caret.rs`).
 - [ ] Fallback chains beyond the default font (emoji, CJK), system fonts.
 - [ ] Line breaking beyond spaces (long words/URLs; Chinese, Japanese and Thai
       have no spaces to break at).
