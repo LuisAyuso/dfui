@@ -99,7 +99,7 @@ impl Widget for Toggle {
             cx.theme.outline.lerp(cx.color(self.accent), t),
         );
         let d = r.h - 6.0;
-        let thumb = Rect::new(r.x + 3.0 + t * (r.w - d - 6.0), r.y + 3.0, d, d);
+        let thumb = cx.mirror(Rect::new(r.x + 3.0 + t * (r.w - d - 6.0), r.y + 3.0, d, d));
         cx.shadow(thumb, d / 2.0, Elevation::Low);
         cx.fill(thumb, d / 2.0, cx.theme.surface);
     }

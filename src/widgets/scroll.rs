@@ -1,14 +1,14 @@
 use crate::tokens;
 use std::time::Duration;
 
-use taffy::{Display, Overflow, Point, Style};
+use taffy::{Direction, Display, Overflow, Point, Style};
 use web_time::Instant;
 
 use super::Styled;
 use crate::anim::{Animated, ease};
 use crate::kinetic::Drag;
 use crate::render::Rect;
-use crate::widget::{Element, Event, EventCx, PaintCx, Placement, State, Widget};
+use crate::widget::{BuildCx, Element, Event, EventCx, PaintCx, Placement, State, Widget};
 
 #[derive(Default)]
 pub(crate) struct ScrollState {
@@ -16,6 +16,9 @@ pub(crate) struct ScrollState {
     /// Largest offset, from the last layout.
     pub max: f32,
     pub drag: Drag,
+    /// Whether the interface reads right to left here: sideways, offsets
+    /// count from the right.
+    rtl: bool,
     /// The `start_at` already applied.
     start: Option<f32>,
     /// The `reveal` span already applied, and the glide toward it.
@@ -180,6 +183,10 @@ impl Widget for Scroll {
     fn children_mut(&mut self) -> &mut [Element] {
         &mut self.child
     }
+    fn expand(&self, cx: &mut BuildCx) {
+        let rtl = cx.scope.get::<Direction>().is_some_and(|d| d.is_rtl());
+        cx.state.get::<ScrollState>().rtl = rtl;
+    }
     fn scrolls(&self) -> bool {
         true
     }
@@ -194,6 +201,7 @@ impl Widget for Scroll {
         };
         let max = (length - view).max(0.0);
         let want = self.reveal.or(s.marked.map(|r| match self.horizontal {
+            true if s.rtl => (view - r.x - r.w, view - r.x),
             true => (r.x, r.x + r.w),
             false => (r.y, r.y + r.h),
         }));
@@ -231,6 +239,7 @@ impl Widget for Scroll {
         s.offset = s.offset.clamp(0.0, max);
         s.max = max;
         Some(match self.horizontal {
+            true if s.rtl => (-s.offset, 0.0),
             true => (s.offset, 0.0),
             false => (0.0, s.offset),
         })
@@ -257,7 +266,12 @@ pub(crate) fn drag_scroll(
         true => (cx.content.width - cx.rect.w).max(0.0),
         false => (cx.content.height - cx.rect.h).max(0.0),
     };
-    let along = |x: f32, y: f32| if horizontal { x } else { y };
+    let rtl = cx.direction().is_rtl();
+    let along = |x: f32, y: f32| match (horizontal, rtl) {
+        (true, true) => -x,
+        (true, false) => x,
+        (false, _) => y,
+    };
     let hit = |x, y| cx.rect.contains(x, y) && cx.clip.contains(x, y);
     let now = cx.now;
     let s = get(cx.state);

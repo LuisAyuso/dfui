@@ -10,7 +10,12 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 - `fullscreen()`: whether the window is fullscreen now, also when the window
   manager changed it.
 - A Localization section in `docs/apps.md`, and a demo tab that switches
-  between three languages with Fluent.
+  between four languages with Fluent.
+- Experimental right-to-left interfaces: `provide(Direction::Rtl, page)`
+  mirrors layout, widgets and their input below it, and mixed text is ordered
+  by the Unicode bidirectional algorithm. `Icon::directional` and
+  `Shape::mirrored` turn arrows around; `direction()` on `PaintCx`, `EventCx`
+  and `Text` tells a widget which way it reads.
 
 ## 0.5.0 (2026-12-22)
 

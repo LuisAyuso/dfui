@@ -47,6 +47,7 @@ where
             let toggle: Element = if r.has_children {
                 button(
                     text(if r.expanded { "▾" } else { "▸" })
+                        .turned(if r.expanded { "▾" } else { "◂" })
                         .size(TextSize::Body)
                         .color(Role::Ink),
                 )

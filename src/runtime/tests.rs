@@ -3257,3 +3257,105 @@ fn a_provided_direction_mirrors_rows_and_sides_below_it() {
     assert_eq!((x(3), x(4)), (150.0, 130.0), "from the right, padded there");
     assert_eq!((x(7), x(8)), (30.0, 50.0), "turned back");
 }
+
+/// What the widgets in [`Turned`] last reported.
+#[derive(Default)]
+struct Turned {
+    value: Rc<Cell<f32>>,
+    picked: Rc<Cell<usize>>,
+}
+
+impl App for Turned {
+    fn view(&self) -> Element {
+        let (value, picked) = (self.value.clone(), self.picked.clone());
+        let item = || column([]).width(80.0).height(20.0).shrink(0.0).into();
+        let controls = column([
+            slider(0.5, 0.0..=1.0)
+                .on_change(move |_, v| value.set(v))
+                .into(),
+            crate::widgets::segmented(["a", "b", "c"], 1)
+                .on_change(move |_, i| picked.set(i))
+                .into(),
+            scroll(row([item(), item(), item(), item()]).shrink(0.0))
+                .horizontal()
+                .into(),
+        ]);
+        provide(taffy::Direction::Rtl, controls).into()
+    }
+}
+
+#[test]
+fn values_grow_leftward_where_the_interface_reads_right_to_left() {
+    let app = Turned::default();
+    let (value, picked) = (app.value.clone(), app.picked.clone());
+    let mut rt = Runtime::new(app);
+    rt.viewport = (200.0, 200.0);
+    rt.relayout();
+    let tap = |rt: &mut Runtime<Turned>, x: f32, y: f32| {
+        rt.dispatch(Event::PointerDown { x, y });
+        rt.dispatch(Event::PointerUp { x, y });
+    };
+    let mid = |i: usize| rt.placed[i].rect.y + rt.placed[i].rect.h / 2.0;
+    let (slide, segments) = (mid(2), mid(3));
+    tap(&mut rt, 5.0, slide);
+    assert_eq!(value.get(), 1.0);
+    tap(&mut rt, 195.0, slide);
+    assert_eq!(value.get(), 0.0);
+    rt.key_pressed(&WKey::Named(NamedKey::Tab), None);
+    rt.dispatch(Event::Key(Key::Left));
+    assert!(value.get() > 0.5, "Left is toward more");
+    tap(&mut rt, 10.0, segments);
+    assert_eq!(picked.get(), 2, "the last option is leftmost");
+    tap(&mut rt, 190.0, segments);
+    assert_eq!(picked.get(), 0);
+}
+
+#[test]
+fn a_sideways_scroll_starts_at_the_right_in_a_right_to_left_interface() {
+    let mut rt = Runtime::new(Turned::default());
+    rt.viewport = (200.0, 200.0);
+    rt.relayout();
+    let item = |rt: &Runtime<Turned>, i: usize| rt.placed[6 + i].rect;
+    assert_eq!(item(&rt, 0).x, 120.0);
+    let y = item(&rt, 0).y + 5.0;
+    let wheel = |dx| Event::Wheel {
+        x: 100.0,
+        y,
+        dx,
+        dy: 0.0,
+    };
+    rt.dispatch(wheel(-1000.0));
+    rt.relayout();
+    assert_eq!(item(&rt, 3).x, 0.0, "scrolled left to the last item");
+    rt.dispatch(wheel(1000.0));
+    rt.relayout();
+    assert_eq!(item(&rt, 0).x, 120.0);
+}
+
+struct Drawers;
+
+impl App for Drawers {
+    fn view(&self) -> Element {
+        let panel = |w: f32| column([]).width(w).into();
+        let open: [Element; 2] = [
+            crate::widgets::drawer(column([])).width(80.0).into(),
+            crate::widgets::side_panel(column([panel(10.0)]), 60.0).into(),
+        ];
+        provide(taffy::Direction::Rtl, column(open).fill()).into()
+    }
+}
+
+#[test]
+fn drawers_and_side_panels_swap_edges_right_to_left() {
+    let mut b = crate::Bench::new(Drawers, (400.0, 300.0));
+    b.advance(Duration::from_millis(60));
+    let find = |b: &crate::Bench<Drawers>, w: f32| {
+        let r = b.0.placed.iter().map(|p| p.rect);
+        r.rev().find(|r| r.w == w).unwrap().x
+    };
+    let (drawer, panel) = (find(&b, 80.0), find(&b, 60.0));
+    assert!(drawer > 320.0, "comes in from the right: {drawer}");
+    assert!(panel < 0.0, "comes in from the left: {panel}");
+    b.advance(Duration::from_secs(2));
+    assert_eq!((find(&b, 80.0), find(&b, 60.0)), (320.0, 0.0));
+}

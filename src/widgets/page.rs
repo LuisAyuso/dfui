@@ -55,7 +55,7 @@ impl Page {
         self
     }
 
-    /// Adds `e` at the right end of the header, e.g. a settings `icon_button`.
+    /// Adds `e` at the end of the header, e.g. a settings `icon_button`.
     pub fn action(mut self, e: impl Into<Element>) -> Self {
         self.actions.push(e.into());
         self
@@ -79,12 +79,15 @@ impl From<Page> for Element {
         let (lead, back) = match p.lead {
             Some(Lead::Back(f)) => {
                 let g = f.clone();
-                (Some((icons::back(), f)), Some(on_back(move |cx| g(cx))))
+                (
+                    Some((icon_button(&icons::back()).directional(), f)),
+                    Some(on_back(move |cx| g(cx))),
+                )
             }
-            Some(Lead::Menu(f)) => (Some((icons::menu(), f)), None),
+            Some(Lead::Menu(f)) => (Some((icon_button(&icons::menu()), f)), None),
             None => (None, None),
         };
-        let lead = lead.map(|(shape, f)| icon_button(&shape).on_click(move |cx| f(cx)));
+        let lead = lead.map(|(icon, f)| icon.on_click(move |cx| f(cx)));
         let actions = (!p.actions.is_empty()).then(|| {
             row(p.actions)
                 .gap(4.0)

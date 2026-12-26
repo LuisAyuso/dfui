@@ -240,9 +240,11 @@ text(fl!(m.tr, "stops", n = 3))
   it: rows run from the right, text starts there, and left and right swap in
   `padding_left`, `inset_left` and the like. `provide(Direction::Ltr, ..)`
   turns a part back, e.g. a video player's controls. Mixed text is ordered by
-  the Unicode bidirectional algorithm in any direction. Experimental: widgets
-  that draw their own sides (`slider`, `toggle`, `segmented`, `progress`)
-  don't mirror yet, and the caret is off in right-to-left typed text.
+  the Unicode bidirectional algorithm in any direction. Sliders, tabs,
+  drawers and sideways scrolls turn around too, with their drags and arrow
+  keys. An icon that points along the text needs `.directional()`; a widget
+  that draws its own sides asks `cx.direction()`. Experimental: the caret is
+  off in right-to-left typed text.
 
 The demo's Localization tab is a working example with four languages, one
 of them right to left:

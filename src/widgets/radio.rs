@@ -120,7 +120,7 @@ impl Widget for Radio {
         if s.dot.running(now) {
             cx.request_frame();
         }
-        let ring = Rect::new(r.x, r.y + (r.h - DOT) / 2.0, DOT, DOT);
+        let ring = cx.mirror(Rect::new(r.x, r.y + (r.h - DOT) / 2.0, DOT, DOT));
         let accent = cx.color(self.accent);
         let c = cx.theme.outline.lerp(accent, t);
         cx.fill_bordered(ring, DOT / 2.0, Color::TRANSPARENT, 2.0, c);

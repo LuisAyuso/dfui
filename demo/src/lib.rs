@@ -1230,6 +1230,17 @@ mod tests {
             let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../target");
             save(img, &format!("{dir}/rtl-{name}.png"));
         }
+        let demo = Demo {
+            tab: 4,
+            direction: Direction::Rtl,
+            ..Demo::default()
+        };
+        let mut b = Bench::new(demo, (600.0, 500.0));
+        // The Tree segment, now leftmost.
+        b.tap(100.0, 149.0);
+        b.advance(Duration::from_secs(1));
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../target");
+        save(b.shot(1.0), &format!("{dir}/rtl-Tree.png"));
     }
 
     /// `app` once its builders have resolved and animations come to rest.

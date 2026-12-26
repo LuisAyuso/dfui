@@ -51,7 +51,7 @@ impl Slider {
         self.on_change = Some(Box::new(f));
         self
     }
-    /// Color of the track left of the thumb; [`Role::Accent`] by default.
+    /// Color of the track up to the thumb; [`Role::Accent`] by default.
     pub fn accent(mut self, c: impl Into<Ink>) -> Self {
         self.accent = c.into();
         self
@@ -115,11 +115,11 @@ impl Widget for Slider {
         let x = x0 + self.fraction() * len;
         cx.fill(Rect::new(x0, cy - 2.0, len, 4.0), 2.0, cx.theme.track);
         cx.fill(
-            Rect::new(x0, cy - 2.0, x - x0, 4.0),
+            cx.mirror(Rect::new(x0, cy - 2.0, x - x0, 4.0)),
             2.0,
             cx.color(self.accent),
         );
-        let thumb = Rect::new(x - d / 2.0, cy - d / 2.0, d, d);
+        let thumb = cx.mirror(Rect::new(x - d / 2.0, cy - d / 2.0, d, d));
         cx.shadow(thumb, d / 2.0, Elevation::Low);
         cx.fill_bordered(thumb, d / 2.0, cx.theme.surface, 1.0, cx.theme.outline);
     }
@@ -129,7 +129,7 @@ impl Widget for Slider {
             && cx.focused
         {
             // A twentieth of the range per press.
-            let step = match k {
+            let step = match cx.mirror_key(*k) {
                 Key::Left | Key::Down => -(hi - lo) / 20.0,
                 Key::Right | Key::Up => (hi - lo) / 20.0,
                 _ => return,
@@ -163,7 +163,7 @@ impl Widget for Slider {
         };
         let (x0, len) = Self::track(cx.rect);
         let t = if len > 0.0 {
-            ((x - x0) / len).clamp(0.0, 1.0)
+            ((cx.mirror_x(x) - x0) / len).clamp(0.0, 1.0)
         } else {
             0.0
         };

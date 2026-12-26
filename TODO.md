@@ -59,11 +59,13 @@ Each hit by an app and decided on 2026-12-22; keep each additive.
       the end of a composition, not where the input method puts it.
       Password fields only turn the IME off; `set_ime_purpose` is
       Wayland-only in winit 0.30.
-- [ ] Bidi (unicode-bidi): mixed-direction lines come out in logical order.
+- [x] Bidi (unicode-bidi): mixed-direction lines in visual order.
+- [ ] Caret, selection and hit-testing in right-to-left typed text: `caret_stops`
+  counts from the left.
 - [ ] Fallback chains beyond the default font (emoji, CJK), system fonts.
 - [ ] Line breaking beyond spaces (long words/URLs; Chinese, Japanese and Thai
       have no spaces to break at).
-- [ ] Mirrored layouts for right-to-left languages.
+- [x] Mirrored layouts for right-to-left languages: `provide(Direction::Rtl, ..)`.
 - [ ] Adaptive cubic→quadratic split for CFF fonts (fixed 4-way split today).
 - [ ] Test with variable fonts / overlapping contours.
 - [ ] True signed distance (cubic solve) if text outlines/glow/blurred

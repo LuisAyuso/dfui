@@ -306,7 +306,7 @@ impl Widget for Segmented {
         match self.look {
             Look::Segmented => {
                 cx.fill(r, Rounding::Medium, cx.theme.track);
-                let ind = Rect::new(x, c.y, w, c.h);
+                let ind = cx.mirror(Rect::new(x, c.y, w, c.h));
                 // Concentric with the track: its radius less its padding. Only
                 // the sides on the track's ends round; a side facing another
                 // option is flat, easing between the two as it slides.
@@ -314,6 +314,10 @@ impl Widget for Segmented {
                 let last = slots.len().saturating_sub(1) as f32;
                 let left = (1.0 - at).clamp(0.0, 1.0);
                 let right = (at - last + 1.0).clamp(0.0, 1.0);
+                let (left, right) = match cx.direction().is_rtl() {
+                    true => (right, left),
+                    false => (left, right),
+                };
                 let radius = Radius::new(
                     r.top_left * left,
                     r.top_right * right,
@@ -334,10 +338,12 @@ impl Widget for Segmented {
         let y = c.y + (c.h - cx.text.line_height(Font::DEFAULT, SIZE)) / 2.0;
         cx.with_clip(r, |cx| {
             if self.look == Look::Tabs {
-                let line = Rect::new(x, r.y + r.h - 3.0, w, 3.0);
+                let line = cx.mirror(Rect::new(x, r.y + r.h - 3.0, w, 3.0));
                 cx.fill(line, 1.5, cx.color(self.accent));
             }
-            for ((l, &slot), t) in self.labels.iter().zip(&slots).zip(weights) {
+            for ((l, &(x, w)), t) in self.labels.iter().zip(&slots).zip(weights) {
+                let slot = cx.mirror(Rect::new(x, y, w, 0.0));
+                let slot = (slot.x, slot.w);
                 match self.look {
                     Look::Tabs => self.tab_label(cx, l, t, slot, y),
                     Look::Segmented => weight(cx, l, WEIGHTS, SIZE, cx.theme.ink, t, slot, y, true),
@@ -350,7 +356,7 @@ impl Widget for Segmented {
             && cx.focused
         {
             let last = self.labels.len().saturating_sub(1);
-            let i = match k {
+            let i = match cx.mirror_key(*k) {
                 Key::Left => self.selected.saturating_sub(1),
                 Key::Right => (self.selected + 1).min(last),
                 _ => return,
@@ -369,11 +375,12 @@ impl Widget for Segmented {
             Event::PointerDown { x, y } if cx.hit(x, y) => {
                 // Catching a fling isn't a tap on a tab.
                 let caught = s.drag.flinging();
+                let x = cx.mirror_x(x);
                 s.pressed = (!caught).then(|| self.index_at(cx.text, r, s.scroll, x));
                 s.drag.down(x, s.scroll, now);
             }
             Event::PointerMove { x, .. } if max > 0.0 => {
-                if let Some(o) = s.drag.moved(x, now) {
+                if let Some(o) = s.drag.moved(cx.mirror_x(x), now) {
                     s.scroll = o.clamp(0.0, max);
                     s.pressed = None;
                     cx.capture();
@@ -382,11 +389,12 @@ impl Widget for Segmented {
             }
             Event::PointerUp { x, y } => {
                 let pressed = s.pressed.take();
-                if s.drag.up(x, s.scroll, now) {
+                let along = cx.mirror_x(x);
+                if s.drag.up(along, s.scroll, now) {
                     cx.request_redraw();
                     return;
                 }
-                let i = self.index_at(cx.text, r, s.scroll, x);
+                let i = self.index_at(cx.text, r, s.scroll, along);
                 if cx.hit(x, y)
                     && pressed == Some(i)
                     && i != self.selected
@@ -396,8 +404,9 @@ impl Widget for Segmented {
                 }
             }
             Event::Wheel { x, y, dx, dy } if max > 0.0 && cx.hit(x, y) => {
+                let along = |dx: f32| if cx.direction().is_rtl() { -dx } else { dx };
                 s.drag.stop();
-                s.scroll = (s.scroll + if dx != 0.0 { dx } else { dy }).clamp(0.0, max);
+                s.scroll = (s.scroll + if dx != 0.0 { along(dx) } else { dy }).clamp(0.0, max);
                 cx.request_redraw();
                 cx.stop();
             }

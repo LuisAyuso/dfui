@@ -35,6 +35,8 @@ const MORPH: Duration = tokens::motion::MEDIUM;
 /// A run of text built by [`text`]; see there.
 pub struct Label {
     text: String,
+    /// What it says instead where the interface reads right to left.
+    turned: Option<&'static str>,
     font: Font,
     size: TextSize,
     color: Ink,
@@ -54,6 +56,7 @@ pub struct Label {
 pub fn text(s: impl Into<String>) -> Label {
     Label {
         text: s.into(),
+        turned: None,
         font: Font::DEFAULT,
         size: TextSize::Body,
         color: Ink::Content,
@@ -99,10 +102,22 @@ impl Label {
         self
     }
 
+    /// Shows `s` instead where the interface reads right to left, for an
+    /// arrow character, which text doesn't mirror.
+    pub(crate) fn turned(mut self, s: &'static str) -> Self {
+        self.turned = Some(s);
+        self
+    }
+
+    fn source(&self, text: &Text) -> &str {
+        let turned = self.turned.filter(|_| text.direction().is_rtl());
+        turned.unwrap_or(&self.text)
+    }
+
     fn shown<'a>(&'a self, text: &Text, font: Font, max_width: Option<f32>) -> Cow<'a, str> {
         match (self.max_lines, max_width) {
-            (Some(n), Some(w)) => text.truncate(&self.text, font, self.size, w, n),
-            _ => Cow::Borrowed(&self.text),
+            (Some(n), Some(w)) => text.truncate(self.source(text), font, self.size, w, n),
+            _ => Cow::Borrowed(self.source(text)),
         }
     }
 }
@@ -185,7 +200,10 @@ impl Widget for Label {
         // Bold could break its lines elsewhere, so a press leaves it be.
         let wraps = bold.is_some() && {
             let lh = cx.text.line_height(self.font, s);
-            cx.text.layout(&self.text, self.font, s, max).height > 1.5 * lh
+            cx.text
+                .layout(self.source(cx.text), self.font, s, max)
+                .height
+                > 1.5 * lh
         };
         let bold = bold.filter(|_| !wraps || own > 0.0);
         // A button centers its label; a list item's and an emphasized one keep
@@ -194,11 +212,12 @@ impl Widget for Label {
         if let (Some(b), false) = (bold, wraps) {
             let fits = match self.max_lines {
                 None => true,
-                Some(_) => cx.text.layout(&self.text, b, s, None).width <= r.w + 1.0,
+                Some(_) => cx.text.layout(self.source(cx.text), b, s, None).width <= r.w + 1.0,
             };
             if fits {
                 let fonts = (self.font, b);
-                return weight(cx, &self.text, fonts, s, c, t, (r.x, r.w), r.y, center);
+                let source = self.source(cx.text).to_owned();
+                return weight(cx, &source, fonts, s, c, t, (r.x, r.w), r.y, center);
             }
         }
         let font = bold.filter(|_| t >= 0.5).unwrap_or(self.font);

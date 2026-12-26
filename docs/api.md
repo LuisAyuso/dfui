@@ -100,6 +100,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Shape::from_bytes(bytes: &[u8]) -> Option<Shape>`: A shape written by the `svg2path` tool, usually `include_bytes!`d; `None` if `bytes` aren't one or are truncated.
 - `Shape::new(path: Path, view: Rect) -> Shape`: `path` with `view` as the box that `PaintCx::shape` maps onto its target rect, like an SVG `viewBox`.
 - `Shape::rotated(&self, degrees: f32) -> Shape`: This shape turned `degrees` clockwise about its view's center, e.g. a wind arrow.
+- `Shape::mirrored(&self) -> Shape`: This shape seen in a mirror, left and right swapped within its view, e.g. an arrow that points the other way.
 - `Shape::view(&self) -> Rect`: The box mapped onto the target rect when drawn.
 - `Shape::path(&self) -> &Path`: The outline, in the coordinates of `view`.
 
@@ -153,7 +154,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 
 ### src/runtime/bench.rs
 
-- `struct Bench<A: App>(Runtime<A>)`: Drives an app without a window, for tests and benchmarks: taps, drags, typing and keys go through the real runtime, time is a virtual clock that only moves through [`advance`](Bench::advance) and [`settle`](Bench::settle), and [`shot`](Bench::shot) renders the frame on the GPU.
+- `struct Bench<A: App>(pub(super) Runtime<A>)`: Drives an app without a window, for tests and benchmarks: taps, drags, typing and keys go through the real runtime, time is a virtual clock that only moves through [`advance`](Bench::advance) and [`settle`](Bench::settle), and [`shot`](Bench::shot) renders the frame on the GPU.
 - `Bench::new(app: A, viewport: (f32, f32)) -> Self`: `app` in a window of `viewport` logical px, built, laid out and painted.
 - `Bench::frame(&mut self) -> usize`: One full CPU frame as after a state change; returns the instance count.
 - `Bench::update(&mut self, f: impl FnOnce(&mut A)) -> usize`: Changes the app, then one full CPU frame.
@@ -344,6 +345,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `PaintCx::measure(&self, s: &str, font: Font, size: impl Into<TextSize>, max_width: Option<f32>) -> Rc<TextLayout>`: `s` laid out as `text` would draw it, for its `width` and `height`.
 - `PaintCx::text(&mut self, s: &str, font: Font, size: impl Into<TextSize>, color: Color, max_width: Option<f32>, origin: (f32, f32))`
 - `struct EventCx<'a>`
+- `EventCx::direction(&self) -> taffy::Direction`: Which way the interface reads here; see [`PaintCx::direction`].
 - `EventCx::with_state<T: Default + 'static, R>(&mut self, f: impl FnOnce(&mut T, &mut Self) -> R) -> R`: `f` with this widget's state and the context together, e.g. to update a drag and `capture` the pointer; `cx.state.get()` can't, as its borrow blocks every `cx` method.
 - `EventCx::hit(&self, x: f32, y: f32) -> bool`
 - `EventCx::update<S: 'static>(&mut self, h: Handle<S>, f: impl FnOnce(&mut S) + 'static)`: Modify a stateful widget's state after this event; its subtree is rebuilt.
@@ -413,6 +415,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `fn icon(shape: &Shape) -> Icon`: `shape` as a 24 px icon.
 - `fn icon_button(shape: &Shape) -> Icon`: A borderless button showing `shape`: the icon shrinks while pressed and springs back past its size on release.
 - `Icon::rotate(self, degrees: f32) -> Self`: Turns the icon `degrees` clockwise, e.g. an arrow to a wind direction; see [`Shape::rotated`].
+- `Icon::directional(self) -> Self`: Mirrors the icon where the interface reads right to left, for one that points along it: an arrow, a chevron, "send".
 - `Icon::size(self, px: f32) -> Self`: Width and height of the drawn shape, logical px; 24 by default.
 - `Icon::color(self, c: impl Into<Ink>) -> Self`: Fill color; by default the content color of the enclosing container or button.
 - `Icon::on_click(self, f: impl Fn(&mut EventCx) + 'static) -> Self`: Runs on a release inside the icon, which then animates like [`icon_button`].
@@ -531,9 +534,9 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Overlay::open(self, open: bool) -> Self`: Keeps the overlay in the tree and slides it in or out as `open` changes, e.g. from a `Store` a timer or worker updates.
 - `fn dialog(child: impl Into<Element>) -> Overlay`: Modal card centered over the dimmed window.
 - `struct Drawer`: A drawer built by [`drawer`]; see there.
-- `fn drawer(child: impl Into<Element>) -> Drawer`: Modal full-height panel along the left edge, 280 px wide.
+- `fn drawer(child: impl Into<Element>) -> Drawer`: Modal full-height panel along the left edge, 280 px wide; the right one where the interface reads right to left.
 - `Drawer::width(self, w: f32) -> Self`: Panel width, logical px; 280 by default.
-- `Drawer::right(self) -> Self`: Along the right edge instead, e.g. for filters or details.
+- `Drawer::right(self) -> Self`: Along the opposite edge instead, e.g. for filters or details.
 - `Drawer::modal(self, scrim: Color) -> Self`: See [`Overlay::modal`]; a drawer dims with a default scrim already.
 - `Drawer::on_dismiss(self, f: impl Fn(&mut EventCx) + 'static) -> Self`: See [`Overlay::on_dismiss`].
 - `Drawer::open(self, open: bool) -> Self`: See [`Overlay::open`].
@@ -564,7 +567,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `struct Page`: A screen built by [`page`].
 - `Page::back(self, f: impl Fn(&mut EventCx) + 'static) -> Self`: An arrow before the title that runs `f`, which Escape and the Android back button run too, as [`on_back`] does.
 - `Page::menu(self, f: impl Fn(&mut EventCx) + 'static) -> Self`: A menu button before the title that runs `f`, e.g. showing a `drawer`.
-- `Page::action(self, e: impl Into<Element>) -> Self`: Adds `e` at the right end of the header, e.g. a settings `icon_button`.
+- `Page::action(self, e: impl Into<Element>) -> Self`: Adds `e` at the end of the header, e.g. a settings `icon_button`.
 - `Page::child(self, e: impl Into<Element>) -> Self`: Adds `e` to the body, below the header and the children before it.
 - `Page::children<E: Into<Element>>(self, items: impl IntoIterator<Item = E>) -> Self`: Adds each of `items` to the body.
 
@@ -622,7 +625,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `struct Slider`: Controlled horizontal slider over `range`: shows `value`, reports drags via `on_change`.
 - `fn slider(value: f32, range: RangeInclusive<f32>) -> Slider`: Thumb on a track for a value in `range`; tap to jump, drag to follow.
 - `Slider::on_change(self, f: impl Fn(&mut EventCx, f32) + 'static) -> Self`: Called with each new value while dragging, within `range`.
-- `Slider::accent(self, c: impl Into<Ink>) -> Self`: Color of the track left of the thumb; [`Role::Accent`] by default.
+- `Slider::accent(self, c: impl Into<Ink>) -> Self`: Color of the track up to the thumb; [`Role::Accent`] by default.
 
 ### src/widgets/stateful.rs
 

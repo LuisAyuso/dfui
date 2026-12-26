@@ -344,6 +344,20 @@ impl Text {
         }
     }
 
+    /// `r`, placed in `within` for an interface that reads left to right, where
+    /// the current one has it.
+    pub(crate) fn mirror(&self, within: Rect, r: Rect) -> Rect {
+        match self.rtl.get() {
+            true => Rect::new(2.0 * within.x + within.w - r.x - r.w, r.y, r.w, r.h),
+            false => r,
+        }
+    }
+
+    /// [`mirror`](Self::mirror) for a point, e.g. the pointer's.
+    pub(crate) fn mirror_x(&self, within: Rect, x: f32) -> f32 {
+        self.mirror(within, Rect::new(x, 0.0, 0.0, 0.0)).x
+    }
+
     /// Lays out what follows as in a left-to-right interface, up to the next
     /// widget: for typed text, whose caret counts from the left.
     pub(crate) fn read_from_left(&self) {
@@ -571,7 +585,8 @@ impl Text {
     /// Greedy word wrap at spaces and explicit newlines; each word is shaped
     /// on its own. Mixed directions are ordered by the Unicode bidirectional
     /// algorithm, each line going by its first letter, or by
-    /// [`direction`](Self::direction) if it has none. Lines start at the right
+    /// [`direction`](Self::direction) if it has none; numbers alone read left
+    /// to right. Lines start at the right
     /// in a right-to-left interface. Cached until a frame passes without it
     /// being used.
     pub fn layout(
@@ -768,6 +783,8 @@ impl Text {
             let para = match unicode_bidi::get_base_direction(text) {
                 unicode_bidi::Direction::Ltr => Level::ltr(),
                 unicode_bidi::Direction::Rtl => Level::rtl(),
+                // A number keeps its sign in front and its groups in order.
+                _ if text.contains(char::is_numeric) => Level::ltr(),
                 unicode_bidi::Direction::Mixed => base,
             };
             let levels = ParagraphBidiInfo::new(text, Some(para)).levels;
@@ -1402,7 +1419,8 @@ mod tests {
         // The interface's direction only decides for text without letters.
         t.rtl.set(true);
         assert_eq!(seen(&t, "one two"), ["one", "two"]);
-        assert_eq!(seen(&t, "12 34"), ["34", "12"]);
+        assert_eq!(seen(&t, "– !"), ["!", "–"]);
+        assert_eq!(seen(&t, "+43 12"), ["+43", "12"], "numbers never turn");
     }
 
     #[test]

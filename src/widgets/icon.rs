@@ -36,6 +36,8 @@ struct IconState {
 /// A [`Shape`] drawn `size` px square in one color; a button with `on_click`.
 pub struct Icon {
     shape: Shape,
+    /// What it shows where the interface reads right to left, if that differs.
+    flipped: Option<Shape>,
     size: f32,
     color: Ink,
     on_click: Option<Handler>,
@@ -48,6 +50,7 @@ pub struct Icon {
 pub fn icon(shape: &Shape) -> Icon {
     Icon {
         shape: shape.clone(),
+        flipped: None,
         size: 24.0,
         color: Ink::Content,
         on_click: None,
@@ -69,6 +72,14 @@ impl Icon {
     /// see [`Shape::rotated`].
     pub fn rotate(mut self, degrees: f32) -> Self {
         self.shape = self.shape.rotated(degrees);
+        self.flipped = self.flipped.map(|_| self.shape.mirrored());
+        self
+    }
+
+    /// Mirrors the icon where the interface reads right to left, for one that
+    /// points along it: an arrow, a chevron, "send". Others stay as they are.
+    pub fn directional(mut self) -> Self {
+        self.flipped = Some(self.shape.mirrored());
         self
     }
 
@@ -154,8 +165,12 @@ impl Widget for Icon {
         } else {
             self.color
         });
+        let shape = match &self.flipped {
+            Some(f) if cx.direction().is_rtl() => f,
+            _ => &self.shape,
+        };
         cx.shape(
-            &self.shape,
+            shape,
             box_,
             if self.enabled { c } else { c.alpha(c.a * 0.4) },
         );

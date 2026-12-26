@@ -460,6 +460,11 @@ pub struct PaintCx<'a> {
 }
 
 impl PaintCx<'_> {
+    /// `r`, placed in the widget as if it read left to right, where it goes.
+    pub(crate) fn mirror(&self, r: Rect) -> Rect {
+        self.text.mirror(self.rect, r)
+    }
+
     /// The text engine this widget paints with, in its theme's fonts and
     /// sizes: layouts, [`ascent`](Text::ascent), and glyph outlines for text
     /// drawn as paths, without loading the fonts again.
@@ -782,6 +787,26 @@ pub(crate) struct Edits {
 }
 
 impl EventCx<'_> {
+    /// Which way the interface reads here; see [`PaintCx::direction`].
+    pub fn direction(&self) -> taffy::Direction {
+        self.text.direction()
+    }
+
+    /// `x` in this widget as if it read left to right.
+    pub(crate) fn mirror_x(&self, x: f32) -> f32 {
+        self.text.mirror_x(self.rect, x)
+    }
+
+    /// Left and Right swapped where the interface reads right to left, for a
+    /// widget whose values grow along it.
+    pub(crate) fn mirror_key(&self, k: Key) -> Key {
+        match k {
+            Key::Left if self.direction().is_rtl() => Key::Right,
+            Key::Right if self.direction().is_rtl() => Key::Left,
+            k => k,
+        }
+    }
+
     /// `f` with this widget's state and the context together, e.g. to
     /// update a drag and `capture` the pointer; `cx.state.get()` can't, as
     /// its borrow blocks every `cx` method. `cx.state` reads as empty inside `f`.

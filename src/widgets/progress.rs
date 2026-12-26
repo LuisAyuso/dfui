@@ -102,7 +102,7 @@ fn segment(cx: &mut PaintCx, r: Rect, x0: f32, x1: f32, color: Color) {
     let w = (x1 - x0) * r.w;
     if w > 0.0 {
         let seg = Rect::new(r.x + x0 * r.w, r.y, w, r.h);
-        cx.fill(seg, (w.min(r.h) / 2.0).max(0.0), color);
+        cx.fill(cx.mirror(seg), (w.min(r.h) / 2.0).max(0.0), color);
     }
 }
 
@@ -124,7 +124,7 @@ impl Widget for Progress {
             let t = now.saturating_duration_since(*s.start.get_or_insert(now));
             let p = (t.as_secs_f32() / SWEEP).fract();
             // The head leads and the tail catches up, so the segment grows
-            // out of the left edge and shrinks into the right one.
+            // out of the start and shrinks into the end.
             let (tail, head) = (p * p * p, ease::out_cubic(p));
             cx.request_frame();
             let accent = cx.color(self.accent);
@@ -162,7 +162,8 @@ pub struct WaitText {
 /// One line of text for a wait of unknown length, e.g. "Loading…": its
 /// letters swell to bold and back in a wave from start to end. Letters keep
 /// their places, so it stays the same width. Set in the theme's fonts.
-// ponytail: morphs char by char, so no ligatures or joined scripts; needs glyph runs from the shaper.
+// ponytail: morphs char by char, so Arabic and Hebrew fade in and out as a
+// whole instead; needs glyph runs from the shaper.
 pub fn wait_text(s: impl Into<String>) -> WaitText {
     WaitText {
         text: s.into(),
@@ -237,6 +238,16 @@ impl Widget for WaitText {
         let (now, r, size) = (cx.now, cx.rect, cx.px(self.size));
         let (regular, bold) = (Font::DEFAULT, Font::BOLD);
         let shown = cx.text.truncate(&self.text, bold, self.size, r.w + 1.0, 1);
+        if crate::text::has_rtl(&shown) {
+            let s = cx.state.get::<WaveState>();
+            let t = now.saturating_duration_since(*s.start.get_or_insert(now));
+            let c = cx.color(self.color);
+            let c = c.alpha(c.a * (0.4 + 0.6 * swell(0.0, t.as_secs_f32())));
+            let w = cx.text.layout(&shown, bold, self.size, None).width;
+            let at = cx.mirror(Rect::new(r.x, r.y, w, r.h));
+            cx.text(&shown, regular, self.size, c, None, (at.x, at.y));
+            return cx.request_frame();
+        }
         let faces = (cx.text.face_id(regular), cx.text.face_id(bold));
         let key = crate::idmap::hash((&shown, faces, size.to_bits()));
         let base = r.y + cx.text.ascent(bold, self.size);

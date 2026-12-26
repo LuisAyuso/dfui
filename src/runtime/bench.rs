@@ -14,7 +14,7 @@ use super::{Runtime, task};
 /// only moves through [`advance`](Bench::advance) and [`settle`](Bench::settle),
 /// and [`shot`](Bench::shot) renders the frame on the GPU. Coordinates are
 /// logical px from the window's top left.
-pub struct Bench<A: App>(Runtime<A>);
+pub struct Bench<A: App>(pub(super) Runtime<A>);
 
 impl<A: App> Bench<A> {
     /// `app` in a window of `viewport` logical px, built, laid out and painted.

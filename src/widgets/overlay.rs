@@ -4,7 +4,8 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use taffy::{
-    AlignItems, Dimension, FlexDirection, JustifyContent, LengthPercentageAuto, Position, Style,
+    AlignItems, Dimension, Direction, FlexDirection, JustifyContent, LengthPercentageAuto,
+    Position, Style,
 };
 use web_time::Instant;
 
@@ -17,7 +18,7 @@ use crate::render::Color;
 use crate::runtime::task::{self, sleep};
 use crate::theme::Role;
 use crate::widget::{
-    Element, Event, EventCx, Handle, Key, Layer, PaintCx, Placement, Scope, State, Widget,
+    BuildCx, Element, Event, EventCx, Handle, Key, Layer, PaintCx, Placement, Scope, State, Widget,
 };
 
 use super::button::Handler;
@@ -52,6 +53,9 @@ struct OverlayState {
     /// Until when a long-pressed tooltip stays after release.
     linger: Option<Instant>,
     since: Option<Instant>,
+    /// Whether the interface reads right to left here, so it slides the
+    /// other way.
+    rtl: bool,
     /// Whether the last placement had it open; only then does it take input.
     shown: bool,
     /// 0 closed, 1 open, for overlays that slide.
@@ -228,6 +232,10 @@ impl Widget for Overlay {
     fn children_mut(&mut self) -> &mut [Element] {
         &mut self.child
     }
+    fn expand(&self, cx: &mut BuildCx) {
+        let rtl = cx.scope.get::<Direction>().is_some_and(|d| d.is_rtl());
+        cx.state.get::<OverlayState>().rtl = rtl;
+    }
     fn scrolls(&self) -> bool {
         true
     }
@@ -248,9 +256,12 @@ impl Widget for Overlay {
                 Show::For(d) => now < since + d,
             };
         // Hidden content is scrolled out of the overlay's clip.
-        let Some((dx, mut dy)) = self.slide else {
+        let Some((mut dx, mut dy)) = self.slide else {
             return (!s.shown).then_some((0.0, 1e6));
         };
+        if s.rtl {
+            dx = -dx;
+        }
         // Flipped above its anchor, a popup unrolls the other way.
         if self.layer == Layer::Parent && at.rest.y < at.anchor.y {
             dy = -dy;
@@ -423,7 +434,8 @@ pub struct Drawer {
     then: Vec<Box<dyn FnOnce(Overlay) -> Overlay>>,
 }
 
-/// Modal full-height panel along the left edge, 280 px wide.
+/// Modal full-height panel along the left edge, 280 px wide; the right one
+/// where the interface reads right to left.
 #[doc = example!("drawer")]
 pub fn drawer(child: impl Into<Element>) -> Drawer {
     Drawer {
@@ -440,7 +452,7 @@ impl Drawer {
         self.width = w;
         self
     }
-    /// Along the right edge instead, e.g. for filters or details.
+    /// Along the opposite edge instead, e.g. for filters or details.
     pub fn right(mut self) -> Self {
         self.right = true;
         self
@@ -486,7 +498,8 @@ impl From<Drawer> for Element {
 /// Panel `width` logical px wide over the right edge of its parent, full
 /// height, sliding in from the right. Not modal: the rest of the parent
 /// stays usable, and presses on the panel don't reach what's under it.
-/// Show and hide it with [`Overlay::open`].
+/// Show and hide it with [`Overlay::open`]. Where the interface reads right
+/// to left it is on the left.
 #[doc = example!("side_panel")]
 pub fn side_panel(child: impl Into<Element>, width: f32) -> Overlay {
     let (zero, auto) = (

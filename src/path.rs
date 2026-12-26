@@ -237,6 +237,23 @@ impl Shape {
         )
     }
 
+    /// This shape seen in a mirror, left and right swapped within its view,
+    /// e.g. an arrow that points the other way.
+    pub fn mirrored(&self) -> Shape {
+        let v = self.0.view;
+        let flip = |[x, y]: Point| [2.0 * v.x + v.w - x, y];
+        // Backward, so the outlines still wind the same way.
+        let contours = (self.0.path.contours.iter())
+            .map(|c| c.iter().rev().map(|&[a, b, c]| [flip(c), flip(b), flip(a)]))
+            .map(Iterator::collect);
+        Shape::new(
+            Path {
+                contours: contours.collect(),
+            },
+            v,
+        )
+    }
+
     /// The box mapped onto the target rect when drawn.
     pub fn view(&self) -> Rect {
         self.0.view

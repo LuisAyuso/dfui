@@ -657,7 +657,11 @@ impl Layout {
                 content: child_indices(ends, i)
                     .filter(|&c| kinds[c].layer.is_none())
                     .fold(Size::ZERO, |s, c| Size {
-                        width: s.width.max(rects[c].x + rects[c].w),
+                        // Children overflow the side rows end at.
+                        width: s.width.max(match types.get(i).2 {
+                            true => rects[i].w - rects[c].x,
+                            false => rects[c].x + rects[c].w,
+                        }),
                         height: s.height.max(rects[c].y + rects[c].h),
                     }),
             })
