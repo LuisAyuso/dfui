@@ -22,7 +22,7 @@ struct Rig(Bench<Composer>, Store<Editor>);
 
 impl Rig {
     fn new(doc: Document) -> Rig {
-        let store = Store::new(Editor::new(doc, "layout.json".into()));
+        let store = Store::new(Editor::new(doc, None));
         Rig(Bench::new(Composer(store.clone()), WINDOW), store)
     }
     /// A document point on screen.
@@ -126,6 +126,26 @@ fn shift_clicks_pick_the_corners_to_round_and_to_drag() {
     let edge = r.shape().drawn();
     let code = export(&r.1.lock().doc);
     assert!(code.contains(&format!("[Quad; {}]", edge.len())));
+}
+
+#[test]
+fn a_new_drawing_asks_before_it_drops_changes() {
+    let mut r = Rig::new(Document::new());
+    r.1.update(|e| e.add(Part::Star, None));
+    r.0.key(Key::Command('n'));
+    r.0.settle();
+    assert!(r.1.lock().dirty(), "asks first");
+    r.0.event(Event::Back);
+    r.0.settle();
+    assert!(r.1.lock().dirty(), "Escape keeps the drawing");
+    r.0.key(Key::Command('z'));
+    r.0.key(Key::Command('n'));
+    r.0.settle();
+    let e = r.1.lock();
+    assert!(
+        e.doc == Document::new() && !e.can_undo().1,
+        "nothing to lose"
+    );
 }
 
 #[test]

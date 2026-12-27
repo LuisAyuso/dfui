@@ -1,6 +1,6 @@
 //! The editor's state and what can be done to it, apart from any widget.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use dfui::path::Point;
 use dfui::{Rect, Role};
@@ -83,7 +83,10 @@ pub enum Spot {
 #[derive(Default)]
 pub struct Editor {
     pub doc: Document,
-    pub path: PathBuf,
+    /// Where it was opened from or saved to.
+    pub path: Option<PathBuf>,
+    /// A file dialog is open.
+    pub picking: bool,
     /// The layer that takes new items, by id.
     pub layer: u64,
     pub selected: Option<u64>,
@@ -113,7 +116,7 @@ pub struct Editor {
 }
 
 impl Editor {
-    pub fn new(doc: Document, path: PathBuf) -> Editor {
+    pub fn new(doc: Document, path: Option<PathBuf>) -> Editor {
         Editor {
             layer: doc.layers.last().map_or(0, |l| l.id),
             saved: doc.clone(),
@@ -607,18 +610,56 @@ impl Editor {
         });
     }
 
-    /// Writes the document, and the Rust module beside it.
-    pub fn save(&mut self) {
-        let code = self.path.with_extension("rs");
-        let done = std::fs::write(&self.path, self.doc.to_json())
-            .and_then(|()| std::fs::write(&code, export::export(&self.doc)));
+    /// Shows another document, with a history of its own.
+    pub fn show(&mut self, doc: Document, path: Option<PathBuf>) {
+        *self = Editor {
+            snap: self.snap,
+            dark: self.dark,
+            stage: self.stage,
+            ..Editor::new(doc, path)
+        };
+    }
+
+    /// Opens the drawing at `path`, or says why it can't.
+    pub fn load(&mut self, path: PathBuf) {
+        match Document::read(&path) {
+            Ok(doc) => self.show(doc, Some(path)),
+            Err(why) => self.message = why,
+        }
+    }
+
+    /// Writes the document to `path`, its file from now on, and the Rust
+    /// module beside it.
+    pub fn save_to(&mut self, path: PathBuf) {
+        let code = path.with_extension("rs");
+        let done = writable(&path, &code).and_then(|()| {
+            std::fs::write(&path, self.doc.to_json())
+                .and_then(|()| std::fs::write(&code, export::export(&self.doc)))
+                .map_err(|e| e.to_string())
+        });
         self.message = match done {
             Ok(()) => {
+                let message = format!("Saved {} and {}", path.display(), code.display());
                 self.saved = self.doc.clone();
-                format!("Saved {} and {}", self.path.display(), code.display())
+                self.path = Some(path);
+                message
             }
-            Err(e) => format!("Couldn't save {}: {e}", self.path.display()),
+            Err(e) => format!("Couldn't save {}: {e}", path.display()),
         };
+    }
+}
+
+/// Whether the module can go to `code` without replacing the document or
+/// code that someone wrote.
+fn writable(path: &Path, code: &Path) -> Result<(), String> {
+    if path == code {
+        return Err("name it something other than .rs".into());
+    }
+    match std::fs::read_to_string(code) {
+        Ok(old) if !old.lines().next().is_some_and(|l| l.contains(export::MARK)) => {
+            Err(format!("{} isn't from the composer", code.display()))
+        }
+        _ => Ok(()),
     }
 }
 
@@ -726,7 +767,7 @@ mod tests {
     use super::*;
 
     fn editor() -> Editor {
-        let mut e = Editor::new(Document::new(), "test.json".into());
+        let mut e = Editor::new(Document::new(), None);
         e.stage = Rect::new(0.0, 0.0, 500.0, 600.0);
         e
     }
@@ -850,5 +891,38 @@ mod tests {
         e.zoom_by(3.0, p);
         let after = e.view().to_doc(p);
         assert!(crate::doc::distance(before, after) < 1e-3);
+    }
+
+    #[test]
+    fn saving_keeps_code_the_composer_did_not_write() {
+        let dir = std::env::temp_dir().join(format!("dfui-composer-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (path, code) = (dir.join("main.json"), dir.join("main.rs"));
+        let mut e = editor();
+        e.add(Part::Star, None);
+        std::fs::write(&code, "fn main() {}\n").unwrap();
+        e.save_to(path.clone());
+        assert!(
+            e.message.contains("isn't from the composer"),
+            "{}",
+            e.message
+        );
+        assert!(e.dirty() && e.path.is_none() && !path.exists());
+        e.save_to(code.clone());
+        assert_eq!(std::fs::read_to_string(&code).unwrap(), "fn main() {}\n");
+        std::fs::remove_file(&code).unwrap();
+        e.save_to(path.clone());
+        // Over its own code, too.
+        e.save_to(path.clone());
+        assert!(!e.dirty() && e.path == Some(path.clone()), "{}", e.message);
+
+        let mut other = editor();
+        other.dark = true;
+        other.load(path.clone());
+        assert!(other.doc == e.doc && other.dark && !other.can_undo().0);
+        std::fs::write(&path, "{").unwrap();
+        other.load(path);
+        assert!(other.doc == e.doc && !other.message.is_empty());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

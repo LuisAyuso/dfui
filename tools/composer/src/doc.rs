@@ -731,6 +731,12 @@ impl Document {
             .unwrap()
     }
 
+    pub fn read(path: &std::path::Path) -> Result<Document, String> {
+        let s = std::fs::read_to_string(path).map_err(|e| e.to_string());
+        let doc = s.and_then(|s| Document::from_json(&s));
+        doc.map_err(|e| format!("{}: {e}", path.display()))
+    }
+
     pub fn from_json(s: &str) -> Result<Document, String> {
         let doc: Document = serde_json::from_str(s).map_err(|e| e.to_string())?;
         match doc.layers.is_empty() {

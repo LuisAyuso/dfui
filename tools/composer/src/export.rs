@@ -17,6 +17,9 @@ const KEYWORDS: [&str; 51] = [
     "unsafe", "unsized", "use", "virtual", "where", "while", "yield",
 ];
 
+/// In the first line of every exported module.
+pub const MARK: &str = "drawn in dfui-composer";
+
 /// The module for `doc`, formatted if rustfmt is installed.
 pub fn export(doc: &Document) -> String {
     let source = source(doc);
@@ -283,7 +286,7 @@ fn module(doc: &Document, ty: &str, mut p: Parts, (w, h): (&str, &str), bg: &str
     let title = doc.name.replace(char::is_control, " ");
     writeln!(
         out,
-        "//! {title}, drawn in dfui-composer. Change it there and export it again.\n"
+        "//! {title}, {MARK}. Change it there and export it again.\n"
     )
     .unwrap();
     for path in ["dfui", "dfui::path", "dfui::taffy", "dfui::widgets"] {

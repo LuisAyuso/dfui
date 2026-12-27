@@ -12,6 +12,7 @@ use dfui::{
 
 use crate::doc::{Align, Dash, Document, Ink, Item, Kind, Line, Outline, Paint, ROLES};
 use crate::editor::{Editor, PARTS, Part, Spot, Tool, View};
+use crate::files::Files;
 use crate::{export, stage};
 
 type Ed = Store<Editor>;
@@ -35,12 +36,17 @@ fn action(s: &str, on: bool, f: impl Fn(&mut EventCx) + 'static) -> Element {
         .into()
 }
 
-pub fn toolbar(s: &Ed, e: &Editor) -> Element {
-    let file = e.path.file_name().unwrap_or_default().to_string_lossy();
+pub fn toolbar(s: &Ed, files: &Files, e: &Editor) -> Element {
+    let file = e.path.as_deref().and_then(|p| p.file_name());
+    let file = file.map_or("Untitled".into(), |f| f.to_string_lossy());
     let name = format!("{file}{}", if e.dirty() { " •" } else { "" });
     let (undo, redo) = e.can_undo();
     let copy = s.clone();
+    let (new, open) = (files.clone(), files.clone());
+    let (save, save_as) = (files.clone(), files.clone());
     row([
+        action("New", true, move |cx| new.new_drawing(cx)),
+        action("Open…", !e.picking, move |cx| open.open(cx)),
         text(name).font(Font::BOLD).max_lines(1).into(),
         segmented(["Select", "Pen"], usize::from(e.tool == Tool::Pen))
             .on_change(s.set(|e, i| match i {
@@ -64,10 +70,12 @@ pub fn toolbar(s: &Ed, e: &Editor) -> Element {
             cx.copy(code);
             copy.update(|e| e.message = "Copied the Rust module".into());
         }),
+        action("Save as…", !e.picking, move |_| save_as.save_as()),
         button(small("Save"))
             .padding_xy(14.0, 4.0)
             .min_height(32.0)
-            .on_click(s.with(Editor::save))
+            .enabled(!e.picking)
+            .on_click(move |_| save.save())
             .into(),
     ])
     .gap(8.0)
@@ -1008,7 +1016,7 @@ mod tests {
 
     #[test]
     fn a_drop_between_rows_names_the_layer_it_shows_in() {
-        let mut e = Editor::new(Document::new(), "x.json".into());
+        let mut e = Editor::new(Document::new(), None);
         e.add(Part::Text, None);
         e.add(Part::Text, None);
         e.layer = 1;

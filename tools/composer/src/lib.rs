@@ -4,47 +4,57 @@
 pub mod doc;
 pub mod editor;
 pub mod export;
+mod files;
 mod panels;
 mod stage;
 
-use dfui::widgets::{Store, Styled, canvas, column, on_back, on_key, row};
+use dfui::widgets::{Store, Styled, canvas, column, on_back, on_key, overlays, row};
 use dfui::{App, Element, EventCx, Key, Theme};
 
 use editor::{Editor, Tool};
+use files::Files;
 
 pub struct Composer(pub Store<Editor>);
 
 impl App for Composer {
     fn view(&self) -> Element {
-        let s = self.0.clone();
-        self.0
-            .view(move |e| {
-                let over = s.clone();
-                column([
-                    keys(&s),
-                    on_back(s.with(|e| match e.tool {
-                        Tool::Pen => e.finish(),
-                        Tool::Select => e.select(None),
-                    }))
-                    .into(),
-                    panels::toolbar(&s, e),
-                    row([
-                        panels::left(&s, e),
-                        stage::Stage(s.clone()).into(),
-                        panels::right(&s, e),
+        let store = self.0.clone();
+        overlays(move |overlays| {
+            let s = store.clone();
+            let files = Files {
+                store: s.clone(),
+                overlays,
+            };
+            store
+                .view(move |e| {
+                    let over = s.clone();
+                    column([
+                        keys(&files),
+                        on_back(s.with(|e| match e.tool {
+                            Tool::Pen => e.finish(),
+                            Tool::Select => e.select(None),
+                        }))
+                        .into(),
+                        panels::toolbar(&s, &files, e),
+                        row([
+                            panels::left(&s, e),
+                            stage::Stage(s.clone()).into(),
+                            panels::right(&s, e),
+                        ])
+                        .fill()
+                        .into(),
+                        panels::status(e),
+                        canvas(move |cx| panels::ghost(cx, &over.lock()))
+                            .absolute()
+                            .inset(0.0)
+                            .into(),
                     ])
                     .fill()
-                    .into(),
-                    panels::status(e),
-                    canvas(move |cx| panels::ghost(cx, &over.lock()))
-                        .absolute()
-                        .inset(0.0)
-                        .into(),
-                ])
+                })
                 .fill()
-            })
-            .fill()
-            .into()
+        })
+        .fill()
+        .into()
     }
     fn theme(&self) -> Theme {
         match self.0.lock().dark {
@@ -60,8 +70,8 @@ impl App for Composer {
     }
 }
 
-fn keys(s: &Store<Editor>) -> Element {
-    let s = s.clone();
+fn keys(files: &Files) -> Element {
+    let (s, files) = (files.store.clone(), files.clone());
     on_key(move |cx: &mut EventCx, k| {
         let far = if cx.shift { 10.0 } else { 1.0 };
         let done = |f: &dyn Fn(&mut Editor)| {
@@ -81,7 +91,10 @@ fn keys(s: &Store<Editor>) -> Element {
             Key::Command('z') => done(&Editor::undo),
             Key::Command('Z' | 'y') => done(&Editor::redo),
             Key::Command('d') => done(&Editor::duplicate),
-            Key::Command('s') => done(&Editor::save),
+            Key::Command('n') => files.new_drawing(cx),
+            Key::Command('o') => files.open(cx),
+            Key::Command('s') => files.save(),
+            Key::Command('S') => files.save_as(),
             _ => return,
         }
         cx.stop();

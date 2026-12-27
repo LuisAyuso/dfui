@@ -5,13 +5,14 @@ shapes, with texts, pictures, buttons and slots on layers over and under
 them. It exports a Rust module that needs only dfui.
 
 ```sh
-cargo run --release -p dfui-composer -- card.json   # made on the first save
+cargo run --release -p dfui-composer                 # a new drawing
+cargo run --release -p dfui-composer -- card.json    # made on the first save
 cargo run -p dfui-composer -- --export card.json    # prints the Rust module
 cargo run -p dfui-composer --example ticket         # an app using an export
 ```
 
-Save (Ctrl+S) writes `card.json`, the drawing, and `card.rs` beside it, the
-code. Keep both in the app's repo; edit only the drawing, as each save
+Open and save files with the system's dialogs. Save (Ctrl+S) writes `card.json`, the drawing, and `card.rs` beside it, the
+code; it won't replace a `card.rs` that isn't its own. Keep both in the app's repo; edit only the drawing, as each save
 writes the code again.
 
 ## Drawing
@@ -41,6 +42,8 @@ writes the code again.
 | Delete | Remove the point, or the item |
 | Ctrl+Z, Ctrl+Shift+Z | Undo, redo |
 | Ctrl+D | Duplicate |
+| Ctrl+N, Ctrl+O | New drawing, open one |
+| Ctrl+S, Ctrl+Shift+S | Save, save as |
 | Wheel, Ctrl+wheel, 0 | Pan, zoom, fit |
 
 ## Using the code
