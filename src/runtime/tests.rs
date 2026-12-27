@@ -3635,3 +3635,21 @@ fn typing_arabic_moves_the_caret_left_and_arrows_go_as_seen() {
     rt.dispatch(Event::Text("!".into()));
     assert_eq!(value(&mut rt), "אسلم!");
 }
+
+#[test]
+fn absolute_boxes_go_by_their_parent() {
+    use crate::widgets::{canvas, spacer};
+    let seen = Rc::new(Cell::new(Rect::new(0.0, 0.0, 0.0, 0.0)));
+    struct Inside(Rc<Cell<Rect>>);
+    impl App for Inside {
+        fn view(&self) -> Element {
+            let seen = self.0.clone();
+            let over = canvas(move |cx| seen.set(cx.rect)).absolute().inset(5.0);
+            let parent = row([over.into()]).width(50.0).height(40.0);
+            row([spacer().width(100.0).into(), parent.into()]).into()
+        }
+    }
+    let mut b = crate::Bench::new(Inside(seen.clone()), (400.0, 300.0));
+    b.paint();
+    assert_eq!(seen.get(), Rect::new(105.0, 5.0, 40.0, 30.0));
+}

@@ -7,6 +7,8 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 
 ### Breaking
 
+- `absolute()` places a box by its parent, as documented. It went by the
+  nearest parent that was absolute itself or had a popup, often the window.
 - Padding and `min_height` on a `number_input` are its field's, as on a
   `text_input`, so it can be made smaller; they went around the field. Put it
   in a `container` for space around it.

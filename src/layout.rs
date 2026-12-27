@@ -515,11 +515,11 @@ impl Layout {
                     left: LengthPercentageAuto::length(at[3]),
                 };
             }
-            // Parent layers are absolute, so their parent must be positioned.
-            if style.position == Position::Static
-                && child_indices(ends, i).any(|c| kinds[c].layer == Some(Layer::Parent))
-            {
+            // Absolute boxes go by their parent, which has to be positioned;
+            // in the flow, insets mean nothing.
+            if style.position == Position::Static {
                 style.position = Position::Relative;
+                style.inset = taffy::Rect::auto();
             }
             let kids = || child_indices(ends, i).map(|c| nodes[c]);
             let leaf = ends[i] == i + 1;
