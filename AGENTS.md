@@ -26,6 +26,7 @@ and start from `docs/apps.md`.
   - `libs/android-glue/` — the Android backend (`dfui-android-glue`), on `dfui::platform`
 - `site/` — docs site published to GitHub Pages: guide pages and a live example per widget
 - `tools/api-index/` — writes `docs/api.md` from the sources
+- `tools/composer/` — experimental layout editor: draw shapes and components on layers, export Rust
 - `tools/svg2path/` — converts SVG icons to shapes an app can bundle (see Icons in `README.md`)
 - `docs/apps.md` — the guide for app authors: start here to build on dfui
 - `docs/api.md` — generated index of the public API, one line per item

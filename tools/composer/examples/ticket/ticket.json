@@ -1,0 +1,576 @@
+{
+  "name": "Ticket",
+  "width": 360.0,
+  "height": 480.0,
+  "background": null,
+  "layers": [
+    {
+      "id": 1,
+      "name": "Paper",
+      "items": [
+        {
+          "id": 11,
+          "name": "Body",
+          "kind": {
+            "shape": {
+              "nodes": [
+                {
+                  "at": [
+                    28.0,
+                    12.0
+                  ]
+                },
+                {
+                  "at": [
+                    332.0,
+                    12.0
+                  ],
+                  "bend": [
+                    348.0,
+                    12.0
+                  ]
+                },
+                {
+                  "at": [
+                    348.0,
+                    28.0
+                  ]
+                },
+                {
+                  "at": [
+                    348.0,
+                    282.0
+                  ],
+                  "bend": [
+                    318.0,
+                    300.0
+                  ]
+                },
+                {
+                  "at": [
+                    348.0,
+                    318.0
+                  ]
+                },
+                {
+                  "at": [
+                    348.0,
+                    452.0
+                  ],
+                  "bend": [
+                    348.0,
+                    468.0
+                  ]
+                },
+                {
+                  "at": [
+                    332.0,
+                    468.0
+                  ]
+                },
+                {
+                  "at": [
+                    28.0,
+                    468.0
+                  ],
+                  "bend": [
+                    12.0,
+                    468.0
+                  ]
+                },
+                {
+                  "at": [
+                    12.0,
+                    452.0
+                  ]
+                },
+                {
+                  "at": [
+                    12.0,
+                    318.0
+                  ],
+                  "bend": [
+                    42.0,
+                    300.0
+                  ]
+                },
+                {
+                  "at": [
+                    12.0,
+                    282.0
+                  ]
+                },
+                {
+                  "at": [
+                    12.0,
+                    28.0
+                  ],
+                  "bend": [
+                    12.0,
+                    12.0
+                  ]
+                }
+              ],
+              "closed": true,
+              "fill": "surface",
+              "line": {
+                "color": "divider",
+                "width": 1.5,
+                "style": "solid",
+                "on": 8.0,
+                "off": 6.0,
+                "round": true
+              }
+            }
+          }
+        },
+        {
+          "id": 12,
+          "name": "Wave",
+          "kind": {
+            "shape": {
+              "nodes": [
+                {
+                  "at": [
+                    28.0,
+                    12.0
+                  ]
+                },
+                {
+                  "at": [
+                    332.0,
+                    12.0
+                  ],
+                  "bend": [
+                    348.0,
+                    12.0
+                  ]
+                },
+                {
+                  "at": [
+                    348.0,
+                    28.0
+                  ]
+                },
+                {
+                  "at": [
+                    348.0,
+                    120.0
+                  ],
+                  "bend": [
+                    250.0,
+                    176.0
+                  ]
+                },
+                {
+                  "at": [
+                    180.0,
+                    132.0
+                  ],
+                  "bend": [
+                    100.0,
+                    84.0
+                  ]
+                },
+                {
+                  "at": [
+                    12.0,
+                    146.0
+                  ]
+                },
+                {
+                  "at": [
+                    12.0,
+                    28.0
+                  ],
+                  "bend": [
+                    12.0,
+                    12.0
+                  ]
+                }
+              ],
+              "closed": true,
+              "fill": "accent",
+              "line": null
+            }
+          }
+        },
+        {
+          "id": 13,
+          "name": "Wave edge",
+          "kind": {
+            "shape": {
+              "nodes": [
+                {
+                  "at": [
+                    12.0,
+                    154.0
+                  ],
+                  "bend": [
+                    100.0,
+                    92.0
+                  ]
+                },
+                {
+                  "at": [
+                    180.0,
+                    140.0
+                  ],
+                  "bend": [
+                    250.0,
+                    184.0
+                  ]
+                },
+                {
+                  "at": [
+                    348.0,
+                    128.0
+                  ]
+                }
+              ],
+              "closed": false,
+              "fill": null,
+              "line": {
+                "color": "accent 40%",
+                "width": 3.0,
+                "style": "solid",
+                "on": 8.0,
+                "off": 6.0,
+                "round": true
+              }
+            }
+          }
+        },
+        {
+          "id": 14,
+          "name": "Star",
+          "kind": {
+            "shape": {
+              "nodes": [
+                {
+                  "at": [
+                    312.0,
+                    29.0
+                  ]
+                },
+                {
+                  "at": [
+                    314.91,
+                    36.0
+                  ]
+                },
+                {
+                  "at": [
+                    322.46,
+                    36.6
+                  ]
+                },
+                {
+                  "at": [
+                    316.71,
+                    41.53
+                  ]
+                },
+                {
+                  "at": [
+                    318.47,
+                    48.9
+                  ]
+                },
+                {
+                  "at": [
+                    312.0,
+                    44.95
+                  ]
+                },
+                {
+                  "at": [
+                    305.53,
+                    48.9
+                  ]
+                },
+                {
+                  "at": [
+                    307.29,
+                    41.53
+                  ]
+                },
+                {
+                  "at": [
+                    301.54,
+                    36.6
+                  ]
+                },
+                {
+                  "at": [
+                    309.09,
+                    36.0
+                  ]
+                }
+              ],
+              "closed": true,
+              "fill": "on_accent 80%",
+              "line": null
+            }
+          }
+        },
+        {
+          "id": 15,
+          "name": "Perforation",
+          "kind": {
+            "shape": {
+              "nodes": [
+                {
+                  "at": [
+                    38.0,
+                    300.0
+                  ]
+                },
+                {
+                  "at": [
+                    322.0,
+                    300.0
+                  ]
+                }
+              ],
+              "closed": false,
+              "fill": null,
+              "line": {
+                "color": "outline",
+                "width": 3.0,
+                "style": "dotted",
+                "on": 8.0,
+                "off": 9.0,
+                "round": true
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Route",
+      "items": [
+        {
+          "id": 16,
+          "name": "Arc",
+          "kind": {
+            "shape": {
+              "nodes": [
+                {
+                  "at": [
+                    96.0,
+                    206.0
+                  ],
+                  "bend": [
+                    180.0,
+                    150.0
+                  ]
+                },
+                {
+                  "at": [
+                    264.0,
+                    206.0
+                  ]
+                }
+              ],
+              "closed": false,
+              "fill": null,
+              "line": {
+                "color": "accent",
+                "width": 2.0,
+                "style": "dashed",
+                "on": 7.0,
+                "off": 5.0,
+                "round": true
+              }
+            }
+          }
+        },
+        {
+          "id": 17,
+          "name": "Stops",
+          "kind": {
+            "shape": {
+              "nodes": [
+                {
+                  "at": [
+                    92.0,
+                    206.0
+                  ]
+                },
+                {
+                  "at": [
+                    268.0,
+                    206.0
+                  ]
+                }
+              ],
+              "closed": false,
+              "fill": null,
+              "line": {
+                "color": "accent",
+                "width": 9.0,
+                "style": "dotted",
+                "on": 8.0,
+                "off": 176.0,
+                "round": true
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Content",
+      "items": [
+        {
+          "id": 18,
+          "name": "Title",
+          "kind": {
+            "text": {
+              "frame": {
+                "x": 32.0,
+                "y": 28.0,
+                "w": 230.0,
+                "h": 28.0
+              },
+              "text": "Boarding pass",
+              "size": 20.0,
+              "bold": true,
+              "align": "start",
+              "color": "on_accent",
+              "bound": false
+            }
+          }
+        },
+        {
+          "id": 19,
+          "name": "Passenger",
+          "kind": {
+            "text": {
+              "frame": {
+                "x": 32.0,
+                "y": 58.0,
+                "w": 230.0,
+                "h": 22.0
+              },
+              "text": "Anna Berger",
+              "size": 15.0,
+              "bold": false,
+              "align": "start",
+              "color": "on_accent",
+              "bound": true
+            }
+          }
+        },
+        {
+          "id": 20,
+          "name": "From",
+          "kind": {
+            "text": {
+              "frame": {
+                "x": 32.0,
+                "y": 216.0,
+                "w": 120.0,
+                "h": 40.0
+              },
+              "text": "VIE",
+              "size": 32.0,
+              "bold": true,
+              "align": "start",
+              "color": "ink",
+              "bound": true
+            }
+          }
+        },
+        {
+          "id": 21,
+          "name": "To",
+          "kind": {
+            "text": {
+              "frame": {
+                "x": 208.0,
+                "y": 216.0,
+                "w": 120.0,
+                "h": 40.0
+              },
+              "text": "HND",
+              "size": 32.0,
+              "bold": true,
+              "align": "end",
+              "color": "ink",
+              "bound": true
+            }
+          }
+        },
+        {
+          "id": 22,
+          "name": "Note",
+          "kind": {
+            "text": {
+              "frame": {
+                "x": 32.0,
+                "y": 262.0,
+                "w": 296.0,
+                "h": 20.0
+              },
+              "text": "Gate closes 20 minutes before departure",
+              "size": 13.0,
+              "bold": false,
+              "align": "center",
+              "color": "muted",
+              "bound": false
+            }
+          }
+        },
+        {
+          "id": 23,
+          "name": "Photo",
+          "kind": {
+            "image": {
+              "frame": {
+                "x": 32.0,
+                "y": 324.0,
+                "w": 92.0,
+                "h": 120.0
+              },
+              "radius": 12.0
+            }
+          }
+        },
+        {
+          "id": 24,
+          "name": "Details",
+          "kind": {
+            "slot": {
+              "x": 140.0,
+              "y": 324.0,
+              "w": 188.0,
+              "h": 64.0
+            }
+          }
+        },
+        {
+          "id": 25,
+          "name": "Check in",
+          "kind": {
+            "button": {
+              "frame": {
+                "x": 140.0,
+                "y": 404.0,
+                "w": 188.0,
+                "h": 40.0
+              },
+              "text": "Check in",
+              "radius": 20.0,
+              "color": "accent"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

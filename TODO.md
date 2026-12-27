@@ -32,6 +32,17 @@ Each hit by an app and decided on 2026-12-22; keep each additive.
 - [ ] A card stack (fold/unfold, kinetic scroll, shadows on the card above)
       is copied in two apps: a dfui widget with a card-painting callback.
 
+## Composer (experiment, `tools/composer`)
+
+- [x] Layers of shapes with nodes to drag, add, remove and bend, components
+      dropped from a palette, and export to a Rust module.
+- [ ] Layouts that adapt: pin items to edges or stretch them. The export has
+      one fixed size.
+- [ ] Several items selected at once, groups, align and distribute.
+- [ ] Holes in shapes, and rounding a corner by a radius.
+- [ ] Hand-drawn layouts under `Direction::Rtl`: components mirror, shapes
+      don't.
+
 ## Layout
 
 - [x] Scrollbars (`Scrollbar`): sliding in while used, always there or none.

@@ -2735,6 +2735,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "dfui-composer"
+version = "0.1.0"
+dependencies = [
+ "dfui",
+ "image",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "dfui-demo"
 version = "0.1.0"
 dependencies = [
