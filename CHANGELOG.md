@@ -45,6 +45,10 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
   `path::flatten` gives a curve's points.
 - `Key::Command`: a character key pressed with Ctrl (Cmd on macOS), e.g. to undo or
   save; it reaches `on_key` while a text field is focused too.
+- An experimental layout editor in the repo, `tools/composer`: draw shapes,
+  place components on layers, trace a design over a reference image, and
+  export the layout as Rust that needs only dfui. It isn't published to
+  crates.io; run it with `cargo run --release -p dfui-composer`.
 - Scrollbars on `scroll`, `list`, `table` and text fields of several lines: a
   track with a thumb as long as the part in view, for the mouse to drag. They
   slide in while used and out when left alone; `.scrollbar(Scrollbar::Always)`
@@ -76,6 +80,8 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 
 ### Other
 
+- A window is laid out again when its display's scale changes, also on
+  platforms that don't follow that with a resize.
 - A list flung to its end no longer rests a little past it when its last rows
   are shorter than the others.
 - Text starting with a space wraps after it when the first word doesn't fit,
