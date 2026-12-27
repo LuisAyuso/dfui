@@ -83,7 +83,7 @@ pub fn stroke(points: &[Point], s: Stroke) -> Vec<Vec<Point>> {
     let normal = |a: Point, b: Point| {
         let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
         let len = dx.hypot(dy);
-        (len > 0.0).then(|| [-dy / len * h, dx / len * h])
+        (len > 0.0).then_some([-dy / len * h, dx / len * h])
     };
     let add = |p: Point, n: Point, k: f32| [p[0] + n[0] * k, p[1] + n[1] * k];
     let mut out = Vec::new();
