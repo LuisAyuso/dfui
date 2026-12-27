@@ -800,15 +800,17 @@ fn commands_reach_on_key_while_a_field_is_focused() {
     };
     let field = rt.placed.last().unwrap().rect;
     let (x, y) = (field.x + 5.0, field.y + 5.0);
-    rt.key_pressed(&WKey::Character("v".into()), Some("\u{16}"));
+    // As winit reports them: the text leaves Ctrl out.
+    rt.key_pressed(&WKey::Character("v".into()), Some("v"));
+    rt.key_pressed(&WKey::Character("z".into()), Some("z"));
     rt.dispatch(Event::PointerDown { x, y });
     rt.dispatch(Event::PointerUp { x, y });
-    rt.key_pressed(&WKey::Character("s".into()), Some("\u{13}"));
+    rt.key_pressed(&WKey::Character("s".into()), Some("s"));
     rt.mods |= shift;
-    rt.key_pressed(&WKey::Character("Z".into()), Some("\u{1a}"));
+    rt.key_pressed(&WKey::Character("Z".into()), Some("Z"));
     assert_eq!(
         *root::<Vec<Key>, _>(&mut rt),
-        [Key::Command('v'), Key::Command('s'), Key::Command('Z')]
+        ['v', 'z', 's', 'Z'].map(Key::Command)
     );
 }
 

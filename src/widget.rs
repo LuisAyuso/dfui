@@ -128,7 +128,7 @@ pub enum Key {
     /// A character key pressed while no text field is focused, e.g. a
     /// shortcut; a focused field gets it as [`Event::Text`] instead.
     Char(char),
-    /// A letter pressed with Ctrl (Cmd on macOS), upper case with Shift too,
+    /// A character key pressed with Ctrl (Cmd on macOS), upper case with Shift too,
     /// e.g. `Command('z')` to undo; also while a text field is focused.
     /// Selecting all, copying, cutting and pasting into a field have keys of
     /// their own.

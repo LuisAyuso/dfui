@@ -968,8 +968,6 @@ impl<A: App> Runtime<A> {
         };
         if let Some(k) = k {
             self.dispatch(Event::Key(k));
-        } else if let Some(c) = char_key() {
-            self.dispatch(Event::Key(Key::Char(c)));
         } else if shortcut("v") && self.focused.is_some() {
             // Pasting is typing the clipboard's text.
             if let Some(t) = self.pasted()
@@ -985,6 +983,9 @@ impl<A: App> Runtime<A> {
                 false => c.to_ascii_lowercase(),
             };
             self.dispatch(Event::Key(Key::Command(c)));
+        // After the commands: winit's text for Ctrl+Z is a plain "z".
+        } else if let Some(c) = char_key() {
+            self.dispatch(Event::Key(Key::Char(c)));
         } else if !(self.mods.control_key() && !self.mods.alt_key() || self.mods.super_key())
             && let Some(t) = text
         {

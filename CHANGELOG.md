@@ -7,6 +7,9 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 
 ### Breaking
 
+- A character key pressed with Ctrl (Cmd on macOS) arrives as the new
+  `Key::Command`, not as `Key::Char`, so Ctrl+Z is no longer taken for a Z:
+  match `Key::Command('z')` where a handler relied on it.
 - `Handle<Overlays>::confirm` takes the label of its Cancel button after
   `ok`, so apps can translate it: write
   `ov.confirm(cx, title, body, "Delete", "Cancel", on_ok)`.
@@ -33,7 +36,7 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 - Dashed and dotted lines: `path::dash` cuts a line by a pattern, and
   `Path::outline` draws one along curves, solid or dashed, open or closed.
   `path::flatten` gives a curve's points.
-- `Key::Command`: a letter pressed with Ctrl (Cmd on macOS), e.g. to undo or
+- `Key::Command`: a character key pressed with Ctrl (Cmd on macOS), e.g. to undo or
   save; it reaches `on_key` while a text field is focused too.
 - Scrollbars on `scroll`, `list`, `table` and text fields of several lines: a
   track with a thumb as long as the part in view, for the mouse to drag. They
