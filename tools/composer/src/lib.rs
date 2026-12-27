@@ -9,7 +9,7 @@ mod menu;
 mod panels;
 mod stage;
 
-use dfui::widgets::{Store, Styled, canvas, column, on_back, on_key, overlays, row};
+use dfui::widgets::{Store, Styled, canvas, column, on_back, on_key, opacity, overlays, row};
 use dfui::{App, Element, EventCx, Key, Radii, TextSizes, Theme};
 
 use editor::{Editor, Tool};
@@ -42,8 +42,8 @@ impl App for Composer {
                         panels::toolbar(&s, &files, e),
                         row([
                             panels::left(&s, e),
-                            stage::Stage(s.clone()).into(),
-                            panels::right(&s, e),
+                            artboard(&s, e.faded),
+                            panels::right(&s, &files, e),
                         ])
                         .fill()
                         .into(),
@@ -88,6 +88,25 @@ impl App for Composer {
     }
 }
 
+fn artboard(s: &Store<Editor>, faded: bool) -> Element {
+    let (page, items) = (s.clone(), s.clone());
+    let items = canvas(move |cx| stage::items(cx, &items.lock())).fill();
+    column([
+        canvas(move |cx| stage::page(cx, &mut page.lock()))
+            .absolute()
+            .inset(0.0)
+            .into(),
+        opacity(if faded { 0.4 } else { 1.0 }, items)
+            .absolute()
+            .inset(0.0)
+            .into(),
+        stage::Stage(s.clone()).into(),
+    ])
+    .grow(1.0)
+    .min_width(0.0)
+    .into()
+}
+
 fn keys(files: &Files) -> Element {
     let (s, files) = (files.store.clone(), files.clone());
     on_key(move |cx: &mut EventCx, k| {
@@ -105,6 +124,8 @@ fn keys(files: &Files) -> Element {
             Key::Char('v') => done(&Editor::finish),
             // From the end of a selected line, the pen goes on drawing it.
             Key::Char('p') => done(&|e| e.tool = Tool::Pen),
+            Key::Char('r') => done(&|e| e.unreferenced = !e.unreferenced),
+            Key::Char('t') => done(&|e| e.faded = !e.faded),
             Key::Char('0') => done(&|e| e.view = None),
             Key::Command('z') => done(&Editor::undo),
             Key::Command('Z' | 'y') => done(&Editor::redo),

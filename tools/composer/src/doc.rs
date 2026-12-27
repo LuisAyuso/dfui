@@ -1,6 +1,8 @@
 //! What is being drawn: layers of shapes and components on an artboard of
 //! fixed size, saved as JSON.
 
+use std::path::{Path as FilePath, PathBuf};
+
 use dfui::path::{Point, Quad, Stroke};
 use dfui::{Color, Path, Rect, Role, Theme};
 use serde::{Deserialize, Serialize};
@@ -12,8 +14,20 @@ pub struct Document {
     pub width: f32,
     pub height: f32,
     pub background: Option<Paint>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference: Option<Reference>,
     /// Bottom first, as they paint.
     pub layers: Vec<Layer>,
+}
+
+/// An image to draw after, shown under the layers and never exported.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Reference {
+    /// In the file relative to it, if the image lies beside or below it.
+    pub path: PathBuf,
+    pub frame: Frame,
+    /// 0..=100.
+    pub percent: u8,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -675,6 +689,10 @@ impl Item {
     }
 }
 
+fn folder(path: &FilePath) -> Option<PathBuf> {
+    Some(std::path::absolute(path).ok()?.parent()?.to_owned())
+}
+
 impl Document {
     pub fn new() -> Document {
         Document {
@@ -682,6 +700,7 @@ impl Document {
             width: 360.0,
             height: 480.0,
             background: Some(Paint::role(Role::Surface)),
+            reference: None,
             layers: vec![Layer::new(1, "Decoration"), Layer::new(2, "Content")],
         }
     }
@@ -731,10 +750,25 @@ impl Document {
             .unwrap()
     }
 
-    pub fn read(path: &std::path::Path) -> Result<Document, String> {
+    pub fn read(path: &FilePath) -> Result<Document, String> {
         let s = std::fs::read_to_string(path).map_err(|e| e.to_string());
         let doc = s.and_then(|s| Document::from_json(&s));
-        doc.map_err(|e| format!("{}: {e}", path.display()))
+        let mut doc = doc.map_err(|e| format!("{}: {e}", path.display()))?;
+        if let (Some(r), Some(dir)) = (&mut doc.reference, folder(path)) {
+            r.path = dir.join(&r.path);
+        }
+        Ok(doc)
+    }
+
+    /// The file's text for `path`, which [`read`](Self::read) takes back.
+    pub fn written(&self, path: &FilePath) -> String {
+        let mut doc = self.clone();
+        if let (Some(r), Some(dir)) = (&mut doc.reference, folder(path))
+            && let Ok(near) = r.path.strip_prefix(dir)
+        {
+            r.path = near.to_owned();
+        }
+        doc.to_json()
     }
 
     pub fn from_json(s: &str) -> Result<Document, String> {

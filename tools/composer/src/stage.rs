@@ -1,5 +1,5 @@
-//! The artboard: paints the document as the exported code will, with handles
-//! for the selected item over it.
+//! The artboard: paints the document as the exported code will, over the
+//! reference image, with handles for the selected item on top.
 
 use dfui::path::{Point, Stroke, dash};
 use dfui::taffy::Style;
@@ -24,6 +24,7 @@ const OUTSET: f32 = 18.0;
 /// Segments shorter than this on screen have no bend handle.
 const ROOM: f32 = 30.0;
 
+/// Handles and guides over [`page`] and [`items`], and all input.
 pub struct Stage(pub Store<Editor>);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -48,6 +49,42 @@ struct State {
     moved: bool,
     click: Option<(Instant, Point)>,
     hover: Option<Point>,
+}
+
+/// The page with its reference image, below the components.
+pub fn page(cx: &mut PaintCx, e: &mut Editor) {
+    // Painted before the rest, which places itself by it.
+    e.stage = cx.rect;
+    cx.fill(cx.rect, 0.0, cx.theme.track);
+    let v = e.view();
+    let r = v.rect(Rect::new(0.0, 0.0, e.doc.width, e.doc.height));
+    cx.with_clip(cx.rect, |cx| {
+        cx.shadow(r, 0.0, Elevation::Low);
+        cx.fill(r, 0.0, cx.theme.background);
+        if let Some(b) = e.doc.background {
+            cx.fill(r, 0.0, b.color(cx.theme));
+        }
+        let reference = e.doc.reference.as_ref().filter(|_| !e.unreferenced);
+        if let (Some(i), Some(bitmap)) = (reference, e.picture()) {
+            let tint = Color::WHITE.alpha(f32::from(i.percent) / 100.0);
+            let at = v.rect(i.frame.rect());
+            cx.with_clip(r, |cx| cx.image(at, bitmap, 0.0, tint));
+        }
+    });
+}
+
+/// The components on their layers.
+pub fn items(cx: &mut PaintCx, e: &Editor) {
+    let v = e.view();
+    let page = Rect::new(0.0, 0.0, e.doc.width, e.doc.height);
+    cx.with_clip(cx.rect, |cx| {
+        cx.with_clip(v.rect(page), |cx| {
+            let shown = e.doc.layers.iter().filter(|l| !l.hidden);
+            for item in shown.flat_map(|l| &l.items) {
+                draw(cx, item, v, page);
+            }
+        });
+    });
 }
 
 impl From<Stage> for Element {
@@ -277,25 +314,9 @@ impl Widget for Stage {
 
     fn paint(&self, cx: &mut PaintCx) {
         let hover = cx.state.get::<State>().hover;
-        let mut e = self.0.lock();
-        e.stage = cx.rect;
-        let e = &*e;
-        cx.fill(cx.rect, 0.0, cx.theme.track);
+        let e = &*self.0.lock();
         cx.with_clip(cx.rect, |cx| {
             let v = e.view();
-            let page = Rect::new(0.0, 0.0, e.doc.width, e.doc.height);
-            let r = v.rect(page);
-            cx.shadow(r, 0.0, Elevation::Low);
-            cx.fill(r, 0.0, cx.theme.background);
-            if let Some(b) = e.doc.background {
-                cx.fill(r, 0.0, b.color(cx.theme));
-            }
-            cx.with_clip(r, |cx| {
-                let shown = e.doc.layers.iter().filter(|l| !l.hidden);
-                for item in shown.flat_map(|l| &l.items) {
-                    draw(cx, item, v, page);
-                }
-            });
             guides(cx, e, v);
             if let Some(item) = e.item() {
                 handles(cx, e, item, v);

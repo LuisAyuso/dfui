@@ -320,6 +320,25 @@ fn pictures_of_the_editor() {
     r.0.settle();
     keep("drop", &r.0.shot(1.0));
 
+    // The ticket's own picture, a little off, under the ticket.
+    let shot = std::env::temp_dir().join(format!("composer-{}.png", std::process::id()));
+    let p = Bench::new(Page(|| Ticket::default().view()), Ticket::SIZE).shot(2.0);
+    image::save_buffer(&shot, &p.rgba, p.width, p.height, image::ColorType::Rgba8).unwrap();
+    let mut r = Rig::new(Document::from_json(DOC).unwrap());
+    r.1.update(|e| {
+        e.refer(shot.clone());
+        e.edit_reference("x", |r| r.frame.x += 12.0);
+    });
+    r.0.settle();
+    let solid = r.0.shot(1.0);
+    keep("reference", &solid);
+    r.0.key(Key::Char('t'));
+    r.0.settle();
+    let faded = r.0.shot(1.0);
+    keep("faded", &faded);
+    assert!(solid.rgba != faded.rgba);
+    std::fs::remove_file(shot).unwrap();
+
     let mut r = Rig::new(Document::new());
     r.1.update(|e| {
         e.add(Part::Star, Some([180.0, 360.0]));

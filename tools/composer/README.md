@@ -36,6 +36,15 @@ writes the code again.
   reorder layers. The eye hides a layer, also from the export; the lock keeps
   it from being picked on the page.
 
+## Copying a design
+
+**File → Reference image…** puts a picture (PNG, JPEG or WebP) under the
+layers to draw over, as large as fits the page. With nothing selected, the
+panel on the right sets its opacity, place and width, and **Fit page**
+gives the page its proportions. T makes the components see-through and back; R
+hides the picture. It isn't exported; the drawing keeps the path to it,
+relative if the picture is in the drawing's folder.
+
 | Key | |
 | --- | --- |
 | Arrows, with Shift | Move by 1 or 10 px |
@@ -45,6 +54,7 @@ writes the code again.
 | Ctrl+N, Ctrl+O | New drawing, open one |
 | Ctrl+S, Ctrl+Shift+S | Save, save as |
 | Ctrl+Q | Quit |
+| T, R | See-through components, reference image |
 | Wheel, Ctrl+wheel, 0 | Pan, zoom, fit |
 
 ## Using the code

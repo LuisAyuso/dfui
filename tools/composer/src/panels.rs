@@ -10,7 +10,7 @@ use dfui::{
     Element, Event, EventCx, Font, PaintCx, Path, Rect, Role, Rounding, Text, TextSize, Widget,
 };
 
-use crate::doc::{Align, Dash, Document, Ink, Item, Kind, Line, Outline, Paint, ROLES};
+use crate::doc::{Align, Dash, Document, Frame, Ink, Item, Kind, Line, Outline, Paint, ROLES};
 use crate::editor::{Editor, PARTS, Part, Spot, Tool, View};
 use crate::files::Files;
 use crate::menu::{Entry, command};
@@ -102,6 +102,10 @@ fn menus(s: &Ed, files: &Files, e: &Editor) -> Vec<(&'static str, Vec<Entry>)> {
                     .into(),
                 command("Copy Rust code", "", copy).into(),
                 Entry::Line,
+                command("Reference image…", "", file(|f, _| f.refer()))
+                    .enabled(!e.picking)
+                    .into(),
+                Entry::Line,
                 command("Quit", "Ctrl+Q", file(Files::quit)).into(),
             ],
         ),
@@ -130,6 +134,21 @@ fn menus(s: &Ed, files: &Files, e: &Editor) -> Vec<(&'static str, Vec<Entry>)> {
                     .enabled(e.view.is_some())
                     .into(),
                 Entry::Line,
+                command(
+                    "Reference image",
+                    "R",
+                    s.with(|e| e.unreferenced = !e.unreferenced),
+                )
+                .enabled(e.doc.reference.is_some())
+                .checked(e.doc.reference.is_some() && !e.unreferenced)
+                .into(),
+                command(
+                    "See-through components",
+                    "T",
+                    s.with(|e| e.faded = !e.faded),
+                )
+                .checked(e.faded)
+                .into(),
                 command("Snap to grid and guides", "", s.with(|e| e.snap = !e.snap))
                     .checked(e.snap)
                     .into(),
@@ -668,11 +687,11 @@ fn section(children: impl IntoIterator<Item = Element>) -> Container {
     column(children).gap(6.0)
 }
 
-pub fn right(s: &Ed, e: &Editor) -> Element {
+pub fn right(s: &Ed, files: &Files, e: &Editor) -> Element {
     // Each selection has fields, with their drafts and carets, of its own.
     let (body, key) = match e.item() {
         Some(i) => (item(s, e, i), i.id),
-        None => (page(s, e), 0),
+        None => (page(s, files, e), 0),
     };
     let body = Element::from(body.padding(12.0)).key(key);
     container(scroll(container(body)).fill())
@@ -682,7 +701,7 @@ pub fn right(s: &Ed, e: &Editor) -> Element {
         .into()
 }
 
-fn page(s: &Ed, e: &Editor) -> Container {
+fn page(s: &Ed, files: &Files, e: &Editor) -> Container {
     let d = &e.doc;
     let layer = d.layers.iter().find(|l| l.id == e.layer);
     let size = 1.0..=10_000.0;
@@ -744,6 +763,69 @@ fn page(s: &Ed, e: &Editor) -> Container {
                 .padding_top(12.0)
             })
             .into(),
+        reference(s, files, e).padding_top(12.0).into(),
+    ])
+}
+
+fn reference(s: &Ed, files: &Files, e: &Editor) -> Container {
+    let files = files.clone();
+    let choose = |label| action(label, !e.picking, move |_| files.refer());
+    let Some(r) = &e.doc.reference else {
+        return section([title("Reference image"), row([choose("Choose…")]).into()]);
+    };
+    let name = r.path.file_name().unwrap_or_default().to_string_lossy();
+    let name = match e.picture() {
+        Some(_) => small(name).color(Role::Muted),
+        None => small(format!("{name} can't be read")).color(Role::Danger),
+    };
+    let f = r.frame;
+    let far = -10_000.0..=10_000.0;
+    let set = |tag: &'static str, f: fn(&mut Frame, f32)| {
+        s.set(move |e: &mut Editor, v: f32| e.edit_reference(tag, |r| f(&mut r.frame, v)))
+    };
+    let fade = slider(f32::from(r.percent) / 100.0, 0.0..=1.0)
+        .height(CONTROL)
+        .on_change(s.set(|e, v: f32| {
+            e.edit_reference("ref opacity", |r| r.percent = (v * 100.0).round() as u8);
+        }));
+    section([
+        title("Reference image"),
+        name.max_lines(1).into(),
+        field("Opacity", fade),
+        pair(
+            "Position",
+            number(f.x, far.clone(), set("ref x", |f, v| f.x = v)),
+            number(f.y, far, set("ref y", |f, v| f.y = v)),
+        ),
+        field(
+            "Width",
+            number(
+                f.w,
+                1.0..=10_000.0,
+                set("ref w", |f, v| (f.w, f.h) = (v, f.h * v / f.w)),
+            ),
+        ),
+        check(
+            e.faded,
+            small("See-through components"),
+            s.set(|e, on| e.faded = on),
+        )
+        .into(),
+        row([
+            choose("Change…"),
+            action("Fit page", true, s.with(Editor::match_page)),
+            action(
+                "Remove",
+                true,
+                s.with(|e| {
+                    e.seal();
+                    e.edit("reference", |d| d.reference = None);
+                    e.seal();
+                }),
+            ),
+        ])
+        .gap(6.0)
+        .into(),
     ])
 }
 

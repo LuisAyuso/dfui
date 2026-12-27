@@ -2,11 +2,13 @@
 
 use std::path::{Path, PathBuf};
 
+use dfui::Bitmap;
 use dfui::path::Point;
 use dfui::{Rect, Role};
 
 use crate::doc::{
     Align, Document, Frame, Item, Kind, Label, Layer, Line, Node, Outline, Paint, Picture, Push,
+    Reference,
 };
 use crate::export;
 
@@ -108,6 +110,12 @@ pub struct Editor {
     pub message: String,
     /// Shows the editor, and so the document, in the dark theme.
     pub dark: bool,
+    /// Shows the components see-through, over the reference image.
+    pub faded: bool,
+    /// Leaves out the reference image.
+    pub unreferenced: bool,
+    /// The reference image, and the file it was read from.
+    picture: Option<(PathBuf, Option<Bitmap>)>,
     saved: Document,
     undo: Vec<Document>,
     redo: Vec<Document>,
@@ -117,14 +125,83 @@ pub struct Editor {
 
 impl Editor {
     pub fn new(doc: Document, path: Option<PathBuf>) -> Editor {
-        Editor {
+        let mut e = Editor {
             layer: doc.layers.last().map_or(0, |l| l.id),
             saved: doc.clone(),
             doc,
             path,
             snap: true,
             ..Editor::default()
+        };
+        e.look();
+        e
+    }
+
+    /// Reads the reference image if it is another one than before.
+    fn look(&mut self) {
+        let path = self.doc.reference.as_ref().map(|r| r.path.clone());
+        if self.picture.as_ref().map(|p| &p.0) == path.as_ref() {
+            return;
         }
+        self.picture = path.map(|path| {
+            let bitmap = read_image(&path);
+            if let Err(why) = &bitmap {
+                self.message = why.clone();
+            }
+            (path, bitmap.ok())
+        });
+    }
+
+    /// The reference image, unless there is none or it can't be read.
+    pub fn picture(&self) -> Option<&Bitmap> {
+        self.picture.as_ref()?.1.as_ref()
+    }
+
+    /// Puts the image at `path` under the drawing, as large as fits the page.
+    pub fn refer(&mut self, path: PathBuf) {
+        let bitmap = match read_image(&path) {
+            Ok(b) => b,
+            Err(why) => return self.message = why,
+        };
+        let (w, h) = (bitmap.width() as f32, bitmap.height() as f32);
+        self.picture = Some((path.clone(), Some(bitmap)));
+        self.unreferenced = false;
+        self.seal();
+        self.edit("reference", |d| {
+            let (w, h) = match d.width * h <= d.height * w {
+                true => (d.width, d.width * h / w),
+                false => (d.height * w / h, d.height),
+            };
+            let frame = Frame::new((d.width - w) / 2.0, (d.height - h) / 2.0, w, h);
+            let percent = d.reference.as_ref().map_or(50, |r| r.percent);
+            d.reference = Some(Reference {
+                path,
+                frame,
+                percent,
+            });
+        });
+        self.seal();
+    }
+
+    /// Gives the page the reference image's shape at its present width, with
+    /// the image filling it.
+    pub fn match_page(&mut self) {
+        self.seal();
+        self.edit("match page", |d| {
+            if let Some(r) = &mut d.reference {
+                d.height = (d.width * r.frame.h / r.frame.w).round().max(1.0);
+                r.frame = Frame::new(0.0, 0.0, d.width, d.height);
+            }
+        });
+        self.seal();
+    }
+
+    pub fn edit_reference(&mut self, tag: &str, f: impl FnOnce(&mut Reference)) {
+        self.edit(tag, |d| {
+            if let Some(r) = &mut d.reference {
+                f(r);
+            }
+        });
     }
 
     pub fn dirty(&self) -> bool {
@@ -177,6 +254,7 @@ impl Editor {
     /// Drops what refers to things the document no longer has.
     fn settle(&mut self) {
         self.seal();
+        self.look();
         if self.selected.is_some_and(|id| self.doc.item(id).is_none()) {
             self.selected = None;
         }
@@ -633,7 +711,7 @@ impl Editor {
     pub fn save_to(&mut self, path: PathBuf) {
         let code = path.with_extension("rs");
         let done = writable(&path, &code).and_then(|()| {
-            std::fs::write(&path, self.doc.to_json())
+            std::fs::write(&path, self.doc.written(&path))
                 .and_then(|()| std::fs::write(&code, export::export(&self.doc)))
                 .map_err(|e| e.to_string())
         });
@@ -647,6 +725,17 @@ impl Editor {
             Err(e) => format!("Couldn't save {}: {e}", path.display()),
         };
     }
+}
+
+fn read_image(path: &Path) -> Result<Bitmap, String> {
+    // By its contents: a screenshot's extension may be wrong.
+    let image = image::ImageReader::open(path)
+        .and_then(image::ImageReader::with_guessed_format)
+        .map_err(|e| e.to_string())
+        .and_then(|r| r.decode().map_err(|e| e.to_string()))
+        .map_err(|e| format!("Couldn't read {}: {e}", path.display()))?;
+    let (w, h) = (image.width(), image.height());
+    Ok(Bitmap::from_rgba8(w, h, image.into_rgba8().into_raw()))
 }
 
 /// Whether the module can go to `code` without replacing the document or
@@ -924,5 +1013,38 @@ mod tests {
         other.load(path);
         assert!(other.doc == e.doc && !other.message.is_empty());
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_reference_moves_with_the_drawing_and_is_not_exported() {
+        let dir = std::env::temp_dir().join(format!("dfui-composer-ref-{}", std::process::id()));
+        let moved = dir.with_extension("moved");
+        std::fs::create_dir_all(&dir).unwrap();
+        image::RgbaImage::new(100, 200)
+            .save(dir.join("shot.png"))
+            .unwrap();
+        let mut e = editor();
+        let plain = export::export(&e.doc);
+        e.refer(dir.join("missing.png"));
+        assert!(e.doc.reference.is_none() && e.message.contains("missing.png"));
+        e.refer(dir.join("shot.png"));
+        let frame = |e: &Editor| e.doc.reference.as_ref().unwrap().frame;
+        assert_eq!(frame(&e), Frame::new(60.0, 0.0, 240.0, 480.0), "it fits");
+        assert_eq!(export::export(&e.doc), plain);
+        e.match_page();
+        assert_eq!((e.doc.width, e.doc.height), (360.0, 720.0));
+        assert_eq!(frame(&e), Frame::new(0.0, 0.0, 360.0, 720.0));
+        e.undo();
+        e.undo();
+        assert!(e.picture().is_none());
+        e.redo();
+        assert!(e.picture().is_some());
+
+        e.save_to(dir.join("a.json"));
+        std::fs::rename(&dir, &moved).unwrap();
+        let mut other = editor();
+        other.load(moved.join("a.json"));
+        assert!(other.picture().is_some(), "{}", other.message);
+        std::fs::remove_dir_all(moved).unwrap();
     }
 }

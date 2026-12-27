@@ -7,10 +7,8 @@ publish = false
 
 [dependencies]
 dfui = { path = "../.." }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 # The system's file dialogs, on Linux through the desktop portal.
 rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-
-[dev-dependencies]
-image = { version = "0.25", default-features = false, features = ["png"] }
