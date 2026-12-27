@@ -201,6 +201,13 @@ impl<A: App> ApplicationHandler for Runtime<A> {
         match event {
             WindowEvent::CloseRequested => el.exit(),
             WindowEvent::Resized(size) => self.resized(size.width, size.height),
+            // Not every platform follows it with a resize, e.g. for a
+            // maximized window.
+            WindowEvent::ScaleFactorChanged { .. } => {
+                if let Some((w, h)) = self.renderer.as_ref().map(|r| r.window().size()) {
+                    self.resized(w, h);
+                }
+            }
             WindowEvent::RedrawRequested => self.paint(),
             WindowEvent::Occluded(o) => {
                 if std::mem::replace(&mut self.occluded, o) && !o {
