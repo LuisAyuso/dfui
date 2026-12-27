@@ -308,7 +308,7 @@ unsafe fn peak(frame: *const ff::AVFrame) -> Option<f32> {
         }
         let m = &*(side(ff::AVFrameSideDataType::MASTERING_DISPLAY_METADATA)? as *const Mastering);
         let ff::AVRational { num, den } = m.max_luminance;
-        (m.has_luminance != 0 && num > 0 && den > 0).then(|| num as f32 / den as f32)
+        (m.has_luminance != 0 && num > 0 && den > 0).then_some(num as f32 / den as f32)
     }
 }
 

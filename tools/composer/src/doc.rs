@@ -369,7 +369,7 @@ fn along(q: Quad, d: f32, from_end: bool) -> f32 {
 fn heading(a: Point, b: Point, c: Point) -> Option<Point> {
     let to = if distance(a, b) > 1e-4 { b } else { c };
     let len = distance(a, to);
-    (len > 1e-4).then(|| [(to[0] - a[0]) / len, (to[1] - a[1]) / len])
+    (len > 1e-4).then_some([(to[0] - a[0]) / len, (to[1] - a[1]) / len])
 }
 
 /// How far the line turns from `a` into `b`, in radians; `None` where it all
