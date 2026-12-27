@@ -970,14 +970,21 @@ impl<A: App> Runtime<A> {
             self.dispatch(Event::Key(k));
         } else if let Some(c) = char_key() {
             self.dispatch(Event::Key(Key::Char(c)));
-        } else if shortcut("v") {
+        } else if shortcut("v") && self.focused.is_some() {
             // Pasting is typing the clipboard's text.
-            if self.focused.is_some()
-                && let Some(t) = self.pasted()
+            if let Some(t) = self.pasted()
                 && !t.is_empty()
             {
                 self.dispatch(Event::Text(t));
             }
+        } else if let (true, WKey::Character(c)) = (command && !self.mods.alt_key(), key)
+            && let Some(c) = c.chars().next()
+        {
+            let c = match self.mods.shift_key() {
+                true => c.to_ascii_uppercase(),
+                false => c.to_ascii_lowercase(),
+            };
+            self.dispatch(Event::Key(Key::Command(c)));
         } else if !(self.mods.control_key() && !self.mods.alt_key() || self.mods.super_key())
             && let Some(t) = text
         {

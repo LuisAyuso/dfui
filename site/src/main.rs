@@ -15,6 +15,7 @@ const WIDGETS: &[&str] = &[
     "button",
     "chip",
     "icon",
+    "canvas",
     "layout",
     "scroll",
     "stateful",

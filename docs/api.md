@@ -104,6 +104,9 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Stroke::round(width: f32) -> Stroke`: Round ends, bevelled bends.
 - `fn stroke(points: &[Point], s: Stroke) -> Vec<Vec<Point>>`: The line through `points` as polygons: a rectangle per segment, a triangle on the outside of each bend and half-disk caps, all wound the same way so overlaps fill as one.
 - `Path::stroke(points: &[Point], s: Stroke) -> Path`: The line through `points`, ready for `PaintCx::path`; see [`stroke`].
+- `fn flatten(quads: &[Quad]) -> Vec<Point>`: The points of a line along `quads`, each starting where the last ended, for [`stroke`] and [`dash`].
+- `fn dash(points: &[Point], pattern: &[f32]) -> Vec<Vec<Point>>`: The line through `points` cut into dashes: `pattern` is the lengths of dash and gap in turn, logical px, as in SVG.
+- `Path::outline(quads: &[Quad], s: Stroke, pattern: &[f32]) -> Path`: The line along `quads`, each starting where the last ended, dashed by `pattern` as [`dash`] takes it, or solid with an empty one.
 - `struct Shape(pub(crate) Rc<ShapeData>)`: A [`Path`] stored on the GPU once, like a glyph, and drawn into any rect with `PaintCx::shape`: scaling it costs nothing.
 - `Shape::from_bytes(bytes: &[u8]) -> Option<Shape>`: A shape written by the `svg2path` tool, usually `include_bytes!`d; `None` if `bytes` aren't one or are truncated.
 - `Shape::new(path: Path, view: Rect) -> Shape`: `path` with `view` as the box that `PaintCx::shape` maps onto its target rect, like an SVG `viewBox`.
@@ -402,6 +405,11 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Button::flat(self) -> Self`: No drop shadow; it keeps the accent fill and centres its child.
 - `Button::list_item(self) -> Self`: A row of a list: no shadow, the surface color so only hover and press show, ink-colored text, as wide as its parent with the child stretched across it, e.g. `button(row([name.grow(1.0), value])).list_item()`.
 - `Button::enabled(self, on: bool) -> Self`: When false the button is dimmed and ignores input; it keeps its size.
+
+### src/widgets/canvas.rs
+
+- `struct Canvas`: A box painted by a closure; see [`canvas`].
+- `fn canvas(paint: impl Fn(&mut PaintCx) + 'static) -> Canvas`: A box that `paint` draws, in `cx.rect`: decorations, a sparkline, a dashed frame.
 
 ### src/widgets/chip.rs
 

@@ -28,6 +28,13 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 
 ### Added
 
+- `canvas(|cx| ..)`: a box a closure paints, for decorations and small
+  drawings that don't need a widget of their own.
+- Dashed and dotted lines: `path::dash` cuts a line by a pattern, and
+  `Path::outline` draws one along curves, solid or dashed, open or closed.
+  `path::flatten` gives a curve's points.
+- `Key::Command`: a letter pressed with Ctrl (Cmd on macOS), e.g. to undo or
+  save; it reaches `on_key` while a text field is focused too.
 - Scrollbars on `scroll`, `list`, `table` and text fields of several lines: a
   track with a thumb as long as the part in view, for the mouse to drag. They
   slide in while used and out when left alone; `.scrollbar(Scrollbar::Always)`

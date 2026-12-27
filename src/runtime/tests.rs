@@ -787,6 +787,32 @@ impl App for Keys {
 }
 
 #[test]
+fn commands_reach_on_key_while_a_field_is_focused() {
+    let mut rt = Runtime::new(Keys);
+    rt.viewport = (200.0, 200.0);
+    rt.relayout();
+    let ctrl = winit::keyboard::ModifiersState::CONTROL;
+    let shift = winit::keyboard::ModifiersState::SHIFT;
+    rt.mods = if cfg!(target_os = "macos") {
+        winit::keyboard::ModifiersState::SUPER
+    } else {
+        ctrl
+    };
+    let field = rt.placed.last().unwrap().rect;
+    let (x, y) = (field.x + 5.0, field.y + 5.0);
+    rt.key_pressed(&WKey::Character("v".into()), Some("\u{16}"));
+    rt.dispatch(Event::PointerDown { x, y });
+    rt.dispatch(Event::PointerUp { x, y });
+    rt.key_pressed(&WKey::Character("s".into()), Some("\u{13}"));
+    rt.mods |= shift;
+    rt.key_pressed(&WKey::Character("Z".into()), Some("\u{1a}"));
+    assert_eq!(
+        *root::<Vec<Key>, _>(&mut rt),
+        [Key::Command('v'), Key::Command('s'), Key::Command('Z')]
+    );
+}
+
+#[test]
 fn keys_reach_on_key_unless_a_field_is_focused() {
     let mut rt = Runtime::new(Keys);
     rt.viewport = (200.0, 200.0);

@@ -20,6 +20,7 @@ macro_rules! example {
 mod block;
 mod builder;
 mod button;
+mod canvas;
 mod chip;
 mod container;
 mod icon;
@@ -57,6 +58,7 @@ use taffy::{
 pub use block::{BlockPointer, block_pointer};
 pub use builder::{Builder, Seen, Snapshot, future_builder, stream_builder, watch, watch_all};
 pub use button::{Button, Gesture, Tap, button};
+pub use canvas::{Canvas, canvas};
 pub use chip::{badge, chip, choice_chip};
 pub use container::{Container, column, container, row, spacer};
 pub use icon::{Icon, icon, icon_button};

@@ -587,6 +587,10 @@ impl Widget for TextInput {
                 cx.stop();
                 return;
             }
+            // Commands too, e.g. saving while typing.
+            if matches!(k, Key::Command(_)) {
+                return;
+            }
             if multi || !matches!(k, Key::Up | Key::Down) {
                 cx.stop();
             }

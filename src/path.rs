@@ -161,6 +161,122 @@ impl Path {
     }
 }
 
+/// How far a [`flatten`]ed curve may stray from the true one, logical px.
+const FLAT: f32 = 0.05;
+/// Dashes one line is cut into at most, so a tiny pattern can't run away.
+const MAX_DASHES: f32 = 10_000.0;
+/// Shortest dash drawn: with round caps, a dot.
+const DOT: f32 = 0.01;
+
+/// The points of a line along `quads`, each starting where the last ended,
+/// for [`stroke`] and [`dash`].
+pub fn flatten(quads: &[Quad]) -> Vec<Point> {
+    let mut out: Vec<Point> = quads.first().map(|q| q[0]).into_iter().collect();
+    for &[a, c, b] in quads {
+        // A chord over 1/n of a quadratic is off by |a - 2c + b| / 4n².
+        let off = (a[0] - 2.0 * c[0] + b[0]).hypot(a[1] - 2.0 * c[1] + b[1]);
+        let n = (off / (4.0 * FLAT)).sqrt().ceil().clamp(1.0, 100.0) as usize;
+        out.extend((1..n).map(|i| {
+            let t = i as f32 / n as f32;
+            let (u, v, w) = ((1.0 - t) * (1.0 - t), 2.0 * t * (1.0 - t), t * t);
+            [0, 1].map(|k| u * a[k] + v * c[k] + w * b[k])
+        }));
+        out.push(b);
+    }
+    out
+}
+
+/// The line through `points` cut into dashes: `pattern` is the lengths of
+/// dash and gap in turn, logical px, as in SVG. A dash of 0 is a dot under
+/// [`Stroke::round`]. Around a line that ends where it starts the pattern is
+/// stretched to fit a whole number of times, so no seam shows.
+pub fn dash(points: &[Point], pattern: &[f32]) -> Vec<Vec<Point>> {
+    let lengths = points.windows(2).map(|w| distance(w[0], w[1]));
+    let total: f32 = lengths.sum();
+    // An odd pattern runs twice, so dash and gap alternate.
+    let turns = 1 + pattern.len() % 2;
+    let mut pattern = pattern.repeat(turns);
+    let period: f32 = pattern.iter().sum();
+    let valid = pattern.iter().all(|&l| l >= 0.0) && period > 0.0 && period.is_finite();
+    if !valid || total <= 0.0 || total / period > MAX_DASHES {
+        return vec![points.to_vec()];
+    }
+    if points.first() == points.last() {
+        let fit = total / period / (total / period).round().max(1.0);
+        pattern.iter_mut().for_each(|l| *l *= fit);
+    }
+    let mut out = Vec::new();
+    let (mut start, mut i) = (0.0, 0);
+    let open = points.first() != points.last();
+    while start <= total + DOT {
+        let len = pattern[i % pattern.len()];
+        if start >= total - DOT {
+            // Nothing is left for a dash, but a dot may sit right on the end.
+            if i % 2 == 0 && len == 0.0 && open {
+                out.push(between(points, total - DOT, total));
+            }
+            break;
+        }
+        if i % 2 == 0 {
+            out.push(between(points, start, (start + len.max(DOT)).min(total)));
+        }
+        start += len;
+        i += 1;
+    }
+    out
+}
+
+fn distance(a: Point, b: Point) -> f32 {
+    (b[0] - a[0]).hypot(b[1] - a[1])
+}
+
+/// The part of the line through `points` from `from` to `to` px along it.
+fn between(points: &[Point], from: f32, to: f32) -> Vec<Point> {
+    let (mut out, mut at) = (Vec::new(), 0.0);
+    for w in points.windows(2) {
+        let len = distance(w[0], w[1]);
+        let (a, b) = (at, at + len);
+        at = b;
+        if len <= 0.0 || b <= from {
+            continue;
+        }
+        let on = |d: f32| [0, 1].map(|k| w[0][k] + (w[1][k] - w[0][k]) * ((d - a) / len));
+        if out.is_empty() {
+            out.push(on(from.max(a)));
+        }
+        out.push(on(to.min(b)));
+        if b >= to {
+            break;
+        }
+    }
+    out
+}
+
+impl Path {
+    /// The line along `quads`, each starting where the last ended, dashed by
+    /// `pattern` as [`dash`] takes it, or solid with an empty one. A line that
+    /// ends where it starts is joined there.
+    pub fn outline(quads: &[Quad], s: Stroke, pattern: &[f32]) -> Path {
+        let mut points = flatten(quads);
+        if !pattern.is_empty() {
+            let dashes = dash(&points, pattern);
+            let contours = dashes.iter().flat_map(|d| Path::stroke(d, s).contours);
+            return Path {
+                contours: contours.collect(),
+            };
+        }
+        // Started halfway along an edge, the ends meet flush and every
+        // corner is a bend.
+        if points.len() > 2 && points.first() == points.last() {
+            let (a, b) = (points[0], points[1]);
+            let middle = [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
+            points[0] = middle;
+            points.push(middle);
+        }
+        Path::stroke(&points, s)
+    }
+}
+
 /// A [`Path`] stored on the GPU once, like a glyph, and drawn into any rect
 /// with `PaintCx::shape`: scaling it costs nothing. Use it for icons and
 /// other shapes drawn every frame; cheap to clone. Equal shapes share their
@@ -314,6 +430,64 @@ mod tests {
                 .contours
                 .len(),
             1
+        );
+    }
+
+    #[test]
+    fn flattened_curves_stay_on_the_curve() {
+        let q = [[0.0, 0.0], [50.0, 100.0], [100.0, 0.0]];
+        let p = flatten(&[q]);
+        assert!(p.len() > 10);
+        for [x, y] in &p {
+            let t = x / 100.0;
+            assert!((y - 200.0 * t * (1.0 - t)).abs() < 1e-3);
+        }
+        let straight = line([0.0, 0.0], [9.0, 0.0]);
+        assert_eq!(flatten(&[straight]), [[0.0, 0.0], [9.0, 0.0]]);
+    }
+
+    #[test]
+    fn dashes_follow_bends_and_dots_have_a_length() {
+        let bend = [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]];
+        let d = dash(&bend, &[8.0, 4.0]);
+        assert_eq!(d.len(), 2);
+        assert_eq!(d[0], [[0.0, 0.0], [8.0, 0.0]]);
+        assert_eq!(d[1], [[10.0, 2.0], [10.0, 10.0]]);
+        let across = dash(&bend, &[2.0, 6.0, 4.0, 1.0]);
+        assert_eq!(across[1], [[8.0, 0.0], [10.0, 0.0], [10.0, 2.0]]);
+        let dots = dash(&bend, &[0.0, 5.0]);
+        assert_eq!(dots.len(), 5, "one on each end");
+        assert_eq!(dots[4][1], [10.0, 10.0]);
+        assert!(
+            !Path::stroke(&dots[1], Stroke::round(2.0))
+                .contours
+                .is_empty()
+        );
+        assert_eq!(dash(&bend, &[0.0, 0.0]), [bend.to_vec()], "no pattern");
+    }
+
+    #[test]
+    fn a_closed_line_fits_whole_dashes_and_joins_its_corners() {
+        let p = [
+            [0.0, 0.0],
+            [10.0, 0.0],
+            [10.0, 10.0],
+            [0.0, 10.0],
+            [0.0, 0.0],
+        ];
+        let gaps = dash(&p, &[7.0, 4.0]);
+        assert_eq!(gaps.len(), 4);
+        assert_eq!(dash(&p, &[0.0, 5.0]).len(), 8, "no dot twice");
+        assert!(gaps.iter().all(|d| {
+            let len: f32 = d.windows(2).map(|w| distance(w[0], w[1])).sum();
+            (len - 7.0 * 40.0 / 44.0).abs() < 1e-3
+        }));
+        let edges: Vec<Quad> = p.windows(2).map(|w| line(w[0], w[1])).collect();
+        let solid = Path::outline(&edges, Stroke::new(2.0), &[]);
+        assert_eq!(
+            solid.contours.len(),
+            5 + 4,
+            "four edges, one halved, and four bends"
         );
     }
 
