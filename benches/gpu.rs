@@ -2,7 +2,7 @@ use criterion::{Criterion, criterion_group, criterion_main};
 use dfui::{Fit, GpuBench, Rect};
 
 mod common;
-use common::{Cards, Covers, TextWall};
+use common::{Cards, Covers, Slant, Slanted, TextWall};
 
 /// Phone-like target: 1080x2400 physical px at 2.625 scale.
 const SIZE: (u32, u32) = (1080, 2400);
@@ -40,6 +40,16 @@ fn frames(c: &mut Criterion) {
         GpuBench::new(Covers::new(Fit::Cover), SIZE, SCALE),
         None,
     );
+    for (name, how) in [
+        ("gpu/slanted_level", Slant::Level),
+        ("gpu/slanted_along_20", Slant::Along(20.0)),
+        ("gpu/slanted_along_45", Slant::Along(45.0)),
+        ("gpu/slanted_wavy", Slant::Wavy),
+        ("gpu/slanted_shapes_20", Slant::Shapes(20.0)),
+        ("gpu/slanted_shapes_45", Slant::Shapes(45.0)),
+    ] {
+        gpu_time(c, name, GpuBench::new(Slanted(how), SIZE, SCALE), None);
+    }
     // The FPS meter's area on the Bench screen: what a partial frame redraws.
     let meter = Rect::new(16.0, 16.0, 140.0, 28.0);
     gpu_time(

@@ -181,6 +181,14 @@ by the font size and offset by the pen position, it's the instance rect:
  pen ●──┴───┴──────── baseline
 ```
 
+`PaintCx::text_along` places each glyph's middle on a line and turns it to the
+line there. The instance then holds the angle and the box around the turned
+glyph, and the vertex shader turns the quad and what it reads: the fragment
+shader works in em space either way. Only the pixel's size needs a hand, as
+`fwidth` adds up both axes; the factor travels in the instance's kind, since
+even an unused branch per fragment made all frames 2 to 5% slower on an Intel
+HD 620. A glyph cut by the clip keeps an upright quad, which the clip can trim.
+
 Characters the font lacks fall back to `Font::DEFAULT`.
 
 ## Icons (`path.rs`, `widgets/icon.rs`)

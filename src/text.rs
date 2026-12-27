@@ -13,7 +13,7 @@ use unicode_bidi::{Level, ParagraphBidiInfo};
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::outline::{Block, Outlines};
-use crate::path::{Path, Point, Quad, Shape};
+use crate::path::{Path, Point, Quad, Shape, Track};
 use crate::render::{Color, Rect, Scene};
 use crate::theme::{TextSize, TextSizes, TextStyle};
 
@@ -1170,6 +1170,43 @@ impl Text {
                 gl.plane.h * px,
             );
             scene.glyph(r, gl.em, color, clip, gl.bands, None);
+        }
+    }
+
+    /// Draws `s` with its baseline along `points`; see `PaintCx::text_along`.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn draw_along(
+        &mut self,
+        s: &str,
+        font: Font,
+        size: TextSize,
+        color: Color,
+        points: &[Point],
+        origin: (f32, f32),
+        clip: Rect,
+        scene: &mut Scene,
+    ) {
+        let Some(track) = Track::new(points) else {
+            return;
+        };
+        let (px, base) = (self.px(size), self.ascent(font, size));
+        for g in &self.layout(s, font, size, None).glyphs {
+            let Some(gl) = self.glyph(g.face, g.id) else {
+                continue;
+            };
+            let (w, h) = (gl.plane.w * px, gl.plane.h * px);
+            // The glyph's middle, along the line and to its right.
+            let x = origin.0 + g.x + gl.plane.x * px + w / 2.0;
+            let y = origin.1 + g.y - base + gl.plane.y * px + h / 2.0;
+            let Some((p, [cos, sin])) = track.place(x, w) else {
+                continue;
+            };
+            let (cx, cy) = (p[0] - sin * y, p[1] + cos * y);
+            let r = Rect::new(cx - w / 2.0, cy - h / 2.0, w, h);
+            match sin.abs() < 1e-5 && cos > 0.0 {
+                true => scene.glyph(r, gl.em, color, clip, gl.bands, None),
+                false => scene.turned_glyph(r, gl.em, color, clip, gl.bands, [cos, sin], px),
+            }
         }
     }
 

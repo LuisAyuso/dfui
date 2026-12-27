@@ -106,6 +106,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Path::stroke(points: &[Point], s: Stroke) -> Path`: The line through `points`, ready for `PaintCx::path`; see [`stroke`].
 - `fn flatten(quads: &[Quad]) -> Vec<Point>`: The points of a line along `quads`, each starting where the last ended, for [`stroke`] and [`dash`].
 - `fn dash(points: &[Point], pattern: &[f32]) -> Vec<Vec<Point>>`: The line through `points` cut into dashes: `pattern` is the lengths of dash and gap in turn, logical px, as in SVG.
+- `fn length(points: &[Point]) -> f32`: Length of the line through `points`, logical px.
 - `Path::outline(quads: &[Quad], s: Stroke, pattern: &[f32]) -> Path`: The line along `quads`, each starting where the last ended, dashed by `pattern` as [`dash`] takes it, or solid with an empty one.
 - `struct Shape(pub(crate) Rc<ShapeData>)`: A [`Path`] stored on the GPU once, like a glyph, and drawn into any rect with `PaintCx::shape`: scaling it costs nothing.
 - `Shape::from_bytes(bytes: &[u8]) -> Option<Shape>`: A shape written by the `svg2path` tool, usually `include_bytes!`d; `None` if `bytes` aren't one or are truncated.
@@ -362,6 +363,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `PaintCx::truncate<'s>(&self, s: &'s str, font: Font, size: impl Into<TextSize>, max_width: f32, max_lines: usize) -> Cow<'s, str>`: `s` cut to fit `max_lines` lines of `max_width`, ending in "…" when cut.
 - `PaintCx::measure(&self, s: &str, font: Font, size: impl Into<TextSize>, max_width: Option<f32>) -> Rc<TextLayout>`: `s` laid out as `text` would draw it, for its `width` and `height`.
 - `PaintCx::text(&mut self, s: &str, font: Font, size: impl Into<TextSize>, color: Color, max_width: Option<f32>, origin: (f32, f32))`
+- `PaintCx::text_along(&mut self, s: &str, font: Font, size: impl Into<TextSize>, color: Color, points: &[Point], origin: (f32, f32))`: `s` along the line through `points`, each letter turned to it: text on a curve, from [`path::flatten`](crate::path::flatten), or at an angle, on a straight line.
 - `struct EventCx<'a>`
 - `EventCx::direction(&self) -> taffy::Direction`: Which way the interface reads here; see [`PaintCx::direction`].
 - `EventCx::with_state<T: Default + 'static, R>(&mut self, f: impl FnOnce(&mut T, &mut Self) -> R) -> R`: `f` with this widget's state and the context together, e.g. to update a drag and `capture` the pointer; `cx.state.get()` can't, as its borrow blocks every `cx` method.

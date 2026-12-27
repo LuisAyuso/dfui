@@ -230,6 +230,70 @@ fn distance(a: Point, b: Point) -> f32 {
     (b[0] - a[0]).hypot(b[1] - a[1])
 }
 
+/// Length of the line through `points`, logical px.
+pub fn length(points: &[Point]) -> f32 {
+    points.windows(2).map(|w| distance(w[0], w[1])).sum()
+}
+
+/// A line to place things along by their distance from its start.
+pub(crate) struct Track<'a> {
+    points: &'a [Point],
+    /// Distance of each point from the first.
+    along: Vec<f32>,
+    /// Ends where it starts, so distances go around.
+    closed: bool,
+}
+
+impl<'a> Track<'a> {
+    /// `None` for a line without length.
+    pub(crate) fn new(points: &'a [Point]) -> Option<Self> {
+        let mut along = vec![0.0];
+        for w in points.windows(2) {
+            along.push(along[along.len() - 1] + distance(w[0], w[1]));
+        }
+        let total = along[along.len() - 1];
+        let closed = points.len() > 2 && points.first() == points.last();
+        (total > 0.0 && total.is_finite()).then_some(Track {
+            points,
+            along,
+            closed,
+        })
+    }
+
+    fn at(&self, d: f32) -> Point {
+        let total = self.along[self.along.len() - 1];
+        let d = match self.closed {
+            true => d.rem_euclid(total),
+            false => d.clamp(0.0, total),
+        };
+        let i = self.along.partition_point(|&a| a <= d);
+        let i = i.clamp(1, self.points.len() - 1);
+        let (a, b) = (self.points[i - 1], self.points[i]);
+        let len = self.along[i] - self.along[i - 1];
+        let t = if len > 0.0 {
+            (d - self.along[i - 1]) / len
+        } else {
+            0.0
+        };
+        [0, 1].map(|k| a[k] + (b[k] - a[k]) * t)
+    }
+
+    /// The point at `d` and the unit direction of the stretch `width` wide
+    /// around it, or `None` past an end.
+    pub(crate) fn place(&self, d: f32, width: f32) -> Option<(Point, Point)> {
+        let total = self.along[self.along.len() - 1];
+        if !self.closed && !(0.0..=total).contains(&d) {
+            return None;
+        }
+        // Over the whole letter, or it would twitch at each corner of a
+        // flattened curve.
+        let h = (width / 2.0).max(0.5).min(total / 4.0);
+        let (a, b) = (self.at(d - h), self.at(d + h));
+        let len = distance(a, b);
+        (len > 0.0).then(|| (self.at(d), [(b[0] - a[0]) / len, (b[1] - a[1]) / len]))
+    }
+}
+
 /// The part of the line through `points` from `from` to `to` px along it.
 fn between(points: &[Point], from: f32, to: f32) -> Vec<Point> {
     let (mut out, mut at) = (Vec::new(), 0.0);

@@ -38,6 +38,8 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 
 - `canvas(|cx| ..)`: a box a closure paints, for decorations and small
   drawings that don't need a widget of their own.
+- `PaintCx::text_along`: text along a curve or at an angle, sharp and as fast
+  to draw as upright text. `path::length` helps to centre it.
 - Dashed and dotted lines: `path::dash` cuts a line by a pattern, and
   `Path::outline` draws one along curves, solid or dashed, open or closed.
   `path::flatten` gives a curve's points.

@@ -4,12 +4,13 @@
 use std::rc::Rc;
 
 use dfui::model::Keyed;
+use dfui::path::flatten;
 use dfui::taffy::AlignItems;
 use dfui::widgets::{
-    Column, Scroll, Styled, button, column, container, list, row, scroll, spacer, stateful, table,
-    text, text_input,
+    Column, Scroll, Styled, button, canvas, column, container, list, row, scroll, spacer, stateful,
+    table, text, text_input,
 };
-use dfui::{App, Color, Element, Role, Shadow};
+use dfui::{App, Color, Element, Font, Path, Rect, Role, Shadow, Shape};
 
 /// A scrolling list of demo-style cards: the common shape of a real screen.
 /// Each update bumps a count shown on the first card.
@@ -109,6 +110,95 @@ impl App for TextWall {
         column((0..14).map(|_| text("Rag&@ %g1 WM").size(64.0).into()))
             .padding(16.0)
             .into()
+    }
+}
+
+/// How [`Slanted`] draws its text.
+#[derive(Clone, Copy)]
+pub enum Slant {
+    /// Upright, by `PaintCx::text`, for comparison.
+    Level,
+    /// `PaintCx::text_along` at this angle, degrees.
+    Along(f32),
+    /// `PaintCx::text_along` on waves.
+    Wavy,
+    /// The letters' outlines turned and stored as one shape a line.
+    Shapes(f32),
+}
+
+/// The same lines of text at an angle, all inside the window.
+pub struct Slanted(pub Slant);
+
+const LINE: &str = "Rag&@ %g1 WM";
+const LINE_PX: f32 = 30.0;
+
+/// The `i`th line's middle and direction.
+fn slanted(i: usize, degrees: f32) -> ([f32; 2], [f32; 2]) {
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    ([205.0, 150.0 + 30.0 * i as f32], [cos, sin])
+}
+
+impl App for Slanted {
+    fn view(&self) -> Element {
+        let how = self.0;
+        let shapes = std::cell::OnceCell::new();
+        canvas(move |cx| {
+            let ink = cx.theme.ink;
+            let width = cx.measure(LINE, Font::DEFAULT, LINE_PX, None).width;
+            let base = cx.text_engine().ascent(Font::DEFAULT, LINE_PX);
+            let straight = |i, degrees| {
+                let ([x, y], [cos, sin]) = slanted(i, degrees);
+                let h = width / 2.0;
+                [[x - h * cos, y - h * sin], [x + h * cos, y + h * sin]]
+            };
+            for i in 0..20 {
+                match how {
+                    Slant::Level => {
+                        let at = straight(i, 0.0)[0];
+                        let at = (at[0], at[1] - base);
+                        cx.text(LINE, Font::DEFAULT, LINE_PX, ink, None, at);
+                    }
+                    Slant::Along(d) => {
+                        let line = straight(i, d);
+                        cx.text_along(LINE, Font::DEFAULT, LINE_PX, ink, &line, (0.0, 0.0));
+                    }
+                    Slant::Wavy => {
+                        let [[x, y], _] = straight(i, 0.0);
+                        let w = width / 2.0;
+                        let wave = flatten(&[
+                            [[x, y], [x + w / 2.0, y - 50.0], [x + w, y]],
+                            [[x + w, y], [x + 1.5 * w, y + 50.0], [x + 2.0 * w, y]],
+                        ]);
+                        cx.text_along(LINE, Font::DEFAULT, LINE_PX, ink, &wave, (0.0, 0.0));
+                    }
+                    Slant::Shapes(d) => {
+                        let [from, to] = straight(0, d);
+                        let shape = shapes.get_or_init(|| {
+                            let (cos, sin) = ((to[0] - from[0]) / width, (to[1] - from[1]) / width);
+                            let turn = |[x, y]: [f32; 2]| {
+                                let y = y - base;
+                                [from[0] + x * cos - y * sin, from[1] + x * sin + y * cos]
+                            };
+                            let letters =
+                                cx.text_engine().glyph_paths(LINE, Font::DEFAULT, LINE_PX);
+                            let contours = letters.into_iter().flat_map(|p| p.contours);
+                            let contours =
+                                contours.map(|c| c.into_iter().map(|q| q.map(turn)).collect());
+                            Shape::new(
+                                Path {
+                                    contours: contours.collect(),
+                                },
+                                Rect::new(0.0, 0.0, 411.0, 411.0),
+                            )
+                        });
+                        let at = Rect::new(0.0, 30.0 * i as f32, 411.0, 411.0);
+                        cx.shape(shape, at, ink);
+                    }
+                }
+            }
+        })
+        .fill()
+        .into()
     }
 }
 

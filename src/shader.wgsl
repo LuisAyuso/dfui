@@ -29,7 +29,8 @@ struct Instance {
     @location(3) border_color: vec4<f32>,
     // shape: _, border width, blur, kind 0
     // glyph: band header, horizontal bands, vertical bands, kind 1; border_color is
-    // the mask's (header, horizontal bands, vertical bands, 1), or 0 for none
+    // the mask's (header, horizontal bands, vertical bands, 1), 0 for none, or for a
+    // turned glyph (cos, sin, em per px, 2); its rect is then the upright box around it
     // image: bitmap id, nearest, _, kind 2
     // uv: glyph em-space quad corners; shadow: hole (x0, y0, x1, y1) left undrawn;
     // shape: corner radii, clockwise from the top left; image: source rect (u0, v0, u1, v1)
@@ -90,20 +91,42 @@ fn vs(@builtin(vertex_index) vi: u32, inst: Instance) -> VsOut {
     }
     // The clip: the rasterizer gives a pixel on a shared edge to exactly one
     // of two adjacent clips, which a test per fragment can't.
+    let whole = all(lo >= inst.clip.xy) && all(hi <= inst.clip.xy + inst.clip.zw);
     lo = max(lo, inst.clip.xy);
     hi = max(min(hi, inst.clip.xy + inst.clip.zw), lo);
-    let world = mix(lo, hi, c);
+    var world = mix(lo, hi, c);
+
+    let middle = inst.rect.xy + inst.rect.zw * 0.5;
+    let t = inst.border_color;
+    let turned = inst.params.w > 0.5 && inst.params.w < 1.5 && t.w > 1.5;
+    // Turned with its glyph, the quad covers fewer empty pixels; only one the
+    // clip cuts has to stay upright.
+    if turned && whole && strip == 0u {
+        let half = abs(inst.uv.zw - inst.uv.xy) * 0.5 / t.z + pad;
+        let p = (c * 2.0 - 1.0) * half;
+        world = middle + vec2(t.x * p.x - t.y * p.y, t.y * p.x + t.x * p.y);
+    }
 
     var out: VsOut;
+    out.local = world - middle;
     out.pos = vec4(world / g.viewport * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 0.0, 1.0);
-    out.local = world - (inst.rect.xy + inst.rect.zw * 0.5);
     // Extrapolates past the uv rect into the padding.
     out.uv = inst.uv.xy + (world - inst.rect.xy) / inst.rect.zw * (inst.uv.zw - inst.uv.xy);
+    out.params = inst.params;
+    out.border_color = inst.border_color;
+    if turned {
+        let d = out.local;
+        let back = vec2(t.x * d.x + t.y * d.y, t.y * d.x - t.x * d.y);
+        out.uv = (inst.uv.xy + inst.uv.zw) * 0.5 + back * t.z;
+        // What fwidth, which adds up both axes, makes a turned pixel too wide.
+        // It stays between 0.7 and 1, so it can travel as the kind and spare
+        // the fragments, where a branch costs all text, any test for this.
+        out.params.w = 1.0 / (abs(t.x) + abs(t.y));
+        out.border_color = vec4(0.0);
+    }
     out.uv_rect = inst.uv;
     out.rect = inst.rect;
     out.color = inst.color;
-    out.border_color = inst.border_color;
-    out.params = inst.params;
     return out;
 }
 
@@ -193,7 +216,8 @@ fn fs(in: VsOut) -> @location(0) vec4<f32> {
     var color: vec4<f32>;
     if in.params.w > 0.5 {
         let header = u32(in.params.x);
-        let px = fwidth(in.uv);
+        // The kind is 1, or less for a turned glyph; see the vertex shader.
+        let px = fwidth(in.uv) * in.params.w;
         let r = in.uv_rect;
         // uv_rect is (x0, y1, x1, y0): em bbox with y up.
         let h = ray_coverage(in.uv, header, in.params.y, r.w, r.y, max(px.x, 1e-6), false);

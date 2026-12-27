@@ -3653,3 +3653,122 @@ fn absolute_boxes_go_by_their_parent() {
     b.paint();
     assert_eq!(seen.get(), Rect::new(105.0, 5.0, 40.0, 30.0));
 }
+
+/// Paints with a closure over the whole window.
+struct Painted(fn(&mut PaintCx));
+
+impl App for Painted {
+    fn view(&self) -> Element {
+        let f = self.0;
+        crate::widgets::canvas(f).fill().into()
+    }
+}
+
+#[test]
+fn letters_follow_a_line_and_stop_at_its_end() {
+    let glyphs = |f: fn(&mut PaintCx)| {
+        let mut rt = Runtime::new(Painted(f));
+        rt.viewport = (200.0, 200.0);
+        rt.relayout();
+        let scene = rt.scene(&mut false).0;
+        let all = scene.instances.iter().filter(|i| i.params[3] == 1.0);
+        all.map(|i| (i.rect, i.border_color)).collect::<Vec<_>>()
+    };
+    fn along(cx: &mut PaintCx, points: &[crate::path::Point], x: f32) {
+        cx.text_along("HHHH", Font::DEFAULT, 20.0, Color::BLACK, points, (x, 0.0));
+    }
+    // On a level line it is plain text, its baseline on the line.
+    let level = glyphs(|cx| along(cx, &[[10.0, 50.0], [190.0, 50.0]], 0.0));
+    let plain = glyphs(|cx| {
+        let y = 50.0 - cx.text_engine().ascent(Font::DEFAULT, 20.0);
+        cx.text("HHHH", Font::DEFAULT, 20.0, Color::BLACK, None, (10.0, y));
+    });
+    assert_eq!(level.len(), 4);
+    for (a, b) in level.iter().zip(&plain) {
+        assert!(
+            (0..4).all(|k| (a.0[k] - b.0[k]).abs() < 1e-3),
+            "{a:?} {b:?}"
+        );
+        assert_eq!(a.1, b.1);
+    }
+    // Downward, each stands on the line's right with width and height swapped.
+    let down = glyphs(|cx| along(cx, &[[50.0, 10.0], [50.0, 190.0]], 0.0));
+    for (d, l) in down.iter().zip(&level) {
+        assert!((d.0[2] - l.0[3]).abs() < 1e-3 && (d.0[3] - l.0[2]).abs() < 1e-3);
+        assert!((d.0[0] - 50.0).abs() < 1e-3, "{d:?}");
+        assert_eq!(d.1[3], 2.0);
+    }
+    let short = |cx: &mut PaintCx| along(cx, &[[10.0, 50.0], [40.0, 50.0]], 0.0);
+    assert!((1..4).contains(&glyphs(short).len()), "cut at the end");
+    let square: fn(&mut PaintCx) = |cx| {
+        let p = [
+            [50.0, 50.0],
+            [150.0, 50.0],
+            [150.0, 150.0],
+            [50.0, 150.0],
+            [50.0, 50.0],
+        ];
+        along(cx, &p, 390.0);
+    };
+    assert_eq!(glyphs(square).len(), 4, "around a closed line");
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn text_down_a_line_is_the_upright_text_turned() {
+    let shot = |f| crate::Bench::new(Painted(f), (100.0, 100.0)).shot(1.0);
+    let level = shot(|cx| {
+        let line = [[5.0, 50.0], [95.0, 50.0]];
+        cx.text_along(
+            "Rag&@",
+            Font::DEFAULT,
+            26.0,
+            Color::BLACK,
+            &line,
+            (0.0, 0.0),
+        );
+    });
+    let down = shot(|cx| {
+        let line = [[50.0, 5.0], [50.0, 95.0]];
+        cx.text_along(
+            "Rag&@",
+            Font::DEFAULT,
+            26.0,
+            Color::BLACK,
+            &line,
+            (0.0, 0.0),
+        );
+    });
+    let at = |p: &crate::Pixels, x: usize, y: usize| p.rgba[4 * (y * 100 + x)];
+    let mut dark = 0;
+    for (x, y) in (0..98).flat_map(|x| (2..98).map(move |y| (x, y))) {
+        let (a, b) = (at(&level, x, y), at(&down, 99 - y, x));
+        dark += usize::from(a < 100);
+        assert!(a.abs_diff(b) <= 3, "{x},{y}: {a} and {b}");
+    }
+    assert!(dark > 100);
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn turned_letters_look_the_same_when_a_clip_cuts_them() {
+    fn slanted(cx: &mut PaintCx) {
+        let line = [[10.0, 20.0], [90.0, 80.0]];
+        cx.text_along(
+            "Rag&@",
+            Font::DEFAULT,
+            26.0,
+            Color::BLACK,
+            &line,
+            (0.0, 0.0),
+        );
+    }
+    let shot = |f| crate::Bench::new(Painted(f), (100.0, 100.0)).shot(1.0);
+    let whole = shot(slanted);
+    let cut = shot(|cx| cx.with_clip(Rect::new(0.0, 0.0, 50.0, 40.0), slanted));
+    for (x, y) in (0..50).flat_map(|x| (0..40).map(move |y| (x, y))) {
+        let i = 4 * (y * 100 + x);
+        assert!(whole.rgba[i].abs_diff(cut.rgba[i]) <= 3, "{x},{y}");
+    }
+    assert_eq!(cut.rgba[4 * (60 * 100 + 60)], cut.rgba[4 * (5 * 100 + 95)]);
+}

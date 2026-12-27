@@ -13,7 +13,7 @@ pub(crate) struct Instance {
     pub(super) uv: [f32; 4],
     color: [f32; 4],
     pub(crate) border_color: [f32; 4],
-    params: [f32; 4],
+    pub(crate) params: [f32; 4],
     clip: [f32; 4],
 }
 
@@ -159,6 +159,28 @@ impl Scene {
             params: [bands[0], bands[1], bands[2], 1.0],
             clip: [clip.x, clip.y, clip.w, clip.h],
         });
+    }
+
+    /// Like [`glyph`](Self::glyph), turned about the middle of `r` by the
+    /// angle with this cosine and sine, clockwise. `px` is the font size.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn turned_glyph(
+        &mut self,
+        r: Rect,
+        em: [f32; 4],
+        color: Color,
+        clip: Rect,
+        bands: [f32; 3],
+        [cos, sin]: [f32; 2],
+        px: f32,
+    ) {
+        let (c, s) = (cos.abs(), sin.abs());
+        let (w, h) = (r.w * c + r.h * s, r.w * s + r.h * c);
+        let (x, y) = (r.x + (r.w - w) / 2.0, r.y + (r.h - h) / 2.0);
+        self.glyph(Rect::new(x, y, w, h), em, color, clip, bands, None);
+        if let Some(i) = self.instances.last_mut() {
+            i.border_color = [cos, sin, 1.0 / px, 2.0];
+        }
     }
 
     /// `src`, a part of `bitmap` in its pixels, stretched over `r`, with

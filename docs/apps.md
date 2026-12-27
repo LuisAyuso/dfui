@@ -134,7 +134,7 @@ match screen {
 | Dialogs, menus, sheets | `dialog`, `drawer` (modal; `.width(w)`, `.right()`), `bottom_sheet`, `snackbar`, `tooltip`, `popup` |
 | A detail panel beside a list | `side_panel(child, width)`, not modal, over the right edge of its parent |
 | Images and icons | `image` (`.fit(Fit::Cover)`, `.anchor`, `.crop`, `.filter(Filter::Nearest)`), `icon`, the `icons` module, `svg2path` for your own |
-| A drawing of your own, no input: a decoration, a sparkline | `canvas(\|cx\| ..)` with `cx.shape`, `cx.fill`, `cx.text`; `Path::outline` for curved, dashed and dotted lines; `tools/composer` draws whole layouts by hand and exports the code |
+| A drawing of your own, no input: a decoration, a sparkline | `canvas(\|cx\| ..)` with `cx.shape`, `cx.fill`, `cx.text`; `Path::outline` for curved, dashed and dotted lines, `cx.text_along` for text on a curve or at an angle; `tools/composer` draws whole layouts by hand and exports the code |
 | Maps, plots, video, a Bevy HUD | the crates in `libs/`: see [lib.md](lib.md) |
 
 Overlays opened from a handler go through `overlays(..)` and

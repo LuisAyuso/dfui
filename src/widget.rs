@@ -7,7 +7,7 @@ use web_time::Instant;
 use taffy::{AvailableSpace, Size, Style};
 
 use crate::hero::{Flight, Heroes, Mark};
-use crate::path::{Path, Quad, Shape};
+use crate::path::{Path, Point, Quad, Shape};
 use crate::render::{Bitmap, Color, Filter, Rect, Scene};
 use crate::runtime::task::Task;
 use crate::text::{Font, Text, TextLayout};
@@ -764,6 +764,35 @@ impl PaintCx<'_> {
     ) {
         self.text.draw(
             s, font, size, max_width, origin, color, self.clip, self.scene,
+        );
+    }
+
+    /// `s` along the line through `points`, each letter turned to it: text
+    /// on a curve, from [`path::flatten`](crate::path::flatten), or at an
+    /// angle, on a straight line. The baseline starts at `origin`, which is
+    /// px along the line and px to its right, so a negative one lifts text
+    /// that reads left to right off the line. Letters past an end aren't
+    /// drawn; on a line that ends where it starts they go around. To centre
+    /// it, compare [`path::length`](crate::path::length) and
+    /// [`measure`](Self::measure). Moving it costs no more than drawing it.
+    pub fn text_along(
+        &mut self,
+        s: &str,
+        font: Font,
+        size: impl Into<TextSize>,
+        color: Color,
+        points: &[Point],
+        origin: (f32, f32),
+    ) {
+        self.text.draw_along(
+            s,
+            font,
+            size.into(),
+            color,
+            points,
+            origin,
+            self.clip,
+            self.scene,
         );
     }
 }

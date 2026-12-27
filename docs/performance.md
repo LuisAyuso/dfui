@@ -108,6 +108,20 @@ within 4%:
 | `gpu/covers_cover` | 3.9 ms | ~800–900 MHz |
 | `gpu/text_wall_partial` | 2.2 ms | ~300–430 MHz |
 
+Text along a line (`gpu/slanted_*`), 20 lines of 12 letters at 30 px, over two
+runs:
+
+| Text | HD 620 |
+|---|---|
+| Upright, `PaintCx::text` | 4.7 ms |
+| `PaintCx::text_along`, at 20° / 45° | 4.8 / 4.7 ms |
+| `PaintCx::text_along`, on a wave | 4.7 ms |
+| Outlines turned on the CPU, one `Shape` a line, at 20° / 45° | 26 / 32 ms |
+
+About 2.1 ms of each is the present pass. One shape for many letters is dear
+because its box is mostly empty and its bands hold the curves of many letters:
+keep letters apart.
+
 The clock drops when there is little to draw, so the partial frame looks
 dearer than it is: don't divide it by the full one. Full frames fit a 60 Hz
 budget (16.7 ms) three times over.
