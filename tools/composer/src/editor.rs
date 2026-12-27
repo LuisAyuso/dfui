@@ -90,6 +90,8 @@ pub struct Editor {
     /// Selected node of the selected shape, which also picks the segment
     /// that leaves it.
     pub node: Option<usize>,
+    /// Further nodes picked with Shift, without `node`.
+    more: Vec<usize>,
     pub tool: Tool,
     pub snap: bool,
     /// Set once the user zooms or pans; the document fits the stage before.
@@ -177,6 +179,7 @@ impl Editor {
         }
         let nodes = self.shape().map_or(0, |s| s.nodes.len());
         self.node = self.node.filter(|n| *n < nodes);
+        self.more.retain(|n| *n < nodes);
         if !self.doc.layers.iter().any(|l| l.id == self.layer) {
             self.layer = self.doc.layers.last().map_or(0, |l| l.id);
         }
@@ -211,12 +214,62 @@ impl Editor {
     pub fn select(&mut self, id: Option<u64>) {
         if self.selected != id {
             self.seal();
-            self.node = None;
+            self.pick_node(None);
         }
         self.selected = id;
         if let Some((l, _)) = id.and_then(|id| self.doc.place(id)) {
             self.layer = self.doc.layers[l].id;
         }
+    }
+
+    /// Selects node `n` alone, or none.
+    pub fn pick_node(&mut self, n: Option<usize>) {
+        self.seal();
+        self.node = n;
+        self.more.clear();
+    }
+
+    /// Adds node `n` to the selected ones, or takes it out.
+    pub fn toggle_node(&mut self, n: usize) {
+        let mut nodes = self.nodes();
+        match nodes.iter().position(|i| *i == n) {
+            Some(i) => {
+                nodes.remove(i);
+            }
+            None => nodes.insert(0, n),
+        }
+        self.pick_node(nodes.first().copied());
+        self.more = nodes.into_iter().skip(1).collect();
+    }
+
+    /// Makes `n`, one of the selected nodes, the one the others follow.
+    pub fn lead_node(&mut self, n: usize) {
+        if !self.nodes().contains(&n) {
+            return self.pick_node(Some(n));
+        }
+        self.toggle_node(n);
+        self.toggle_node(n);
+    }
+
+    /// The selected nodes, the last one picked first.
+    pub fn nodes(&self) -> Vec<usize> {
+        self.node
+            .into_iter()
+            .chain(self.more.iter().copied())
+            .collect()
+    }
+
+    /// Rounds the selected corners, or `all` of them.
+    pub fn round(&mut self, all: bool, radius: f32) {
+        let picked = self.nodes();
+        let tag = if all { "round all" } else { "round" };
+        self.edit_shape(tag, |s| {
+            for (i, n) in s.nodes.iter_mut().enumerate() {
+                if all || picked.contains(&i) {
+                    n.round = radius;
+                }
+            }
+        });
     }
 
     /// The layer new items go to: the chosen one, unless it is hidden or
@@ -279,15 +332,23 @@ impl Editor {
         }
     }
 
-    /// Removes the selected node, or the item without one.
+    /// Removes the selected nodes, or the item without one.
     pub fn delete(&mut self) {
-        if let Some(n) = self.node {
-            let mut gone = false;
+        let mut nodes = self.nodes();
+        if !nodes.is_empty() {
+            let mut gone = true;
+            // From the last one, as removing a node moves those after it.
+            nodes.sort_unstable_by_key(|n| std::cmp::Reverse(*n));
             self.seal();
-            self.edit_shape("remove node", |s| gone = s.remove(n));
+            self.edit_shape("remove node", |s| {
+                for n in nodes {
+                    gone &= s.remove(n);
+                }
+            });
+            self.settle();
             self.seal();
             match gone {
-                true => self.node = None,
+                true => self.pick_node(None),
                 false => self.message = "A shape keeps three points, a line two".into(),
             }
         } else if let Some(id) = self.selected {
@@ -301,16 +362,24 @@ impl Editor {
         }
     }
 
-    /// Moves the selected node, or the item without one.
+    /// Moves the selected nodes, or the item without one.
     pub fn nudge(&mut self, dx: f32, dy: f32) {
-        let node = self.node;
-        self.edit_item("nudge", |i| match (node, i.shape_mut()) {
-            (Some(n), Some(s)) if n < s.nodes.len() => {
-                s.nodes[n].at = [s.nodes[n].at[0] + dx, s.nodes[n].at[1] + dy];
-            }
-            _ => {
-                let r = i.bounds();
-                i.set_bounds(Rect::new(r.x + dx, r.y + dy, r.w, r.h));
+        if self.node.is_some() {
+            return self.move_nodes("nudge", dx, dy);
+        }
+        self.edit_item("nudge", |i| {
+            let r = i.bounds();
+            i.set_bounds(Rect::new(r.x + dx, r.y + dy, r.w, r.h));
+        });
+    }
+
+    pub fn move_nodes(&mut self, tag: &str, dx: f32, dy: f32) {
+        let picked = self.nodes();
+        self.edit_shape(tag, |s| {
+            for n in picked {
+                if let Some(n) = s.nodes.get_mut(n) {
+                    n.at = [n.at[0] + dx, n.at[1] + dy];
+                }
             }
         });
     }
@@ -332,7 +401,7 @@ impl Editor {
             let before = self.selected;
             self.insert("Path", Kind::Shape(line));
             self.tool = Tool::Pen;
-            self.node = (self.selected != before).then_some(0);
+            self.pick_node((self.selected != before).then_some(0));
             return self.node;
         }
         let nodes = &self.shape()?.nodes;
@@ -350,7 +419,7 @@ impl Editor {
             return None;
         }
         self.edit_shape("draw", |s| s.nodes.push(Node::new(p[0], p[1])));
-        self.node = Some(n);
+        self.pick_node(Some(n));
         self.node
     }
 
@@ -358,7 +427,7 @@ impl Editor {
     pub fn finish(&mut self) {
         self.seal();
         self.tool = Tool::Select;
-        self.node = None;
+        self.pick_node(None);
         if self.shape().is_some_and(|s| s.nodes.len() < 2) {
             self.delete();
         }
@@ -410,8 +479,13 @@ impl Editor {
         }
         let reach = PULL / self.zoom();
         let nodes = self.shape().map(|s| s.nodes.clone()).unwrap_or_default();
+        // Those that move along are nothing to line up with.
+        let moving = self.nodes();
         let axis = |k: usize| {
-            let others = nodes.iter().enumerate().filter(|(i, _)| *i != node);
+            let others = nodes
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| *i != node && !moving.contains(i));
             let near = others
                 .map(|(_, n)| n.at[k])
                 .min_by(|a, b| (a - p[k]).abs().total_cmp(&(b - p[k]).abs()));
@@ -729,6 +803,33 @@ mod tests {
         assert_eq!(e.layer, 1, "the item's new layer is the chosen one");
         e.put(1, Spot::Layer(2));
         assert_eq!(e.doc.layers[1].id, 1);
+    }
+
+    #[test]
+    fn several_corners_are_picked_rounded_and_removed() {
+        let mut e = editor();
+        e.add(Part::Polygon, None);
+        let radii = |e: &Editor| {
+            e.shape()
+                .unwrap()
+                .nodes
+                .iter()
+                .map(|n| n.round)
+                .collect::<Vec<_>>()
+        };
+        e.toggle_node(1);
+        e.toggle_node(4);
+        e.toggle_node(5);
+        e.toggle_node(4);
+        assert_eq!(e.nodes(), [5, 1]);
+        e.round(false, 8.0);
+        assert_eq!(radii(&e), [0.0, 8.0, 0.0, 0.0, 0.0, 8.0]);
+        e.round(true, 3.0);
+        assert_eq!(radii(&e), [3.0; 6]);
+        e.undo();
+        assert_eq!(radii(&e)[0], 0.0);
+        e.delete();
+        assert_eq!((radii(&e), e.nodes()), (vec![0.0; 4], vec![]));
     }
 
     #[test]

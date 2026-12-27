@@ -103,6 +103,9 @@ pub struct Node {
     /// Control point of the segment that leaves this node; straight without.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bend: Option<Point>,
+    /// Radius that rounds the corner here; sharp at 0.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub round: f32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -160,6 +163,10 @@ pub const ROLES: [(&str, &str, Role); 14] = [
 
 fn is_false(b: &bool) -> bool {
     !b
+}
+
+fn is_zero(v: &f32) -> bool {
+    *v == 0.0
 }
 
 impl Paint {
@@ -266,11 +273,120 @@ fn through(a: Point, p: Point, b: Point) -> Point {
     [0, 1].map(|k| 2.0 * p[k] - (a[k] + b[k]) / 2.0)
 }
 
+/// The piece of a quadratic from `t0` to `t1`.
+fn part(q: Quad, t0: f32, t1: f32) -> Quad {
+    let [a, c, b] = q;
+    let middle = lerp(lerp(a, c, t0), lerp(c, b, t0), t1);
+    [at(q, t0), middle, at(q, t1)]
+}
+
+fn length(q: Quad) -> f32 {
+    let points = dfui::path::flatten(&[q]);
+    points.windows(2).map(|w| distance(w[0], w[1])).sum()
+}
+
+/// Where on `q` lies `d` px along it from its start, or its end.
+fn along(q: Quad, d: f32, from_end: bool) -> f32 {
+    const STEPS: usize = 64;
+    let place = |s: usize| {
+        let t = s as f32 / STEPS as f32;
+        if from_end { 1.0 - t } else { t }
+    };
+    let mut gone = 0.0;
+    for s in 0..STEPS {
+        let step = distance(at(q, place(s)), at(q, place(s + 1)));
+        if gone + step >= d && step > 0.0 {
+            return place(s) + (place(s + 1) - place(s)) * (d - gone) / step;
+        }
+        gone += step;
+    }
+    place(STEPS)
+}
+
+/// Direction from `a` to `b`, or to `c` where those are one point.
+fn heading(a: Point, b: Point, c: Point) -> Option<Point> {
+    let to = if distance(a, b) > 1e-4 { b } else { c };
+    let len = distance(a, to);
+    (len > 1e-4).then(|| [(to[0] - a[0]) / len, (to[1] - a[1]) / len])
+}
+
+/// How far the line turns from `a` into `b`, in radians; `None` where it all
+/// but goes straight on or straight back.
+fn turn(a: Quad, b: Quad) -> Option<f32> {
+    let back = heading(a[2], a[1], a[0])?;
+    let on = heading(b[0], b[1], b[2])?;
+    let turn = (-(back[0] * on[0] + back[1] * on[1]))
+        .clamp(-1.0, 1.0)
+        .acos();
+    (0.02..std::f32::consts::PI - 0.02)
+        .contains(&turn)
+        .then_some(turn)
+}
+
+/// The curve from the end of `a` to the start of `b`, touching both; a
+/// circle's between straight sides.
+fn arc(a: Quad, b: Quad, turn: f32) -> Vec<Quad> {
+    let (from, to) = (a[2], b[0]);
+    let straight = |q: Quad| {
+        let [a, c, b] = q;
+        ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])).abs() < 1e-2
+    };
+    // `a` and `b` can be cut down to nothing, but keep their direction.
+    let (Some(out), Some(back)) = (heading(from, a[1], a[0]), heading(to, b[1], b[2])) else {
+        return vec![[from, lerp(from, to, 0.5), to]];
+    };
+    let (u, v) = (out.map(|k| -k), back.map(|k| -k));
+    let cross = u[0] * v[1] - u[1] * v[0];
+    // Where the two directions cross; between bent sides that may be behind.
+    let d = [to[0] - from[0], to[1] - from[1]];
+    let (s, t) = (
+        (d[0] * v[1] - d[1] * v[0]) / cross,
+        (d[0] * u[1] - d[1] * u[0]) / cross,
+    );
+    if cross.abs() < 1e-4 || s <= 0.0 || t <= 0.0 {
+        return vec![[from, lerp(from, to, 0.5), to]];
+    }
+    let corner = [from[0] + u[0] * s, from[1] + u[1] * s];
+    if !straight(a) || !straight(b) {
+        return vec![[from, corner, to]];
+    }
+    let radius = s / (turn / 2.0).tan();
+    // `v` points back at the corner, so the line turns the other way.
+    let side = -cross.signum();
+    // The center is square to `u`, towards the turn's inside.
+    let center = [
+        from[0] - u[1] * radius * side,
+        from[1] + u[0] * radius * side,
+    ];
+    let n = (turn / std::f32::consts::FRAC_PI_4).ceil().max(1.0) as usize;
+    let start = [from[0] - center[0], from[1] - center[1]];
+    let point = |angle: f32, k: f32| {
+        let (sin, cos) = (angle * side).sin_cos();
+        [
+            center[0] + k * (start[0] * cos - start[1] * sin),
+            center[1] + k * (start[0] * sin + start[1] * cos),
+        ]
+    };
+    let step = turn / n as f32;
+    let reach = 1.0 / (step / 2.0).cos();
+    (0..n)
+        .map(|i| {
+            let i = i as f32;
+            [
+                point(i * step, 1.0),
+                point((i + 0.5) * step, reach),
+                point((i + 1.0) * step, 1.0),
+            ]
+        })
+        .collect()
+}
+
 impl Node {
     pub fn new(x: f32, y: f32) -> Node {
         Node {
             at: [x, y],
             bend: None,
+            round: 0.0,
         }
     }
 }
@@ -319,13 +435,65 @@ impl Outline {
         [a.at, a.bend.unwrap_or(lerp(a.at, b.at, 0.5)), b.at]
     }
 
+    /// The sides from node to node, with sharp corners.
     pub fn quads(&self) -> Vec<Quad> {
         (0..self.segments()).map(|i| self.segment(i)).collect()
     }
 
+    /// Whether two sides meet at node `i`: an open line's ends have one.
+    pub fn is_corner(&self, i: usize) -> bool {
+        self.segments() > 1 && (self.closed || (i > 0 && i + 1 < self.nodes.len()))
+    }
+
+    /// The sides as they are drawn, with the corners rounded.
+    pub fn drawn(&self) -> Vec<Quad> {
+        let (sides, n) = (self.quads(), self.nodes.len());
+        let rounds = |i: usize| self.nodes[i].round > 0.0 && self.is_corner(i);
+        if !(0..n).any(rounds) {
+            return sides;
+        }
+        // The part of each side left between its rounded ends, and the arc
+        // at each side's end.
+        let mut keep = vec![(0.0, 1.0); sides.len()];
+        let mut arcs: Vec<Vec<Quad>> = vec![Vec::new(); sides.len()];
+        for i in (0..n).filter(|i| rounds(*i)) {
+            let prev = (i + n - 1) % n;
+            let Some(turn) = turn(sides[prev], sides[i]) else {
+                continue;
+            };
+            // A side with two rounded ends gives each at most half.
+            let room = |side: usize, other: usize| {
+                length(sides[side]) * if rounds(other) { 0.5 } else { 1.0 }
+            };
+            let room = room(prev, prev).min(room(i, (i + 1) % n));
+            let cut = (self.nodes[i].round * (turn / 2.0).tan()).min(room);
+            let (from, to) = (along(sides[prev], cut, true), along(sides[i], cut, false));
+            keep[prev].1 = from;
+            keep[i].0 = to;
+            arcs[prev] = arc(part(sides[prev], 0.0, from), part(sides[i], to, 1.0), turn);
+        }
+        let mut out: Vec<Quad> = Vec::new();
+        for ((side, (from, to)), arc) in sides.iter().zip(keep).zip(arcs) {
+            if to - from > 1e-3 {
+                out.push(part(*side, from, to));
+            }
+            out.extend(arc);
+        }
+        // Each starts exactly where the last ended, so no gap opens.
+        for i in 1..out.len() {
+            out[i][0] = out[i - 1][2];
+        }
+        if self.closed
+            && let Some(end) = out.last().map(|q| q[2])
+        {
+            out[0][0] = end;
+        }
+        out
+    }
+
     /// The area enclosed, an open line's too, from its end back to its start.
     pub fn area(&self) -> Path {
-        let mut quads = self.quads();
+        let mut quads = self.drawn();
         if let (Some(first), Some(last)) = (quads.first(), quads.last())
             && first[0] != last[2]
         {
@@ -354,6 +522,7 @@ impl Outline {
         let node = Node {
             at: at([a, c, b], t),
             bend: bent.then(|| lerp(c, b, t)),
+            round: 0.0,
         };
         self.nodes.insert(i + 1, node);
         i + 1
@@ -642,6 +811,45 @@ mod tests {
         assert_eq!(s.segments(), 2);
         assert!(s.remove(0));
         assert!(!s.remove(0));
+    }
+
+    #[test]
+    fn rounded_corners_are_circles_that_join_the_sides() {
+        let mut s = square();
+        s.nodes[1].round = 4.0;
+        let q = s.drawn();
+        assert_eq!(q.len(), 4 + 2, "a quarter circle takes two curves");
+        let center = [6.0, 4.0];
+        let on = q
+            .iter()
+            .filter(|q| (distance(at(**q, 0.5), center) - 4.0).abs() < 0.02);
+        assert_eq!(on.count(), 2);
+        s.nodes.iter_mut().for_each(|n| n.round = 99.0);
+        for q in s.drawn() {
+            let d = distance(at(q, 0.5), [5.0, 5.0]);
+            assert!((d - 5.0).abs() < 0.02, "no larger than fits: {d}");
+        }
+        let q = s.drawn();
+        assert!(q.windows(2).all(|w| w[0][2] == w[1][0]) && q[0][0] == q[q.len() - 1][2]);
+        assert_eq!(s.bounds(), Rect::new(0.0, 0.0, 10.0, 10.0));
+        // The other way around, and an open line's ends.
+        s.nodes.reverse();
+        s.closed = false;
+        let q = s.drawn();
+        assert_eq!((q[0][0], q[q.len() - 1][2]), ([0.0, 10.0], [0.0, 0.0]));
+        assert!(s.encloses([5.0, 5.0]) && !s.encloses([9.8, 9.8]));
+    }
+
+    #[test]
+    fn a_corner_between_bent_sides_is_rounded_without_a_kink() {
+        let mut s = square();
+        s.bend(0, [5.0, -3.0], 0.0);
+        s.nodes[1].round = 2.0;
+        let q = s.drawn();
+        assert_eq!(q.len(), 5);
+        for (a, b) in [(q[0], q[1]), (q[1], q[2])] {
+            assert!(turn(a, b).is_none(), "{a:?} runs on into {b:?}");
+        }
     }
 
     #[test]

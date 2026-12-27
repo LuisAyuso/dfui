@@ -84,7 +84,7 @@ pub fn status(e: &Editor) -> Element {
             "Click to add points, on the first one to close the shape. Enter or Escape to finish."
         }
         (_, Some(true)) => {
-            "Drag squares to move points, circles to bend. Double-click a line to add a point, a point to remove it."
+            "Drag squares to move points, circles to bend. Double-click to add or remove a point, Shift-click to select several."
         }
         (_, Some(false)) => "Drag to move, handles to resize; Shift keeps the axis or proportions.",
         _ => "Drag parts onto the page. Wheel to pan, Ctrl+wheel to zoom.",
@@ -787,7 +787,7 @@ fn item(s: &Ed, e: &Editor, i: &Item) -> Container {
                 "Delete",
                 true,
                 s.with(|e| {
-                    e.node = None;
+                    e.pick_node(None);
                     e.delete();
                 }),
             ),
@@ -827,11 +827,19 @@ fn shape(s: &Ed, e: &Editor, o: &Outline) -> Container {
     let segment = e.node.filter(|n| *n < o.segments());
     let bent = segment.is_some_and(|n| o.nodes[n].bend.is_some());
     let spare = o.nodes.len() > if o.closed { 3 } else { 2 };
+    let picked = e.nodes();
     let points = match e.node {
+        Some(_) if picked.len() > 1 => format!("{} of {} points", picked.len(), o.nodes.len()),
         Some(n) => format!("Point {} of {}", n + 1, o.nodes.len()),
         None => format!("{} points", o.nodes.len()),
     };
     let node = e.node.and_then(|n| Some((n, o.nodes.get(n)?.at)));
+    // Of corners that differ, the largest shows; typing makes them alike.
+    let largest = |of: &mut dyn Iterator<Item = usize>| {
+        let radii = of.filter_map(|i| o.nodes.get(i)).map(|n| n.round);
+        radii.fold(0.0, f32::max)
+    };
+    let corners = picked.iter().any(|i| o.is_corner(*i));
     let place = node.map(|(n, at)| {
         let to = |k: usize| {
             s.set(move |e: &mut Editor, v: f32| {
@@ -901,6 +909,21 @@ fn shape(s: &Ed, e: &Editor, o: &Outline) -> Container {
     section([
         small(points).color(Role::Muted).into(),
         place.into(),
+        field(
+            "Round all",
+            number(
+                largest(&mut (0..o.nodes.len())),
+                0.0..=999.0,
+                s.set(|e, v| e.round(true, v)),
+            ),
+        ),
+        corners
+            .then(|| {
+                let set = s.set(|e: &mut Editor, v| e.round(false, v));
+                let now = largest(&mut picked.iter().copied());
+                field("Round selected", number(now, 0.0..=999.0, set))
+            })
+            .into(),
         row([
             action(
                 "Add",
@@ -912,7 +935,7 @@ fn shape(s: &Ed, e: &Editor, o: &Outline) -> Container {
                         s.split(n, 0.5);
                     });
                     e.seal();
-                    e.node = Some(n + 1);
+                    e.pick_node(Some(n + 1));
                 }),
             ),
             action("Remove", node.is_some() && spare, s.with(Editor::delete)),

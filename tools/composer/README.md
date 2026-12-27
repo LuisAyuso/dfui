@@ -23,6 +23,10 @@ writes the code again.
   almost straight it snaps straight.
 - Double-click a side to add a point there, or a point to remove it. The
   panel on the right has the same as buttons, and exact numbers.
+- **Round all** on the right rounds every corner of a shape. Select some
+  points, Shift-click for more than one, and **Round selected** rounds only
+  those. A rounded corner stays one point to drag; a radius too large for
+  its sides is cut to what fits.
 - The pen (P) adds a point per click. Click the first one to close the
   shape, Enter or Escape to stop.
 - Lines are solid, dashed or dotted. Colors are the theme's by name, so the

@@ -8,7 +8,7 @@ use dfui::widgets::Store;
 use dfui::{App, Bench, Element, Event, Key, Pixels, Theme};
 use dfui_composer::Composer;
 use dfui_composer::doc::{Dash, Document, Kind, Outline};
-use dfui_composer::editor::{Editor, Tool, View};
+use dfui_composer::editor::{Editor, Part, Tool, View};
 use dfui_composer::export::export;
 
 #[path = "../examples/ticket/ticket.rs"]
@@ -97,6 +97,35 @@ fn a_shape_is_dropped_bent_split_and_undone() {
     assert_eq!(r.shape(), bent);
     r.0.key(Key::Command('z'));
     assert_eq!(r.shape(), placed);
+}
+
+#[test]
+fn shift_clicks_pick_the_corners_to_round_and_to_drag() {
+    let mut r = Rig::new(Document::new());
+    let drop = r.at(180.0, 200.0);
+    r.drag(tile(0), drop);
+    // The top corners; the second as a Shift-click would.
+    let left = r.at(100.0, 152.0);
+    r.tap(left);
+    r.1.update(|e| {
+        e.toggle_node(1);
+        e.round(false, 20.0);
+    });
+    let radii = r.shape().nodes.iter().map(|n| n.round).collect::<Vec<_>>();
+    assert_eq!(radii, [20.0, 20.0, 0.0, 0.0]);
+    let to = r.at(100.0, 120.0);
+    r.drag(left, to);
+    let tops = r.shape().nodes[..2]
+        .iter()
+        .map(|n| n.at)
+        .collect::<Vec<_>>();
+    assert_eq!(tops, [[100.0, 120.0], [260.0, 120.0]], "both moved");
+    let at = r.at(100.0, 120.0);
+    r.tap(at);
+    assert_eq!(r.1.lock().nodes(), [0], "a click picks one alone");
+    let edge = r.shape().drawn();
+    let code = export(&r.1.lock().doc);
+    assert!(code.contains(&format!("[Quad; {}]", edge.len())));
 }
 
 #[test]
@@ -228,7 +257,9 @@ fn pictures_of_the_editor() {
     keep("arc", &r.0.shot(1.0));
     r.1.update(|e| {
         e.select(e.doc.layers[0].items.get(1).map(|i| i.id));
-        e.node = Some(3);
+        e.pick_node(Some(3));
+        e.toggle_node(4);
+        e.round(false, 24.0);
         e.edit_shape("line", |s| {
             let mut l = dfui_composer::doc::Line::new(s.fill.unwrap(), 4.0);
             l.style = Dash::Dashed;
@@ -249,4 +280,16 @@ fn pictures_of_the_editor() {
     r.0.event(Event::PointerMove { x: 600.0, y: 420.0 });
     r.0.settle();
     keep("drop", &r.0.shot(1.0));
+
+    let mut r = Rig::new(Document::new());
+    r.1.update(|e| {
+        e.add(Part::Star, Some([180.0, 360.0]));
+        e.round(true, 8.0);
+        e.add(Part::Rectangle, Some([180.0, 160.0]));
+        e.toggle_node(0);
+        e.toggle_node(2);
+        e.round(false, 40.0);
+    });
+    r.0.settle();
+    keep("round", &r.0.shot(1.0));
 }

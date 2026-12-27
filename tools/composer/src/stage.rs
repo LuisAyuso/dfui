@@ -137,7 +137,7 @@ fn resized(r: Rect, side: [i8; 2], p: Point, square: bool) -> Rect {
 }
 
 impl Stage {
-    fn press(&self, s: &mut State, p: Point, now: Instant) {
+    fn press(&self, s: &mut State, p: Point, now: Instant, shift: bool) {
         let again = s.click.take().is_some_and(|(t, q)| {
             now.saturating_duration_since(t) <= DOUBLE_TAP && distance(p, q) <= REACH
         });
@@ -160,20 +160,27 @@ impl Stage {
                 return;
             }
             let held = handle(e, p);
-            if again && self.double(e, held, at) {
+            if again && !shift && self.double(e, held, at) {
                 s.drag = Drag::None;
                 return;
             }
             if let Some(d) = held {
-                if let Drag::Node(i) | Drag::Bend(i) = d {
-                    e.node = Some(i);
-                }
                 s.drag = d;
+                match d {
+                    Drag::Node(i) if shift => {
+                        e.toggle_node(i);
+                        s.drag = Drag::None;
+                    }
+                    // One of several takes the others along.
+                    Drag::Node(i) => e.lead_node(i),
+                    Drag::Bend(i) => e.pick_node(Some(i)),
+                    _ => {}
+                }
                 return;
             }
             let id = e.pick(at, REACH / 2.0 / v.zoom);
             e.select(id);
-            e.node = None;
+            e.pick_node(None);
             s.drag = match e.item() {
                 Some(i) => {
                     let r = i.bounds();
@@ -190,7 +197,7 @@ impl Stage {
         let near = e.shape().and_then(|s| s.nearest(at));
         let (i, t) = match (held, near) {
             (Some(Drag::Node(i)), _) => {
-                e.node = Some(i);
+                e.pick_node(Some(i));
                 e.delete();
                 return true;
             }
@@ -201,7 +208,7 @@ impl Stage {
         let mut node = i;
         e.edit_shape("split", |s| node = s.split(i, t));
         e.seal();
-        e.node = Some(node);
+        e.pick_node(Some(node));
         true
     }
 
@@ -242,11 +249,10 @@ impl Stage {
                 }
                 Drag::Node(n) => {
                     let to = e.align_node(n, q);
-                    e.edit_shape("move node", |s| {
-                        if let Some(n) = s.nodes.get_mut(n) {
-                            n.at = to;
-                        }
-                    });
+                    let from = e.shape().and_then(|s| s.nodes.get(n)).map(|n| n.at);
+                    if let Some(from) = from {
+                        e.move_nodes("move node", to[0] - from[0], to[1] - from[1]);
+                    }
                 }
                 Drag::Bend(n) => {
                     let slack = 5.0 / v.zoom;
@@ -308,7 +314,7 @@ impl Widget for Stage {
         match *ev {
             Event::PointerDown { x, y } if cx.hit(x, y) => {
                 cx.capture();
-                cx.with_state(|s: &mut State, _| self.press(s, [x, y], now));
+                cx.with_state(|s: &mut State, _| self.press(s, [x, y], now, shift));
             }
             Event::PointerMove { x, y } => cx.with_state(|s: &mut State, cx| {
                 s.hover = Some([x, y]);
@@ -320,9 +326,13 @@ impl Widget for Stage {
                 }
             }),
             Event::PointerUp { .. } | Event::Cancel => {
-                let was = std::mem::take(&mut cx.state.get::<State>().drag);
-                if was != Drag::None {
-                    self.0.update(Editor::seal);
+                let s = cx.state.get::<State>();
+                let (was, moved) = (std::mem::take(&mut s.drag), s.moved);
+                match was {
+                    Drag::None => {}
+                    // A click, not a drag, on one of several picks it alone.
+                    Drag::Node(i) if !moved => self.0.update(|e| e.pick_node(Some(i))),
+                    _ => self.0.update(Editor::seal),
                 }
             }
             Event::Leave => {
@@ -398,8 +408,9 @@ fn handles(cx: &mut PaintCx, e: &Editor, item: &Item, v: View) {
             dot(cx, p, 8.0, true, idle);
         }
     }
+    let picked = e.nodes();
     for (i, n) in s.nodes.iter().enumerate() {
-        let on = e.node == Some(i);
+        let on = picked.contains(&i);
         dot(
             cx,
             v.to_screen(n.at),
@@ -434,7 +445,7 @@ pub fn draw(cx: &mut PaintCx, item: &Item, v: View, page: Rect) {
                 cx.shape(&Shape::new(s.area(), page), on, fill.color(cx.theme));
             }
             if let Some(l) = s.line.as_ref().filter(|l| l.width > 0.0) {
-                let path = Path::outline(&s.quads(), l.stroke(), &l.pattern());
+                let path = Path::outline(&s.drawn(), l.stroke(), &l.pattern());
                 cx.shape(&Shape::new(path, page), on, l.color.color(cx.theme));
             }
         }

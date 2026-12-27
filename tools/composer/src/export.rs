@@ -356,7 +356,7 @@ fn module(doc: &Document, ty: &str, mut p: Parts, (w, h): (&str, &str), bg: &str
 fn shapes(p: &mut Parts, run: &mut Vec<(String, String, &Outline)>) {
     let (mut made, mut drawn) = (String::new(), String::new());
     for (name, stroked, s) in run.drain(..) {
-        let edge = s.quads();
+        let edge = s.drawn();
         let line = s.line.as_ref().filter(|l| l.width > 0.0);
         if edge.is_empty() || (s.fill.is_none() && line.is_none()) {
             continue;

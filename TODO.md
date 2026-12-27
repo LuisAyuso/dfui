@@ -39,7 +39,8 @@ Each hit by an app and decided on 2026-12-22; keep each additive.
 - [ ] Layouts that adapt: pin items to edges or stretch them. The export has
       one fixed size.
 - [ ] Several items selected at once, groups, align and distribute.
-- [ ] Holes in shapes, and rounding a corner by a radius.
+- [x] Rounding all corners of a shape, or the selected ones.
+- [ ] Holes in shapes.
 - [ ] Hand-drawn layouts under `Direction::Rtl`: components mirror, shapes
       don't.
 
