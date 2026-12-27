@@ -20,6 +20,10 @@ impl Files {
         self.unless_unsaved(cx, |s| s.update(|e| e.show(Document::new(), None)));
     }
 
+    pub fn quit(&self, cx: &mut EventCx) {
+        self.unless_unsaved(cx, |_| dfui::quit());
+    }
+
     pub fn open(&self, cx: &mut EventCx) {
         self.unless_unsaved(cx, |s| {
             let before = s.lock().doc.clone();

@@ -51,10 +51,10 @@ impl Rig {
 
 /// The first palette tile's middle; the others follow three in a row.
 fn tile(i: usize) -> (f32, f32) {
-    let step = (71.0, 64.0);
+    let step = (66.0, 56.0);
     (
-        45.0 + (i % 3) as f32 * step.0,
-        130.0 + (i / 3) as f32 * step.1,
+        42.0 + (i % 3) as f32 * step.0,
+        96.0 + (i / 3) as f32 * step.1,
     )
 }
 
@@ -146,6 +146,25 @@ fn a_new_drawing_asks_before_it_drops_changes() {
         e.doc == Document::new() && !e.can_undo().1,
         "nothing to lose"
     );
+}
+
+#[test]
+fn the_menus_follow_the_pointer_and_run_commands() {
+    let mut r = Rig::new(Document::new());
+    r.1.update(|e| e.add(Part::Star, None));
+    let (file, edit) = ((25.0, 17.0), (62.0, 17.0));
+    let first = (100.0, 52.0);
+    r.tap(file);
+    r.0.event(Event::Back);
+    r.0.settle();
+    assert!(r.1.lock().selected.is_some(), "Escape closes only the menu");
+    r.tap(file);
+    r.0.hover(edit.0, edit.1);
+    r.0.settle();
+    r.tap(first);
+    assert!(!r.1.lock().dirty(), "Edit, Undo");
+    r.tap(first);
+    assert!(!r.1.lock().can_undo().0, "closed after it");
 }
 
 #[test]
@@ -312,4 +331,6 @@ fn pictures_of_the_editor() {
     });
     r.0.settle();
     keep("round", &r.0.shot(1.0));
+    r.tap((25.0, 17.0));
+    keep("menu", &r.0.shot(2.0));
 }

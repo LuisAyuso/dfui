@@ -5,14 +5,18 @@ pub mod doc;
 pub mod editor;
 pub mod export;
 mod files;
+mod menu;
 mod panels;
 mod stage;
 
 use dfui::widgets::{Store, Styled, canvas, column, on_back, on_key, overlays, row};
-use dfui::{App, Element, EventCx, Key, Theme};
+use dfui::{App, Element, EventCx, Key, Radii, TextSizes, Theme};
 
 use editor::{Editor, Tool};
 use files::Files;
+
+/// Height of the editor's controls, sized for a mouse.
+const CONTROL: f32 = 26.0;
 
 pub struct Composer(pub Store<Editor>);
 
@@ -57,9 +61,23 @@ impl App for Composer {
         .into()
     }
     fn theme(&self) -> Theme {
-        match self.0.lock().dark {
+        let theme = match self.0.lock().dark {
             true => Theme::dark(),
             false => Theme::default(),
+        };
+        Theme {
+            text: TextSizes {
+                small: 11.0.into(),
+                label: 12.0.into(),
+                body: 13.0.into(),
+                title: 16.0.into(),
+                headline: 20.0.into(),
+            },
+            radius: Radii {
+                medium: 6.0.into(),
+                ..theme.radius
+            },
+            ..theme
         }
     }
     fn title(&self) -> String {
@@ -90,6 +108,7 @@ fn keys(files: &Files) -> Element {
             Key::Char('0') => done(&|e| e.view = None),
             Key::Command('z') => done(&Editor::undo),
             Key::Command('Z' | 'y') => done(&Editor::redo),
+            Key::Command('q') => files.quit(cx),
             Key::Command('d') => done(&Editor::duplicate),
             Key::Command('n') => files.new_drawing(cx),
             Key::Command('o') => files.open(cx),

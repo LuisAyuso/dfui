@@ -115,7 +115,8 @@ From `docs/design-rules.md`, measured with `cargo test -p dfui audit --
 
 - [ ] No control but `icon_button` reaches 44 (HIG) and none reaches
       Material's 48. A density setting would give touch platforms larger
-      targets than pointer ones.
+      targets than pointer ones. The composer sizes each control down by
+      hand; the slider's thumb and `dropdown` can't be.
 - [ ] Follow the system's reduce-motion setting with `Theme::motion`
       (Android `ANIMATOR_DURATION_SCALE`, `prefers-reduced-motion` on web).
 - [ ] Default line heights on the 4 px grid (`TextSizes` can hold them; the

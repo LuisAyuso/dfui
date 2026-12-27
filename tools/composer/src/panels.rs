@@ -3,8 +3,8 @@
 use dfui::path::{Point, Stroke, flatten};
 use dfui::taffy::{AlignItems, AvailableSpace, Dimension, JustifyContent, Size, Style};
 use dfui::widgets::{
-    Container, Store, Styled, button, checkbox, column, container, number_input, row, scroll,
-    segmented, slider, spacer, stateful, text, text_input, toggle,
+    Container, Segmented, Store, Styled, TextInput, button, checkbox, column, container,
+    number_input, row, scroll, segmented, slider, spacer, stateful, text, text_input,
 };
 use dfui::{
     Element, Event, EventCx, Font, PaintCx, Path, Rect, Role, Rounding, Text, TextSize, Widget,
@@ -13,7 +13,8 @@ use dfui::{
 use crate::doc::{Align, Dash, Document, Ink, Item, Kind, Line, Outline, Paint, ROLES};
 use crate::editor::{Editor, PARTS, Part, Spot, Tool, View};
 use crate::files::Files;
-use crate::{export, stage};
+use crate::menu::{Entry, command};
+use crate::{CONTROL, export, menu, stage};
 
 type Ed = Store<Editor>;
 
@@ -25,12 +26,20 @@ fn title(s: &str) -> Element {
     text(s).font(Font::BOLD).size(TextSize::Label).into()
 }
 
+fn input(value: impl Into<String>) -> TextInput {
+    text_input(value).padding_xy(8.0, 4.0).min_height(CONTROL)
+}
+
+fn choice<const N: usize>(labels: [&str; N], selected: usize) -> Segmented {
+    segmented(labels, selected).padding(2.0).height(CONTROL)
+}
+
 fn action(s: &str, on: bool, f: impl Fn(&mut EventCx) + 'static) -> Element {
     button(small(s))
         .flat()
         .color(Role::Selected)
-        .padding_xy(10.0, 4.0)
-        .min_height(32.0)
+        .padding_xy(8.0, 3.0)
+        .min_height(CONTROL)
         .enabled(on)
         .on_click(f)
         .into()
@@ -40,15 +49,13 @@ pub fn toolbar(s: &Ed, files: &Files, e: &Editor) -> Element {
     let file = e.path.as_deref().and_then(|p| p.file_name());
     let file = file.map_or("Untitled".into(), |f| f.to_string_lossy());
     let name = format!("{file}{}", if e.dirty() { " •" } else { "" });
-    let (undo, redo) = e.can_undo();
-    let copy = s.clone();
-    let (new, open) = (files.clone(), files.clone());
-    let (save, save_as) = (files.clone(), files.clone());
     row([
-        action("New", true, move |cx| new.new_drawing(cx)),
-        action("Open…", !e.picking, move |cx| open.open(cx)),
-        text(name).font(Font::BOLD).max_lines(1).into(),
-        segmented(["Select", "Pen"], usize::from(e.tool == Tool::Pen))
+        menu::bar(menus(s, files, e)),
+        spacer().grow(1.0).into(),
+        text(name).color(Role::Muted).max_lines(1).into(),
+        spacer().grow(1.0).into(),
+        choice(["Select", "Pen"], usize::from(e.tool == Tool::Pen))
+            .width(130.0)
             .on_change(s.set(|e, i| match i {
                 0 => e.finish(),
                 _ => {
@@ -57,32 +64,81 @@ pub fn toolbar(s: &Ed, files: &Files, e: &Editor) -> Element {
                 }
             }))
             .into(),
-        action("Undo", undo, s.with(Editor::undo)),
-        action("Redo", redo, s.with(Editor::redo)),
-        action("Fit", e.view.is_some(), s.with(|e| e.view = None)),
-        spacer().grow(1.0).into(),
-        small("Snap").into(),
-        toggle(e.snap).on_change(s.set(|e, on| e.snap = on)).into(),
-        small("Dark").into(),
-        toggle(e.dark).on_change(s.set(|e, on| e.dark = on)).into(),
-        action("Copy Rust", true, move |cx| {
-            let code = export::export(&copy.lock().doc);
-            cx.copy(code);
-            copy.update(|e| e.message = "Copied the Rust module".into());
-        }),
-        action("Save as…", !e.picking, move |_| save_as.save_as()),
-        button(small("Save"))
-            .padding_xy(14.0, 4.0)
-            .min_height(32.0)
-            .enabled(!e.picking)
-            .on_click(move |_| save.save())
-            .into(),
     ])
     .gap(8.0)
     .align(AlignItems::CENTER)
-    .padding_xy(12.0, 8.0)
+    .padding_xy(8.0, 4.0)
     .bg(Role::Surface)
     .into()
+}
+
+fn menus(s: &Ed, files: &Files, e: &Editor) -> Vec<(&'static str, Vec<Entry>)> {
+    let (undo, redo) = e.can_undo();
+    let picked = e.selected.is_some();
+    let file = |f: fn(&Files, &mut EventCx)| {
+        let files = files.clone();
+        move |cx: &mut EventCx| f(&files, cx)
+    };
+    let copy = s.clone();
+    let copy = move |cx: &mut EventCx| {
+        let code = export::export(&copy.lock().doc);
+        cx.copy(code);
+        copy.update(|e| e.message = "Copied the Rust module".into());
+    };
+    vec![
+        (
+            "File",
+            vec![
+                command("New", "Ctrl+N", file(Files::new_drawing)).into(),
+                command("Open…", "Ctrl+O", file(Files::open))
+                    .enabled(!e.picking)
+                    .into(),
+                Entry::Line,
+                command("Save", "Ctrl+S", file(|f, _| f.save()))
+                    .enabled(!e.picking)
+                    .into(),
+                command("Save as…", "Ctrl+Shift+S", file(|f, _| f.save_as()))
+                    .enabled(!e.picking)
+                    .into(),
+                command("Copy Rust code", "", copy).into(),
+                Entry::Line,
+                command("Quit", "Ctrl+Q", file(Files::quit)).into(),
+            ],
+        ),
+        (
+            "Edit",
+            vec![
+                command("Undo", "Ctrl+Z", s.with(Editor::undo))
+                    .enabled(undo)
+                    .into(),
+                command("Redo", "Ctrl+Shift+Z", s.with(Editor::redo))
+                    .enabled(redo)
+                    .into(),
+                Entry::Line,
+                command("Duplicate", "Ctrl+D", s.with(Editor::duplicate))
+                    .enabled(picked)
+                    .into(),
+                command("Delete", "Del", s.with(Editor::delete))
+                    .enabled(picked)
+                    .into(),
+            ],
+        ),
+        (
+            "View",
+            vec![
+                command("Fit page", "0", s.with(|e| e.view = None))
+                    .enabled(e.view.is_some())
+                    .into(),
+                Entry::Line,
+                command("Snap to grid and guides", "", s.with(|e| e.snap = !e.snap))
+                    .checked(e.snap)
+                    .into(),
+                command("Dark theme", "", s.with(|e| e.dark = !e.dark))
+                    .checked(e.dark)
+                    .into(),
+            ],
+        ),
+    ]
 }
 
 pub fn status(e: &Editor) -> Element {
@@ -98,7 +154,7 @@ pub fn status(e: &Editor) -> Element {
         _ => "Drag parts onto the page. Wheel to pan, Ctrl+wheel to zoom.",
     };
     container(small(hint).color(Role::Muted).max_lines(1))
-        .padding_xy(12.0, 6.0)
+        .padding_xy(12.0, 4.0)
         .bg(Role::Surface)
         .into()
 }
@@ -132,9 +188,9 @@ pub fn left(s: &Ed, e: &Editor) -> Element {
         .into(),
         scroll(Element::new(layers)).fill().into(),
     ])
-    .gap(10.0)
+    .gap(8.0)
     .padding(12.0)
-    .width(232.0)
+    .width(216.0)
     .shrink(0.0)
     .bg(Role::Surface)
     .into()
@@ -150,8 +206,8 @@ impl Widget for Tile {
     fn style(&self) -> Style {
         Style {
             size: Size {
-                width: Dimension::length(65.0),
-                height: Dimension::length(58.0),
+                width: Dimension::length(60.0),
+                height: Dimension::length(50.0),
             },
             ..Style::default()
         }
@@ -166,12 +222,12 @@ impl Widget for Tile {
             cx.theme.divider,
         );
         let (w, h) = self.part.size();
-        let k = (34.0 / w).min(26.0 / h.max(1.0));
+        let k = (30.0 / w).min(22.0 / h.max(1.0));
         let (w, h) = (w * k, h * k);
-        let at = Rect::new(r.x + (r.w - w) / 2.0, r.y + 20.0 - h / 2.0, w, h);
+        let at = Rect::new(r.x + (r.w - w) / 2.0, r.y + 18.0 - h / 2.0, w, h);
         sketch(cx, self.part, at);
         let l = cx.measure(self.part.name(), Font::DEFAULT, 11.0, None);
-        let at = (r.x + (r.w - l.width) / 2.0, r.y + 39.0);
+        let at = (r.x + (r.w - l.width) / 2.0, r.y + 34.0);
         cx.text(
             self.part.name(),
             Font::DEFAULT,
@@ -298,9 +354,9 @@ fn rows(doc: &Document) -> Vec<Row> {
         .collect()
 }
 
-const ROW: f32 = 30.0;
+const ROW: f32 = 24.0;
 /// Width of the lock and of the eye at a layer's end.
-const CELL: f32 = 28.0;
+const CELL: f32 = 24.0;
 
 /// The layers with their items: tap to select, drag to reorder or to move
 /// into another layer.
@@ -368,7 +424,7 @@ impl Widget for LayerList {
                 let font = if bold { Font::BOLD } else { Font::DEFAULT };
                 let s = cx.truncate(s, font, 13.0, w, 1);
                 let c = if dim { cx.theme.muted } else { cx.theme.ink };
-                cx.text(&s, font, 13.0, c, None, (r.x + x, r.y + 7.0));
+                cx.text(&s, font, 13.0, c, None, (r.x + x, r.y + 4.0));
             };
             match *row {
                 // The list is rebuilt with the document, but not before this.
@@ -529,6 +585,8 @@ fn number(
         .range(range)
         .decimals(if v.fract().abs() < 0.05 { 0 } else { 1 })
         .step(1.0)
+        .padding_xy(8.0, 4.0)
+        .min_height(CONTROL)
         .on_change(move |cx, v| f(cx, v as f32))
         .into()
 }
@@ -565,7 +623,7 @@ fn paint(s: &Ed, p: Paint, set: impl Fn(&mut Editor, Paint) + Clone + 'static) -
         let shown = own.unwrap_or_else(|| p.into());
         let valid = Paint::try_from(shown.clone()).is_ok();
         let (store, set) = (store.clone(), typed.clone());
-        text_input(shown)
+        input(shown)
             .size(TextSize::Label)
             .color(if valid { Role::Ink } else { Role::Danger })
             .on_change(move |cx, t: String| {
@@ -574,10 +632,12 @@ fn paint(s: &Ed, p: Paint, set: impl Fn(&mut Editor, Paint) + Clone + 'static) -
                 store.update(|e| set(e, new));
             })
     });
-    let fade = slider(p.opacity(), 0.0..=1.0).on_change(s.set(move |e, v: f32| {
-        let percent = (v * 100.0).round() as u8;
-        set(e, Paint { percent, ..p });
-    }));
+    let fade = slider(p.opacity(), 0.0..=1.0)
+        .height(CONTROL)
+        .on_change(s.set(move |e, v: f32| {
+            let percent = (v * 100.0).round() as u8;
+            set(e, Paint { percent, ..p });
+        }));
     column([
         row(swatches)
             .wrap()
@@ -596,13 +656,16 @@ fn check(
     label: impl Into<Element>,
     f: impl Fn(&mut EventCx, bool) + 'static,
 ) -> Container {
-    row([checkbox(on).on_change(f).into(), label.into()])
-        .gap(8.0)
-        .align(AlignItems::CENTER)
+    row([
+        checkbox(on).width(18.0).height(18.0).on_change(f).into(),
+        label.into(),
+    ])
+    .gap(8.0)
+    .align(AlignItems::CENTER)
 }
 
 fn section(children: impl IntoIterator<Item = Element>) -> Container {
-    column(children).gap(8.0)
+    column(children).gap(6.0)
 }
 
 pub fn right(s: &Ed, e: &Editor) -> Element {
@@ -613,7 +676,7 @@ pub fn right(s: &Ed, e: &Editor) -> Element {
     };
     let body = Element::from(body.padding(12.0)).key(key);
     container(scroll(container(body)).fill())
-        .width(272.0)
+        .width(244.0)
         .shrink(0.0)
         .bg(Role::Surface)
         .into()
@@ -628,7 +691,7 @@ fn page(s: &Ed, e: &Editor) -> Container {
         title("Page"),
         field(
             "Name",
-            text_input(d.name.clone()).on_change(s.set(|e, v| e.edit("page name", |d| d.name = v))),
+            input(d.name.clone()).on_change(s.set(|e, v| e.edit("page name", |d| d.name = v))),
         ),
         field(
             "Exports",
@@ -676,7 +739,7 @@ fn page(s: &Ed, e: &Editor) -> Container {
                 });
                 section([
                     title("Layer"),
-                    field("Name", text_input(l.name.clone()).on_change(rename)),
+                    field("Name", input(l.name.clone()).on_change(rename)),
                 ])
                 .padding_top(12.0)
             })
@@ -703,7 +766,7 @@ fn item(s: &Ed, e: &Editor, i: &Item) -> Container {
         Kind::Text(t) => section([
             field(
                 "Text",
-                text_input(t.text.clone())
+                input(t.text.clone())
                     .lines(1..=4)
                     .on_change(s.set(|e, v: String| {
                         e.edit_item("text", |i| {
@@ -721,7 +784,7 @@ fn item(s: &Ed, e: &Editor, i: &Item) -> Container {
                     s.set(|e, v| edit_text(e, "size", |t| t.size = v)),
                 ),
             ),
-            segmented(["Start", "Center", "End"], t.align as usize)
+            choice(["Start", "Center", "End"], t.align as usize)
                 .on_change(s.set(|e, i: usize| {
                     let align = [Align::Start, Align::Center, Align::End][i];
                     edit_text(e, "align", |t| t.align = align);
@@ -748,7 +811,7 @@ fn item(s: &Ed, e: &Editor, i: &Item) -> Container {
         Kind::Button(b) => section([
             field(
                 "Label",
-                text_input(b.text.clone()).on_change(s.set(|e, v: String| {
+                input(b.text.clone()).on_change(s.set(|e, v: String| {
                     e.edit_item("label", |i| {
                         if let Kind::Button(b) = &mut i.kind {
                             b.text = v;
@@ -777,7 +840,7 @@ fn item(s: &Ed, e: &Editor, i: &Item) -> Container {
             Kind::Button(_) => "Button",
             Kind::Slot(_) => "Slot",
         }),
-        field("Name", text_input(i.name.clone()).on_change(rename)),
+        field("Name", input(i.name.clone()).on_change(rename)),
         pair(
             "Position",
             number(r.x, far.clone(), set(|r, v| r.x = v)),
@@ -881,7 +944,7 @@ fn shape(s: &Ed, e: &Editor, o: &Outline) -> Container {
                     s.set(|e, v| edit_line(e, "width", |l| l.width = v)),
                 ),
             ),
-            segmented(["Solid", "Dashed", "Dotted"], l.style as usize)
+            choice(["Solid", "Dashed", "Dotted"], l.style as usize)
                 .on_change(s.set(|e, i: usize| {
                     let style = [Dash::Solid, Dash::Dashed, Dash::Dotted][i];
                     edit_line(e, "dash", |l| l.style = style);
