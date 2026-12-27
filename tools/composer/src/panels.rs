@@ -10,7 +10,9 @@ use dfui::{
     Element, Event, EventCx, Font, PaintCx, Path, Rect, Role, Rounding, Text, TextSize, Widget,
 };
 
-use crate::doc::{Align, Dash, Document, Frame, Ink, Item, Kind, Line, Outline, Paint, ROLES};
+use crate::doc::{
+    Align, Caption, Dash, Document, Frame, Ink, Item, Kind, Line, Outline, Paint, ROLES,
+};
 use crate::editor::{Editor, PARTS, Part, Spot, Tool, View};
 use crate::files::Files;
 use crate::menu::{Entry, command};
@@ -1152,6 +1154,84 @@ fn shape(s: &Ed, e: &Editor, o: &Outline) -> Container {
         )
         .into(),
         line.into(),
+        check(
+            o.text.is_some(),
+            title("Text along it"),
+            s.set(|e, on: bool| {
+                e.edit_shape("caption", |s| {
+                    s.text = on.then(|| Caption::new(Paint::role(Role::Ink)));
+                });
+            }),
+        )
+        .into(),
+        o.text.as_ref().map(|t| caption(s, t)).into(),
+    ])
+}
+
+fn edit_caption(e: &mut Editor, tag: &str, f: impl FnOnce(&mut Caption)) {
+    e.edit_shape(tag, |s| {
+        if let Some(t) = &mut s.text {
+            f(t);
+        }
+    });
+}
+
+fn caption(s: &Ed, t: &Caption) -> Container {
+    let far = -10_000.0..=10_000.0;
+    section([
+        field(
+            "Text",
+            input(t.text.clone())
+                .on_change(s.set(|e, v: String| edit_caption(e, "caption text", |t| t.text = v))),
+        ),
+        field(
+            "Size",
+            number(
+                t.size,
+                4.0..=400.0,
+                s.set(|e, v| edit_caption(e, "caption size", |t| t.size = v)),
+            ),
+        ),
+        choice(["Start", "Center", "End"], t.align as usize)
+            .on_change(s.set(|e, i: usize| {
+                let align = [Align::Start, Align::Center, Align::End][i];
+                edit_caption(e, "caption align", |t| t.align = align);
+            }))
+            .into(),
+        pair(
+            "Shift, lift",
+            number(
+                t.shift,
+                far.clone(),
+                s.set(|e, v| edit_caption(e, "caption shift", |t| t.shift = v)),
+            ),
+            number(
+                t.lift,
+                far,
+                s.set(|e, v| edit_caption(e, "caption lift", |t| t.lift = v)),
+            ),
+        ),
+        check(
+            t.flip,
+            small("Other way around"),
+            s.set(|e, on| edit_caption(e, "caption flip", |t| t.flip = on)),
+        )
+        .into(),
+        check(
+            t.bold,
+            small("Bold"),
+            s.set(|e, on| edit_caption(e, "caption bold", |t| t.bold = on)),
+        )
+        .into(),
+        check(
+            t.bound,
+            small("The app sets this text"),
+            s.set(|e, on| edit_caption(e, "caption bound", |t| t.bound = on)),
+        )
+        .into(),
+        paint(s, t.color, |e, p| {
+            edit_caption(e, "caption color", |t| t.color = p)
+        }),
     ])
 }
 

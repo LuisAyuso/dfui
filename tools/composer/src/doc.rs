@@ -109,6 +109,54 @@ pub struct Outline {
     pub closed: bool,
     pub fill: Option<Paint>,
     pub line: Option<Line>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<Caption>,
+}
+
+/// Text that runs along an outline.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Caption {
+    pub text: String,
+    pub size: f32,
+    pub bold: bool,
+    pub align: Align,
+    pub color: Paint,
+    /// Px further along the outline, and off it.
+    pub shift: f32,
+    pub lift: f32,
+    /// Runs the other way, and so on the outline's other side.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub flip: bool,
+    /// The app sets the text; a field of the exported struct.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub bound: bool,
+}
+
+impl Caption {
+    pub fn new(color: Paint) -> Caption {
+        Caption {
+            text: "Text".into(),
+            size: 16.0,
+            bold: false,
+            align: Align::Center,
+            color,
+            shift: 0.0,
+            lift: 6.0,
+            flip: false,
+            bound: false,
+        }
+    }
+}
+
+impl Align {
+    /// The share of the spare room before the text.
+    pub fn share(self) -> f32 {
+        match self {
+            Align::Start => 0.0,
+            Align::Center => 0.5,
+            Align::End => 1.0,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -813,6 +861,7 @@ mod tests {
             closed: true,
             fill: Some(Paint::role(Role::Accent)),
             line: None,
+            text: None,
         }
     }
 

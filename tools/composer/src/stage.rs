@@ -1,7 +1,7 @@
 //! The artboard: paints the document as the exported code will, over the
 //! reference image, with handles for the selected item on top.
 
-use dfui::path::{Point, Stroke, dash};
+use dfui::path::{Point, Stroke, dash, flatten, length};
 use dfui::taffy::Style;
 use dfui::tokens::gesture::DOUBLE_TAP;
 use dfui::widgets::Store;
@@ -10,7 +10,7 @@ use dfui::{
     Widget,
 };
 
-use crate::doc::{Align, Item, Kind, Label, Outline, Push, at, distance, lerp};
+use crate::doc::{Align, Caption, Item, Kind, Label, Outline, Push, at, distance, lerp};
 use crate::editor::{Editor, Tool, View};
 
 /// Handles and guides, unlike any theme color.
@@ -469,6 +469,9 @@ pub fn draw(cx: &mut PaintCx, item: &Item, v: View, page: Rect) {
                 let path = Path::outline(&s.drawn(), l.stroke(), &l.pattern());
                 cx.shape(&Shape::new(path, page), on, l.color.color(cx.theme));
             }
+            if let Some(t) = &s.text {
+                caption(cx, s, t, v);
+            }
         }
         Kind::Text(t) => label(cx, t, r, v.zoom),
         Kind::Image(i) => {
@@ -495,6 +498,23 @@ pub fn draw(cx: &mut PaintCx, item: &Item, v: View, page: Rect) {
             name(cx, &item.name, r);
         }
     }
+}
+
+/// `t` along `s`, measured at zoom 1 as the exported code does.
+fn caption(cx: &mut PaintCx, s: &Outline, t: &Caption, v: View) {
+    let mut line = flatten(&s.drawn());
+    if t.flip {
+        line.reverse();
+    }
+    let font = if t.bold { Font::BOLD } else { Font::DEFAULT };
+    let spare = length(&line) - cx.measure(&t.text, font, t.size, None).width;
+    let origin = (
+        (spare * t.align.share() + t.shift) * v.zoom,
+        -t.lift * v.zoom,
+    );
+    let line: Vec<Point> = line.into_iter().map(|p| v.to_screen(p)).collect();
+    let color = t.color.color(cx.theme);
+    cx.text_along(&t.text, font, t.size * v.zoom, color, &line, origin);
 }
 
 /// `s` in the middle of `r`, if it fits.

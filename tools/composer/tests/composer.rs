@@ -5,9 +5,9 @@ use std::path::Path;
 use std::time::Duration;
 
 use dfui::widgets::Store;
-use dfui::{App, Bench, Element, Event, Key, Pixels, Theme};
+use dfui::{App, Bench, Element, Event, Key, Pixels, Role, Theme};
 use dfui_composer::Composer;
-use dfui_composer::doc::{Dash, Document, Kind, Outline};
+use dfui_composer::doc::{Caption, Dash, Document, Kind, Outline, Paint};
 use dfui_composer::editor::{Editor, Part, Tool, View};
 use dfui_composer::export::export;
 
@@ -349,6 +349,16 @@ fn pictures_of_the_editor() {
         e.round(false, 40.0);
     });
     r.0.settle();
+    let plain = r.0.shot(1.0);
+    r.1.update(|e| {
+        e.edit_shape("caption", |s| {
+            let mut t = Caption::new(Paint::role(Role::Ink));
+            t.text = "all the way around the corner".into();
+            s.text = Some(t);
+        });
+    });
+    r.0.settle();
+    assert!(plain.rgba != r.0.shot(1.0).rgba);
     keep("round", &r.0.shot(1.0));
     r.tap((25.0, 17.0));
     keep("menu", &r.0.shot(2.0));

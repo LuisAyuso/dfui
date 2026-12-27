@@ -1,9 +1,9 @@
 //! Ticket, drawn in dfui-composer. Change it there and export it again.
 
-use dfui::path::{Quad, Stroke};
+use dfui::path::{Point, Quad, Stroke, flatten, length};
 use dfui::taffy::AlignItems;
 use dfui::widgets::{Styled, button, canvas, column, container, image, spacer, text};
-use dfui::{Bitmap, Element, EventCx, Fit, Font, Path, Rect, Role, Shape};
+use dfui::{Bitmap, Color, Element, EventCx, Fit, Font, PaintCx, Path, Rect, Role, Shape};
 
 const BODY: [Quad; 12] = [
     [[28.0, 12.0], [180.0, 12.0], [332.0, 12.0]],
@@ -50,6 +50,8 @@ const STOPS: [Quad; 1] = [[[92.0, 206.0], [180.0, 206.0], [268.0, 206.0]]];
 
 /// The layout, with what the app puts into it.
 pub struct Ticket {
+    /// The text along "Arc".
+    pub arc_text: String,
     /// The text "Passenger".
     pub passenger: String,
     /// The text "From".
@@ -69,6 +71,7 @@ pub struct Ticket {
 impl Default for Ticket {
     fn default() -> Self {
         Ticket {
+            arc_text: "11 h 25 min".into(),
             passenger: "Anna Berger".into(),
             from: "VIE".into(),
             to: "HND".into(),
@@ -110,9 +113,21 @@ impl Ticket {
             // Route
             {
                 let arc_line = shape(Path::outline(&ARC, Stroke::round(2.0), &[7.0, 5.0]));
+                let arc_path = flatten(&ARC);
+                let arc_text = self.arc_text;
                 let stops_line = shape(Path::outline(&STOPS, Stroke::round(9.0), &[0.0, 176.0]));
                 canvas(move |cx| {
                     cx.shape(&arc_line, cx.rect, cx.color(Role::Accent));
+                    let color = cx.color(Role::Muted);
+                    along(
+                        cx,
+                        &arc_text,
+                        Font::DEFAULT,
+                        13.0,
+                        color,
+                        &arc_path,
+                        [0.5, 0.0, -6.0],
+                    );
                     cx.shape(&stops_line, cx.rect, cx.color(Role::Accent));
                 })
                 .absolute()
@@ -207,6 +222,21 @@ fn at<W: Styled>(w: W, [x, y, width, height]: [f32; 4]) -> W {
 fn shape(path: Path) -> Shape {
     let (w, h) = Ticket::SIZE;
     Shape::new(path, Rect::new(0.0, 0.0, w, h))
+}
+
+/// `s` along `line`: how much of the room left lies before it, then px along
+/// the line and off it.
+fn along(
+    cx: &mut PaintCx,
+    s: &str,
+    font: Font,
+    size: f32,
+    color: Color,
+    line: &[Point],
+    [share, x, y]: [f32; 3],
+) {
+    let spare = length(line) - cx.measure(s, font, size, None).width;
+    cx.text_along(s, font, size, color, line, (spare * share + x, y));
 }
 
 fn area(edge: &[Quad]) -> Shape {

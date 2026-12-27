@@ -30,6 +30,9 @@ writes the code again.
   its sides is cut to what fits.
 - The pen (P) adds a point per click. Click the first one to close the
   shape, Enter or Escape to stop.
+- **Text along it** puts text on a shape's outline or a line, on a curve or,
+  on a straight line, at an angle. **Lift** moves it off the line, **Shift**
+  along it. Without fill and line only the text shows.
 - Lines are solid, dashed or dotted. Colors are the theme's by name, so the
   layout follows a dark theme, or `#rrggbb`.
 - Drag rows in the layer list to reorder items, move them to another layer or

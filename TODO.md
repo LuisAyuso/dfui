@@ -40,6 +40,7 @@ Each hit by an app and decided on 2026-12-22; keep each additive.
       one fixed size.
 - [ ] Several items selected at once, groups, align and distribute.
 - [x] Rounding all corners of a shape, or the selected ones.
+- [x] Text along lines and shapes.
 - [x] A reference image to draw over, with see-through components.
 - [ ] Cut, copy and paste of items; between windows, `EventCx` would have to
       read the clipboard.

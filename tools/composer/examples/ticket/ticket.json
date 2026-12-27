@@ -384,6 +384,16 @@
                 "on": 7.0,
                 "off": 5.0,
                 "round": true
+              },
+              "text": {
+                "text": "11 h 25 min",
+                "size": 13.0,
+                "bold": false,
+                "align": "center",
+                "color": "muted",
+                "shift": 0.0,
+                "lift": 6.0,
+                "bound": true
               }
             }
           }

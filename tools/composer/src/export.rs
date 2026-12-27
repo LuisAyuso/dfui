@@ -42,19 +42,23 @@ fn format(source: &str) -> Option<String> {
 }
 
 /// Functions and variables of the module that a shape's name would hide.
-const RESERVED: [&str; 17] = [
+const RESERVED: [&str; 21] = [
+    "along",
     "area",
     "at",
     "b",
     "button",
     "canvas",
+    "color",
     "column",
     "container",
     "cx",
     "default",
+    "flatten",
     "from",
     "image",
     "l",
+    "length",
     "opacity",
     "shape",
     "spacer",
@@ -123,7 +127,9 @@ pub fn type_name(name: &str) -> String {
         "Font",
         "From",
         "Into",
+        "PaintCx",
         "Path",
+        "Point",
         "Quad",
         "Rect",
         "Role",
@@ -229,7 +235,7 @@ fn source(doc: &Document) -> String {
         // A line break would end the comment.
         let name = layer.name.replace(char::is_control, " ");
         writeln!(p.children, "// {name}").unwrap();
-        let mut run: Vec<(String, String, &Outline)> = Vec::new();
+        let mut run: Vec<Drawn> = Vec::new();
         for item in &layer.items {
             let base = match &item.kind {
                 Kind::Shape(_) if RESERVED.contains(&snake(&item.name).as_str()) => {
@@ -241,7 +247,15 @@ fn source(doc: &Document) -> String {
             match &item.kind {
                 Kind::Shape(s) => {
                     let line = names.take(&format!("{name} line"));
-                    run.push((name, line, s));
+                    let text = names.take(&format!("{name} text"));
+                    run.push(Drawn {
+                        what: item.name.replace(char::is_control, " "),
+                        path: names.take(&format!("{name} path")),
+                        name,
+                        line,
+                        text,
+                        shape: s,
+                    });
                 }
                 _ => {
                     shapes(&mut p, &mut run);
@@ -278,8 +292,11 @@ fn module(doc: &Document, ty: &str, mut p: Parts, (w, h): (&str, &str), bg: &str
     if !p.children.contains("spacer(") {
         p.uses.0.remove(&("dfui::widgets", "spacer"));
     }
-    if drawn {
+    let filled = p.children.contains("shape(Path") || p.children.contains("area(&");
+    if filled {
         p.uses.root(&["Path", "Rect", "Shape"]);
+    }
+    if drawn {
         p.uses.0.insert(("dfui::path", "Quad"));
     }
     let mut out = String::new();
@@ -337,7 +354,7 @@ fn module(doc: &Document, ty: &str, mut p: Parts, (w, h): (&str, &str), bg: &str
              w.absolute().inset_left(x).inset_top(y).width(width).height(height)\n}\n",
         );
     }
-    if drawn {
+    if filled {
         writeln!(
             out,
             "\nfn shape(path: Path) -> Shape {{\n\
@@ -345,6 +362,16 @@ fn module(doc: &Document, ty: &str, mut p: Parts, (w, h): (&str, &str), bg: &str
              Shape::new(path, Rect::new(0.0, 0.0, w, h))\n}}"
         )
         .unwrap();
+    }
+    if p.children.contains("along(cx") {
+        out.push_str(
+            "\n/// `s` along `line`: how much of the room left lies before it, then px along\n\
+             /// the line and off it.\n\
+             fn along(cx: &mut PaintCx, s: &str, font: Font, size: f32, color: Color, \
+             line: &[Point], [share, x, y]: [f32; 3]) {\n\
+             let spare = length(line) - cx.measure(s, font, size, None).width;\n\
+             cx.text_along(s, font, size, color, line, (spare * share + x, y));\n}\n",
+        );
     }
     if p.children.contains("area(&") {
         out.push_str(
@@ -355,19 +382,30 @@ fn module(doc: &Document, ty: &str, mut p: Parts, (w, h): (&str, &str), bg: &str
     out
 }
 
+/// A shape to draw and what its parts are called in the code.
+struct Drawn<'a> {
+    what: String,
+    name: String,
+    line: String,
+    text: String,
+    path: String,
+    shape: &'a Outline,
+}
+
 /// One canvas for shapes that lie directly on each other; empties `run`.
-fn shapes(p: &mut Parts, run: &mut Vec<(String, String, &Outline)>) {
+fn shapes(p: &mut Parts, run: &mut Vec<Drawn>) {
     let (mut made, mut drawn) = (String::new(), String::new());
-    for (name, stroked, s) in run.drain(..) {
+    for d in run.drain(..) {
+        let (name, stroked, s) = (d.name, d.line, d.shape);
         let edge = s.drawn();
         let line = s.line.as_ref().filter(|l| l.width > 0.0);
-        if edge.is_empty() || (s.fill.is_none() && line.is_none()) {
+        if edge.is_empty() || (s.fill.is_none() && line.is_none() && s.text.is_none()) {
             continue;
         }
         let upper = name.to_ascii_uppercase();
         let area = s.area().contours.remove(0);
         // An open line's area has one more side than the line.
-        let open = s.fill.is_some() && line.is_some() && area.len() != edge.len();
+        let open = s.fill.is_some() && area.len() != edge.len();
         let whole = if s.fill.is_some() { &area } else { &edge };
         let len = whole.len();
         writeln!(
@@ -381,6 +419,10 @@ fn shapes(p: &mut Parts, run: &mut Vec<(String, String, &Outline)>) {
             writeln!(made, "let {name} = area(&{upper});").unwrap();
             writeln!(drawn, "cx.shape(&{name}, cx.rect, {c});").unwrap();
         }
+        let whole_edge = match open {
+            true => format!("&{upper}[..{}]", edge.len()),
+            false => format!("&{upper}"),
+        };
         if let Some(l) = line {
             p.uses.0.insert(("dfui::path", "Stroke"));
             let c = p.uses.color(l.color);
@@ -389,18 +431,52 @@ fn shapes(p: &mut Parts, run: &mut Vec<(String, String, &Outline)>) {
                 true => "round",
                 false => "new",
             };
-            let edge = match open {
-                true => format!("&{upper}[..{}]", edge.len()),
-                false => format!("&{upper}"),
-            };
             writeln!(
                 made,
-                "let {stroked} = shape(Path::outline({edge}, Stroke::{stroke}({}), &[{}]));",
+                "let {stroked} = shape(Path::outline({whole_edge}, Stroke::{stroke}({}), &[{}]));",
                 num(l.width),
                 pattern.join(", ")
             )
             .unwrap();
             writeln!(drawn, "cx.shape(&{stroked}, cx.rect, {c});").unwrap();
+        }
+        if let Some(t) = &s.text {
+            p.uses.root(&["Color", "Font", "PaintCx"]);
+            p.uses
+                .0
+                .extend(["Point", "flatten", "length"].map(|n| ("dfui::path", n)));
+            let (path, text) = (d.path, d.text);
+            match t.flip {
+                true => writeln!(
+                    made,
+                    "let mut {path} = flatten({whole_edge});\n{path}.reverse();"
+                ),
+                false => writeln!(made, "let {path} = flatten({whole_edge});"),
+            }
+            .unwrap();
+            let words = match t.bound {
+                true => {
+                    writeln!(made, "let {text} = self.{text};").unwrap();
+                    p.fields.push((
+                        format!("{text}: String"),
+                        format!("{text}: {:?}.into()", t.text),
+                        format!("The text along \"{}\".", d.what),
+                    ));
+                    format!("&{text}")
+                }
+                false => format!("{:?}", t.text),
+            };
+            let font = if t.bold { "BOLD" } else { "DEFAULT" };
+            let c = p.uses.color(t.color);
+            writeln!(
+                drawn,
+                "let color = {c};\nalong(cx, {words}, Font::{font}, {}, color, &{path}, [{:?}, {}, {}]);",
+                num(t.size),
+                t.align.share(),
+                num(t.shift),
+                num(-t.lift),
+            )
+            .unwrap();
         }
     }
     if !made.is_empty() {

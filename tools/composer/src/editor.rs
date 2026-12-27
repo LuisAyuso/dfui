@@ -478,6 +478,7 @@ impl Editor {
                 closed: false,
                 fill: None,
                 line: Some(Line::new(Paint::role(Role::Accent), 2.0)),
+                text: None,
             };
             let before = self.selected;
             self.insert("Path", Kind::Shape(line));
@@ -799,6 +800,7 @@ impl Part {
                 closed: true,
                 fill: Some(Paint::role(Role::Selected)),
                 line: Some(Line::new(Paint::role(Role::Accent), 2.0)),
+                text: None,
             })
         };
         match self {
@@ -829,6 +831,7 @@ impl Part {
                 closed: false,
                 fill: None,
                 line: Some(Line::new(Paint::role(Role::Accent), 2.0)),
+                text: None,
             }),
             Part::Text => Kind::Text(Label {
                 frame,
