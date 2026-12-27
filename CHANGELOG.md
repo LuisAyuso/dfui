@@ -7,6 +7,9 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 
 ### Breaking
 
+- Padding and `min_height` on a `number_input` are its field's, as on a
+  `text_input`, so it can be made smaller; they went around the field. Put it
+  in a `container` for space around it.
 - A character key pressed with Ctrl (Cmd on macOS) arrives as the new
   `Key::Command`, not as `Key::Char`, so Ctrl+Z is no longer taken for a Z:
   match `Key::Command('z')` where a handler relied on it.

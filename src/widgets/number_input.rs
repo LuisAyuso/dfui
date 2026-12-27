@@ -1,7 +1,7 @@
 use std::ops::RangeInclusive;
 use std::rc::Rc;
 
-use taffy::{FlexDirection, Style};
+use taffy::{FlexDirection, LengthPercentageAuto, Style};
 
 use super::{Styled, stateful, text_input};
 use crate::theme::Role;
@@ -23,7 +23,8 @@ pub struct NumberInput {
 /// `on_change` gets each value that is. Enter, or leaving the field, clamps
 /// the draft into range. Keys that can't make a number are ignored: letters,
 /// a minus when the range has no negatives, digits past what the range and
-/// [`decimals`](NumberInput::decimals) allow.
+/// [`decimals`](NumberInput::decimals) allow. Padding and a minimum height
+/// are the field's, as on a `text_input`.
 #[doc = example!("number_input")]
 pub fn number_input(value: f64) -> NumberInput {
     NumberInput {
@@ -35,7 +36,7 @@ pub fn number_input(value: f64) -> NumberInput {
         on_change: None,
         style: Style {
             flex_direction: FlexDirection::Column,
-            ..Style::default()
+            ..text_input("").style_mut().clone()
         },
     }
 }
@@ -164,8 +165,11 @@ impl From<NumberInput> for Element {
             separator,
             step,
             on_change,
-            style,
+            mut style,
         } = n;
+        let padding = std::mem::replace(&mut style.padding, <Style>::default().padding);
+        let min_height =
+            std::mem::replace(&mut style.min_size.height, LengthPercentageAuto::auto());
         let rules = Rc::new(Rules {
             range,
             decimals,
@@ -226,6 +230,8 @@ impl From<NumberInput> for Element {
             if !valid {
                 field = field.color(Role::Danger);
             }
+            field.style_mut().padding = padding;
+            field.style_mut().min_size.height = min_height;
             field
         });
         *s.style_mut() = style;
