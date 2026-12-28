@@ -59,6 +59,8 @@ by default). `scripts/site.sh` copies `site/media/` into the site.
 
 dfui, dfui-map, dfui-media, dfui-bevy, dfui-plot and dfui-android-glue share one version
 (`[workspace.package]` in `Cargo.toml`, and the `dfui` line under
-`[workspace.dependencies]`). A `v*` tag that matches it runs the tests and
-publishes them all
-(`.github/workflows/release.yml`).
+`[workspace.dependencies]`). A `v*` tag that matches it runs the tests,
+publishes them all and makes a GitHub release
+(`.github/workflows/release.yml`). The release notes are the tag's message,
+so make an annotated tag: `git tag -a v0.6.0`, with the version's
+`CHANGELOG.md` section as its message.

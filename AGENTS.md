@@ -76,6 +76,8 @@ Tests marked `#[ignore]` need a GPU: `cargo test -- --include-ignored`.
 
 ## Releases
 
+- The tag is annotated and its message becomes the GitHub release's notes:
+  the version's `CHANGELOG.md` section.
 - Before a release (the version bump and tag), update `CHANGELOG.md`: turn
   "Unreleased" into the version and date, and check it against
   `git log <last tag>..HEAD`.
