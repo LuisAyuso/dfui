@@ -10,7 +10,9 @@ Current performance numbers are in `docs/performance.md`.
 
 0.4.0 (bug fixes), 0.4.1 (additive API), 0.4.2 (performance) and 0.5.0
 (theme, Android in `dfui-android-glue`, input methods and the edit menu)
-are released. Every change notes a breaking one in `CHANGELOG.md` as it
+are released. 0.6.0 is next and breaks the API: right-to-left layouts,
+text fields of several lines, scrollbars and overscroll, `canvas` and
+dashed paths. Every change notes a breaking one in `CHANGELOG.md` as it
 lands.
 
 ## Next API work
@@ -34,14 +36,9 @@ Each hit by an app and decided on 2026-12-22; keep each additive.
 
 ## Composer (experiment, `tools/composer`)
 
-- [x] Layers of shapes with nodes to drag, add, remove and bend, components
-      dropped from a palette, and export to a Rust module.
 - [ ] Layouts that adapt: pin items to edges or stretch them. The export has
       one fixed size.
 - [ ] Several items selected at once, groups, align and distribute.
-- [x] Rounding all corners of a shape, or the selected ones.
-- [x] Text along lines and shapes.
-- [x] A reference image to draw over, with see-through components.
 - [ ] Cut, copy and paste of items; between windows, `EventCx` would have to
       read the clipboard.
 - [ ] Holes in shapes.
@@ -50,8 +47,6 @@ Each hit by an app and decided on 2026-12-22; keep each additive.
 
 ## Layout
 
-- [x] Scrollbars (`Scrollbar`): sliding in while used, always there or none.
-- [x] Overscroll bounce at the ends of scrollers, by finger, fling and wheel.
 - [ ] A scroller at its end keeps the wheel instead of passing it on to the page
       around it; only text fields pass it on.
 - [ ] Drop the fresh-node workaround in `layout.rs` once a taffy release
@@ -68,25 +63,16 @@ Each hit by an app and decided on 2026-12-22; keep each additive.
 
 ## Text
 
-- [x] Text input: desktop IME composition through winit.
-- [x] Android system clipboard, in `dfui-android-glue`.
-- [x] Edit menu: long press or right click in a text field.
-- [x] Text input: several lines (`.lines(2..=5)`), dots for paste while the
-      clipboard is empty, and the caret where the input method puts it.
 - [ ] Text input: keyboard-aware insets on Android and touch selection
       handles. A field of several lines is laid out whole on every paint. The edit
       menu doesn't animate; a pen on Linux is a mouse to winit 0.30, so it
       opens the menu with its side button only.
       Password fields only turn the IME off; `set_ime_purpose` is
       Wayland-only in winit 0.30.
-- [x] Bidi (unicode-bidi): mixed-direction lines in visual order.
-- [x] Caret, selection and hit-testing in right-to-left typed text (`src/caret.rs`).
 - [ ] Fallback chains beyond the default font (emoji, CJK), system fonts.
-- [x] Labels break words longer than a line.
 - [ ] Line breaking by language: long words break at any letter, and Chinese,
       Japanese and Thai, which have no spaces, only at the line's end.
 - [ ] Have native speakers check the demo's German, Spanish and Arabic.
-- [x] Mirrored layouts for right-to-left languages: `provide(Direction::Rtl, ..)`.
 - [ ] Adaptive cubic→quadratic split for CFF fonts (fixed 4-way split today).
 - [ ] Test with variable fonts / overlapping contours.
 - [ ] True signed distance (cubic solve) if text outlines/glow/blurred
@@ -140,7 +126,6 @@ From `docs/design-rules.md`, measured with `cargo test -p dfui audit --
 
 ## Android and platform
 
-- [x] `App::fullscreen_changed`, also when the window manager changes it.
 - [ ] Build and try `dfui-android-glue` on a device: the multi-line keyboard
       type and the clipboard check were written without compiling them. Build
       the other crates in `libs/` against this release too.
@@ -262,17 +247,10 @@ GPU opportunities, from reading `shader.wgsl` (unmeasured; time each with
 
 ## Testing and tooling
 
-- [x] Property tests for wrapping (`src/text.rs`), carets in several rows
-      (`src/caret.rs`) and scrolling (`src/runtime/scrollbar_tests.rs`), next
-      to the one for the tree (`src/runtime/stress.rs`).
 - [ ] Property tests don't cover `table`, `tree`, sideways or nested scrolls,
       or an input method composing.
 - [ ] Test hooks in production code: `ime_requests` on `Runtime` and the
       settable clock.
-- [ ] Bless `edit_menu_labels`, `text_input_lines`, `scrollbars`,
-      `long_words` and `scroll` (which now shows its scrollbar) again on the reference
-      machine: they were made on a laptop, whose GPU draws a few pixels
-      differently.
 - [ ] Goldens only run on the reference machine (a tolerance or a pinned
       software GPU would let CI run them); pattern tests use fixed
       coordinates. Fold the demo's `#[ignore]` snapshot tests into them.
