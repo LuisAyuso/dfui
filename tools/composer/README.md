@@ -2,18 +2,20 @@
 
 An experimental editor for layouts drawn by hand: decorations made of
 shapes, with texts, pictures, buttons and slots on layers over and under
-them. It exports a Rust module that needs only dfui.
+them. It exports a Rust module that needs only dfui. It lives in the dfui
+repo and isn't published to crates.io.
 
 ```sh
 cargo run --release -p dfui-composer                 # a new drawing
 cargo run --release -p dfui-composer -- card.json    # made on the first save
-cargo run -p dfui-composer -- --export card.json    # prints the Rust module
-cargo run -p dfui-composer --example ticket         # an app using an export
+cargo run -p dfui-composer -- --export card.json     # prints the Rust module
+cargo run -p dfui-composer --example ticket          # an app using an export
 ```
 
-The File menu opens and saves with the system's dialogs. Save (Ctrl+S) writes `card.json`, the drawing, and `card.rs` beside it, the
-code; it won't replace a `card.rs` that isn't its own. Keep both in the app's repo; edit only the drawing, as each save
-writes the code again.
+The File menu opens and saves with the system's dialogs. Save (Ctrl+S)
+writes `card.json`, the drawing, and `card.rs` beside it, the code; it won't
+replace a `card.rs` that isn't its own. Keep both in the app's repo and edit
+only the drawing, as each save writes the code again.
 
 ## Drawing
 
@@ -35,8 +37,8 @@ writes the code again.
   along it. Without fill and line only the text shows.
 - Lines are solid, dashed or dotted. Colors are the theme's by name, so the
   layout follows a dark theme, or `#rrggbb`.
-- Drag rows in the layer list to reorder items, move them to another layer or
-  reorder layers. The eye hides a layer, also from the export; the lock keeps
+- Drag rows in the layer list to reorder items, move them to another layer
+  or reorder layers. The eye hides a layer, also from the export; the lock keeps
   it from being picked on the page.
 
 ## Copying a design
@@ -44,9 +46,11 @@ writes the code again.
 **File → Reference image…** puts a picture (PNG, JPEG or WebP) under the
 layers to draw over, as large as fits the page. With nothing selected, the
 panel on the right sets its opacity, place and width, and **Fit page**
-gives the page its proportions. T makes the components see-through and back; R
-hides the picture. It isn't exported; the drawing keeps the path to it,
+gives the page its proportions. T makes the components see-through and
+back; R hides the picture. It isn't exported; the drawing keeps the path to it,
 relative if the picture is in the drawing's folder.
+
+## Keys
 
 | Key | |
 | --- | --- |

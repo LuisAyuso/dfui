@@ -67,6 +67,12 @@ in the browser.
 - **Desktop and Android** from one codebase: winit on the desktop; a
   NativeActivity on Vulkan on Android, with edge-to-edge drawing, the back
   button and the soft keyboard. HDR10 output where the screen takes it.
+- **Text for any language:** input methods, an edit menu, text fields of
+  several lines, mixed-direction text, and right-to-left layouts that mirror
+  widgets and their input (experimental). See Localization in
+  [Writing an app](https://github.com/LuisAyuso/dfui/blob/main/docs/apps.md).
+- **Your own drawing:** a `canvas` paints paths, dashed or dotted lines, and
+  text along a curve or at an angle, as sharp as the widgets.
 - **Small:** no SVG parser or image codecs in the framework.
   [`svg2path`](https://github.com/LuisAyuso/dfui/tree/main/tools/svg2path) turns SVG icons into shapes at
   build time, and apps decode their own images.
@@ -114,13 +120,14 @@ Ready to use and themed through color roles:
   [segmented buttons](https://luisayuso.github.io/dfui/widgets/segmented.html), [tabs](https://luisayuso.github.io/dfui/widgets/tabs.html),
   [dropdowns](https://luisayuso.github.io/dfui/widgets/dropdown.html) and [chips](https://luisayuso.github.io/dfui/widgets/chip.html).
 - **Data:** virtualized [lists](https://luisayuso.github.io/dfui/widgets/list.html), sortable [tables](https://luisayuso.github.io/dfui/widgets/table.html)
-  and [trees](https://luisayuso.github.io/dfui/widgets/tree_view.html).
+  and [trees](https://luisayuso.github.io/dfui/widgets/tree_view.html), with scrollbars and a bounce at the ends.
 - **Navigation and overlays:** [pages](https://luisayuso.github.io/dfui/widgets/page.html) with back navigation,
   [dialogs](https://luisayuso.github.io/dfui/widgets/dialog.html), [drawers](https://luisayuso.github.io/dfui/widgets/drawer.html),
   [bottom sheets](https://luisayuso.github.io/dfui/widgets/bottom_sheet.html), [snackbars](https://luisayuso.github.io/dfui/widgets/snackbar.html) and
   [tooltips](https://luisayuso.github.io/dfui/widgets/tooltip.html).
 - **Display:** [text](https://luisayuso.github.io/dfui/widgets/text.html), [icons](https://luisayuso.github.io/dfui/widgets/icon.html), [images](https://luisayuso.github.io/dfui/widgets/image.html),
-  [progress bars and spinners](https://luisayuso.github.io/dfui/widgets/progress.html).
+  [progress bars and spinners](https://luisayuso.github.io/dfui/widgets/progress.html), and a
+  [canvas](https://luisayuso.github.io/dfui/widgets/canvas.html) to paint on.
 
 Every one has a [live example](https://luisayuso.github.io/dfui/) in the
 browser, with its code.
@@ -138,6 +145,19 @@ browser, with its code.
 
 The five in `libs/` are built only on dfui's public API, and dfui doesn't
 depend on them. All six release together under one version.
+
+## Tools
+
+In the repo, not published to crates.io:
+
+- [svg2path](https://github.com/LuisAyuso/dfui/tree/main/tools/svg2path)
+  turns SVG icons, strokes included, into shapes an app bundles.
+- [composer](https://github.com/LuisAyuso/dfui/tree/main/tools/composer), an
+  experimental layout editor: draw shapes, put components on layers over a
+  reference image, and export a Rust module that needs only dfui.
+- [api-index](https://github.com/LuisAyuso/dfui/tree/main/tools/api-index)
+  writes the [API index](https://github.com/LuisAyuso/dfui/blob/main/docs/api.md)
+  from the sources.
 
 ## Apps built with it
 
