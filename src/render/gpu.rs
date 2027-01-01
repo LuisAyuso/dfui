@@ -1076,7 +1076,15 @@ impl Renderer {
         self.zoom = zoom;
     }
 
-    pub fn render(&mut self, scene: &Scene, text: &mut Text, damage: Option<Rect>) -> Outcome {
+    /// With `paced`, an unchanged frame is presented anyway, so the caller's
+    /// next paint waits for vsync instead of a timer.
+    pub fn render(
+        &mut self,
+        scene: &Scene,
+        text: &mut Text,
+        damage: Option<Rect>,
+        paced: bool,
+    ) -> Outcome {
         let scale = self.window.scale() * self.zoom;
         let viewport = [
             self.config.width as f32 / scale,
@@ -1086,7 +1094,7 @@ impl Renderer {
         let damage = damage.map(|d| d.intersect(&Rect::new(0.0, 0.0, viewport[0], viewport[1])));
         // The window already shows the canvas: nothing to acquire, draw or present.
         let empty = damage.is_some_and(|d| d.w <= 0.0 || d.h <= 0.0);
-        if empty && !self.fresh && !self.tinted {
+        if empty && !self.fresh && !self.tinted && !paced {
             return Outcome::Idle;
         }
         let acquire = web_time::Instant::now();

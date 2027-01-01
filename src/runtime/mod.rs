@@ -1278,15 +1278,11 @@ impl<A: App> Runtime<A> {
             .map(|(ps, pn)| damage(ps, pn, &scene, &spans).unwrap_or_default());
         self.next_frame = None;
         if let Some(r) = &mut self.renderer {
-            match r.render(&scene, &mut self.text, damage) {
+            // A requested frame is presented even when unchanged: vsync, not a timer, paces
+            // animations and video, which a timer drifting against the display makes judder.
+            match r.render(&scene, &mut self.text, damage, frame && !self.occluded) {
                 // Canvas untouched: keep diffing against what it actually holds.
                 Outcome::Failed => return,
-                Outcome::Idle if frame && !self.occluded => {
-                    // Monitors with an unknown rate report 0.
-                    let mhz = r.window().refresh_mhz().filter(|&m| m > 0);
-                    let interval = Duration::from_secs_f64(1000.0 / mhz.unwrap_or(60_000) as f64);
-                    self.next_frame = Some(Instant::now() + interval);
-                }
                 Outcome::Idle => {}
                 Outcome::Presented(waited) => {
                     self.stats.frame(
