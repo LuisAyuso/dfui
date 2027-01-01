@@ -8,7 +8,7 @@ repository = "https://github.com/LuisAyuso/dfui"
 readme = "README.md"
 keywords = ["video", "player", "gui", "dfui"]
 categories = ["gui", "multimedia::video"]
-include = ["src/**", "tests/hdr10.mp4", "README.md"]
+include = ["src/**", "tests/hdr10.mp4", "tests/av1.mp4", "README.md"]
 
 [package.metadata.docs.rs]
 targets = ["x86_64-unknown-linux-gnu", "aarch64-linux-android"]
