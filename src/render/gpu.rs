@@ -849,7 +849,9 @@ pub trait Host {
     fn request_redraw(&self);
     /// Called right before a frame is presented.
     fn pre_present(&self) {}
-    /// The display's refresh rate, for pacing animation frames.
+    /// The display's refresh rate. dfui paces frames by vsync and no longer reads it.
+    // No caller left; drop it with the next breaking release.
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     fn refresh_mhz(&self) -> Option<u32> {
         None
     }

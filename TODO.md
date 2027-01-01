@@ -17,6 +17,8 @@ lands.
 
 ## Next API work
 
+- [ ] 0.7: drop `Host::refresh_mhz`; nothing reads it since frames are paced by vsync.
+
 Each hit by an app and decided on 2026-12-22; keep each additive.
 
 - [ ] Drag on a `number_input` to change it, like egui's `DragValue`,

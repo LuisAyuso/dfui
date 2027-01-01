@@ -126,7 +126,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Host::scale(&self) -> f32`: Physical px per logical px.
 - `Host::request_redraw(&self)`: Asks the backend to call [`Driver::paint`](crate::platform::Driver::paint) soon.
 - `Host::pre_present(&self)`: Called right before a frame is presented.
-- `Host::refresh_mhz(&self) -> Option<u32>`: The display's refresh rate, for pacing animation frames.
+- `Host::refresh_mhz(&self) -> Option<u32>`
 - `Host::fullscreen(&self) -> bool`
 - `Host::set_fullscreen(&self, _on: bool)`
 - `Host::set_ime(&self, _keyboard: Option<crate::widget::Keyboard>)`: Shows the given soft keyboard, or hides it.
