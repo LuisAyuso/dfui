@@ -15,6 +15,9 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 - dfui-media plays AV1 with AAC sound, decoded on the CPU by dav1d through
   libavcodec, 10-bit HDR included. `codecs()` lists `av1` where the CPU has
   eight threads or more and dav1d decodes a small test clip.
+- `dfui_media::Stats::frame_rate`: the video's frames per second, from the
+  first timestamps in the stream, so an app can match the display's rate
+  before much is shown.
 
 ### Fixed
 

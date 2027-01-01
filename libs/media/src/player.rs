@@ -46,6 +46,8 @@ pub struct Stats {
     pub ready: usize,
     /// Seconds of sound waiting to play; `None` without sound.
     pub sound: Option<f64>,
+    /// Frames per second, from the first 25 timestamps in the stream; `None` until they arrive.
+    pub frame_rate: Option<f64>,
 }
 
 /// Plays one fragmented MP4 stream (H.264 + AAC): demuxes, decodes in
@@ -402,6 +404,23 @@ impl Player {
     }
 }
 
+/// Frames per second from timestamps in decode order: the mean of the gaps
+/// near the median, so a skipped or repeated frame doesn't count but
+/// millisecond timestamps (gaps of 41 and 42 ms at 24 fps) average out.
+fn frame_rate(pts: &mut [f64]) -> Option<f64> {
+    pts.sort_by(f64::total_cmp);
+    let mut gaps: Vec<f64> = pts.windows(2).map(|w| w[1] - w[0]).collect();
+    gaps.sort_by(f64::total_cmp);
+    let median = gaps[gaps.len() / 2];
+    let near: Vec<f64> = gaps
+        .iter()
+        .copied()
+        .filter(|g| (g - median).abs() < median / 4.0)
+        .collect();
+    let gap = near.iter().sum::<f64>() / near.len() as f64;
+    (median > 0.0).then_some(1.0 / gap)
+}
+
 /// Counts the bytes read through it into [`Shared::bytes`].
 struct Counted<'a, R>(R, &'a Shared);
 
@@ -475,6 +494,7 @@ fn demux(s: &Arc<Shared>, source: impl Read) -> Result<(), String> {
     };
     let send = |tx: &SyncSender<Msg>, m| tx.send(m).map_err(|_| ());
     let mut pcm = Vec::new();
+    let mut pts = Vec::new();
     while !s.stopped() {
         let Some(sample) = r.sample().map_err(|e| format!("reading the stream: {e}"))? else {
             break;
@@ -482,6 +502,12 @@ fn demux(s: &Arc<Shared>, source: impl Read) -> Result<(), String> {
         if let Some(tx) = &tx
             && video.as_ref().is_some_and(|v| v.0 == sample.track)
         {
+            if pts.len() < 25 {
+                pts.push(sample.pts);
+                if pts.len() == 25 {
+                    s.decoding.lock().unwrap().frame_rate = frame_rate(&mut pts);
+                }
+            }
             if send(tx, Msg::Sample(sample.data, sample.pts)).is_err() {
                 break;
             }
@@ -675,6 +701,25 @@ mod tests {
             at24.iter().all(|&n| n == 1),
             "one refresh each at 24 Hz: {at24:?}"
         );
+    }
+
+    #[test]
+    fn frame_rate_ignores_odd_gaps() {
+        // 23.976 fps in B-frame decode order, with one frame lost and one repeated.
+        let gap = 1001.0 / 24000.0;
+        let mut pts: Vec<f64> = (0..25)
+            .map(|i| gap * [0, 3, 1, 2][i % 4] as f64 + gap * (i / 4 * 4) as f64)
+            .collect();
+        pts.remove(6);
+        pts.push(pts[9]);
+        let fps = frame_rate(&mut pts).unwrap();
+        assert!((fps - 23.976).abs() < 0.001, "{fps}");
+        // 24 fps with timestamps in whole milliseconds.
+        let mut ms: Vec<f64> = (0..25)
+            .map(|i| (i as f64 / 24.0 * 1000.0).round() / 1000.0)
+            .collect();
+        let fps = frame_rate(&mut ms).unwrap();
+        assert!((fps - 24.0).abs() < 0.01, "{fps}");
     }
 
     #[test]
