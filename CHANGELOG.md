@@ -3,6 +3,15 @@
 What changed in each release, breaking changes first. Releases before 0.4
 are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 
+## 0.6.1 (2027-01-01)
+
+### Fixed
+
+- Animations and video stay on vsync: a frame a widget asks for is
+  presented even when nothing on screen changed, where it waited on a timer
+  that drifted against the display. Video at 24 fps on a 60 Hz screen no
+  longer holds a frame for four refreshes every couple of seconds.
+
 ## 0.6.0 (2026-12-28)
 
 ### Breaking
