@@ -107,6 +107,84 @@ struct Frames<T> {
     decoded: bool,
     shown: u64,
     dropped: u64,
+    pace: Option<Pace>,
+}
+
+/// The clock frames are picked by. Each paint reaches the screen a refresh after
+/// the last however unevenly paints run, so it steps a whole refresh per paint
+/// and eases towards the stream clock: jitter can't move a frame boundary from
+/// one refresh to the next. It also keeps boundaries clear of refreshes.
+struct Pace {
+    t: f64,
+    /// Recent paints; they tell the refresh rate.
+    paints: VecDeque<Instant>,
+    /// The refresh period in stream time, locked to the stream clock.
+    period: f64,
+    /// Added to `t` when picking, within half a refresh.
+    offset: f64,
+    /// Whether to place the next frame afresh: at the start and at a new rate.
+    center: bool,
+}
+
+impl Pace {
+    fn new(t: f64) -> Pace {
+        Pace {
+            t: t - 1.0 / 60.0,
+            paints: VecDeque::new(),
+            period: 1.0 / 60.0,
+            offset: 0.0,
+            center: true,
+        }
+    }
+
+    /// The steady time for a paint at `now`, given the stream clock `raw`.
+    fn step(&mut self, raw: f64, now: Instant) -> f64 {
+        // Paints stop while nothing moves, as when paused.
+        let idle = self
+            .paints
+            .back()
+            .is_some_and(|&p| now.duration_since(p).as_secs_f64() > 0.1);
+        if idle {
+            self.paints.clear();
+        }
+        self.paints.push_back(now);
+        if self.paints.len() > 48 {
+            self.paints.pop_front();
+        }
+        if self.paints.len() >= 12 {
+            let span = now.duration_since(self.paints[0]).as_secs_f64();
+            let rate = span / (self.paints.len() - 1) as f64;
+            // A new refresh rate; the loop below trims smaller errors.
+            if (rate - self.period).abs() > self.period * 0.15 {
+                self.period = rate;
+                self.center = true;
+            }
+        }
+        let steady = self.t + self.period;
+        let err = raw - steady;
+        // A seek or a stall: start over from the stream clock.
+        if idle || err.abs() > 2.0 * self.period {
+            self.t = raw;
+        } else {
+            // A critically damped phase-locked loop.
+            self.t = steady + err * 0.02;
+            self.period += err * 0.0001;
+        }
+        self.t
+    }
+
+    /// Moves the picking point when asked to or when the next frame is due within
+    /// an eighth of a refresh of it, where jitter would decide which refresh shows the frame,
+    /// so that frame falls a quarter refresh before it: clear of both the
+    /// refresh before and, with 24 fps at 60 Hz, the boundary half a refresh on.
+    fn clear(&mut self, next: f64) {
+        let d = next - (self.t + self.offset);
+        if self.center || d.abs() < self.period / 8.0 {
+            self.center = false;
+            self.offset += d + self.period / 4.0;
+            self.offset -= (self.offset / self.period).round() * self.period;
+        }
+    }
 }
 
 impl<T> Default for Frames<T> {
@@ -119,6 +197,7 @@ impl<T> Default for Frames<T> {
             decoded: false,
             shown: 0,
             dropped: 0,
+            pace: None,
         }
     }
 }
@@ -137,6 +216,10 @@ impl<T: Timed + Clone> Frames<T> {
 
     /// Moves to the frame due now and returns it.
     fn advance(&mut self, sound: Option<&Sound>, paused: bool) -> Option<T> {
+        self.advance_at(sound, paused, Instant::now())
+    }
+
+    fn advance_at(&mut self, sound: Option<&Sound>, paused: bool, now: Instant) -> Option<T> {
         if let Some(s) = sound
             && self.wall.is_none()
             && self.demuxed
@@ -147,12 +230,22 @@ impl<T: Timed + Clone> Frames<T> {
         }
         match self.clock(sound) {
             None => {
+                self.pace = None;
                 if self.current.is_none() {
                     self.current = self.queue.pop_front();
                     self.shown += self.current.is_some() as u64;
                 }
             }
-            Some(t) => {
+            Some(raw) => {
+                let pace = match &mut self.pace {
+                    Some(p) if !paused => p,
+                    p => p.insert(Pace::new(raw)),
+                };
+                let mut t = pace.step(raw, now);
+                if let Some(next) = self.queue.front() {
+                    pace.clear(next.pts());
+                }
+                t += pace.offset;
                 let mut popped = 0;
                 while self.queue.front().is_some_and(|n| n.pts() <= t) {
                     self.current = self.queue.pop_front();
@@ -539,6 +632,51 @@ mod tests {
         );
     }
 
+    /// How many refreshes each frame of a 24 fps film stays up at `hz`, with
+    /// paints up to 12 ms late and the sound clock, read as they run, off by
+    /// up to 2 ms.
+    fn cadence(hz: f64) -> Vec<u32> {
+        let pts: Vec<f64> = (0..240).map(|i| i as f64 / 24.0).collect();
+        let mut f = frames(&pts);
+        let start = Instant::now();
+        let mut seed = 1u64;
+        let mut jitter = |ms: f64| {
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            (seed >> 33) as f64 / (1u64 << 31) as f64 * ms / 1e3
+        };
+        let mut held = Vec::new();
+        let mut last = None;
+        for k in 0..(9.0 * hz) as u32 {
+            let paint = k as f64 / hz + jitter(12.0);
+            let now = start + Duration::from_secs_f64(paint);
+            let clock = paint + jitter(4.0) - 0.002;
+            let shown = f.advance_at(Some(&sound(clock, false)), false, now);
+            if shown != last {
+                held.push(0);
+                last = shown;
+            }
+            *held.last_mut().unwrap() += 1;
+        }
+        // Past the first 3 s, which settle the loop, and the last frame.
+        held[72..held.len() - 1].to_vec()
+    }
+
+    #[test]
+    fn film_keeps_its_cadence_despite_jitter() {
+        let at60 = cadence(60.0);
+        assert!(
+            at60.windows(2).all(|w| w == [2, 3] || w == [3, 2]),
+            "3:2 at 60 Hz: {at60:?}"
+        );
+        let at24 = cadence(24.0);
+        assert!(
+            at24.iter().all(|&n| n == 1),
+            "one refresh each at 24 Hz: {at24:?}"
+        );
+    }
+
     #[test]
     fn waits_for_sound_that_is_still_coming() {
         // Starved mid-stream: the picture holds with the sound.
@@ -563,10 +701,10 @@ mod tests {
     fn the_wall_clock_stops_while_paused() {
         let mut f = frames(&[0.0, 0.03]);
         f.wall = Some((0.0, None));
-        std::thread::sleep(Duration::from_millis(50));
+        std::thread::sleep(Duration::from_millis(150));
         assert_eq!(f.advance(None, true), Some(0.0));
         f.set_paused(false);
-        std::thread::sleep(Duration::from_millis(50));
+        std::thread::sleep(Duration::from_millis(150));
         assert_eq!(f.advance(None, false), Some(0.03));
     }
 

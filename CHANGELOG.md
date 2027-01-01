@@ -18,6 +18,9 @@ are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 
 ### Fixed
 
+- Video at 24 fps on a 60 Hz screen keeps an even 3:2 rhythm: frames are
+  picked by a clock locked to the display's refreshes, where jitter in the
+  sound clock and in paint times broke the rhythm, visible in pans.
 - 10-bit frames decoded on the CPU reach the GPU faster: their copy into
   16-bit planes writes into buffers sized up front, where it grew them
   sample by sample.
