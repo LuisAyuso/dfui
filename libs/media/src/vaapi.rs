@@ -74,15 +74,21 @@ fn err(what: &str, code: c_int) -> String {
 }
 
 impl Decoder {
-    /// `config` is the `avcC` or `hvcC` box payload; samples are then
-    /// length-prefixed NALs. The size comes from the stream itself.
+    /// `config` is the `avcC`, `hvcC` or `av1C` box payload; samples are then
+    /// length-prefixed NALs, or OBUs for AV1. The size comes from the stream itself.
     pub fn new(kind: Codec, config: &[u8], _width: u32, _height: u32) -> Result<Decoder, String> {
-        let (id, name) = match kind {
-            Codec::H264 => (ff::AVCodecID::H264, "H.264"),
-            Codec::Hevc => (ff::AVCodecID::HEVC, "HEVC"),
-        };
         unsafe {
-            let codec = ff::avcodec_find_decoder(id);
+            let (codec, name) = match kind {
+                Codec::H264 => (ff::avcodec_find_decoder(ff::AVCodecID::H264), "H.264"),
+                Codec::Hevc => (ff::avcodec_find_decoder(ff::AVCodecID::HEVC), "HEVC"),
+                // ponytail: AV1 always decodes on the CPU with dav1d; libavcodec's own
+                // AV1 decoder needs VA-API to decode at all. Try it first if GPUs with
+                // AV1 decode struggle here.
+                Codec::Av1 => (
+                    ff::avcodec_find_decoder_by_name(c"libdav1d".as_ptr()),
+                    "AV1",
+                ),
+            };
             if codec.is_null() {
                 return Err(format!("libavcodec has no {name} decoder"));
             }
@@ -94,14 +100,19 @@ impl Decoder {
             (*ctx).extradata_size = config.len() as c_int;
             (*ctx).pkt_timebase = US;
             let mut device = ptr::null_mut();
-            let r = ff::av_hwdevice_ctx_create(
-                &mut device,
-                ff::AVHWDeviceType::VAAPI,
-                ptr::null(),
-                ptr::null_mut(),
-                0,
-            );
-            if r < 0 {
+            let r = match kind {
+                Codec::Av1 => -1,
+                _ => ff::av_hwdevice_ctx_create(
+                    &mut device,
+                    ff::AVHWDeviceType::VAAPI,
+                    ptr::null(),
+                    ptr::null_mut(),
+                    0,
+                ),
+            };
+            if kind == Codec::Av1 {
+                (*ctx).thread_count = 0;
+            } else if r < 0 {
                 log::warn!("{}; decoding in software", err("no VA-API device", r));
                 (*ctx).thread_count = 0;
             } else {
@@ -275,6 +286,28 @@ impl Decoder {
         probe().unwrap_or(false)
     }
 
+    /// Whether 10-bit AV1 plays here: dav1d decodes the first frame of a tiny
+    /// HDR10 clip, on a CPU with threads enough for 4K.
+    pub fn av1() -> bool {
+        let fast_cpu = std::thread::available_parallelism().is_ok_and(|n| n.get() >= 8);
+        let probe = || -> Option<()> {
+            let mut r = Reader::new(&include_bytes!("../tests/av1.mp4")[..]).ok()?;
+            let Kind::Video { config, .. } = &r.tracks.first()?.kind else {
+                return None;
+            };
+            let mut dec = Decoder::new(Codec::Av1, config, 256, 144).ok()?;
+            while let Some(s) = r.sample().ok()? {
+                dec.decode(&s.data, s.pts).ok()?;
+                if dec.frame().is_some() {
+                    return Some(());
+                }
+            }
+            dec.finish().ok()?;
+            dec.frame().map(|_| ())
+        };
+        fast_cpu && probe().is_some()
+    }
+
     /// Whether VA-API decodes the stream, rather than the CPU.
     pub fn hardware(&self) -> bool {
         self.hardware
@@ -371,19 +404,31 @@ unsafe fn copy10(f: &ff::AVFrame) -> Option<Planes> {
             )
         }
     };
-    let bytes = |v: &mut Vec<u8>, s: u16| v.extend(s.to_le_bytes());
-    let mut y = Vec::with_capacity(w * h * 2);
-    let mut uv = Vec::with_capacity(cw * ch * 4);
-    if ff::AVPixelFormat(f.format) == ff::AVPixelFormat::P010LE {
-        (0..h).for_each(|r| row(0, r, w).iter().for_each(|&s| bytes(&mut y, s)));
-        (0..ch).for_each(|r| row(1, r, cw * 2).iter().for_each(|&s| bytes(&mut uv, s)));
-    } else {
-        // Planar, in the low bits.
-        (0..h).for_each(|r| row(0, r, w).iter().for_each(|&s| bytes(&mut y, s << 6)));
-        for r in 0..ch {
-            for (u, v) in row(1, r, cw).iter().zip(row(2, r, cw)) {
-                bytes(&mut uv, u << 6);
-                bytes(&mut uv, v << 6);
+    let mut y = vec![0u8; w * h * 2];
+    let mut uv = vec![0u8; cw * ch * 4];
+    // Planar 10-bit keeps samples in the low bits; P010 wants them high.
+    let p010 = ff::AVPixelFormat(f.format) == ff::AVPixelFormat::P010LE;
+    let shift = if p010 { 0 } else { 6 };
+    for (r, out) in y.chunks_exact_mut(w * 2).enumerate() {
+        for (o, s) in out.as_chunks_mut::<2>().0.iter_mut().zip(row(0, r, w)) {
+            *o = (s << shift).to_le_bytes();
+        }
+    }
+    for (r, out) in uv.chunks_exact_mut(cw * 4).enumerate() {
+        let out = out.as_chunks_mut::<2>().0;
+        if p010 {
+            out.iter_mut()
+                .zip(row(1, r, cw * 2))
+                .for_each(|(o, s)| *o = s.to_le_bytes());
+        } else {
+            for ((o, u), v) in out
+                .as_chunks_mut::<2>()
+                .0
+                .iter_mut()
+                .zip(row(1, r, cw))
+                .zip(row(2, r, cw))
+            {
+                *o = [(u << 6).to_le_bytes(), (v << 6).to_le_bytes()];
             }
         }
     }
@@ -491,7 +536,11 @@ mod tests {
     /// The HDR10 fixture: 256x144 HEVC Main 10, BT.2020 and PQ, mastered for
     /// 1000 nits, half a second at 24 fps.
     fn hdr10(copy: bool) -> Vec<Frame> {
-        let mut r = Reader::new(&include_bytes!("../tests/hdr10.mp4")[..]).unwrap();
+        decode_all(include_bytes!("../tests/hdr10.mp4"), Codec::Hevc, copy)
+    }
+
+    fn decode_all(clip: &[u8], codec: Codec, copy: bool) -> Vec<Frame> {
+        let mut r = Reader::new(clip).unwrap();
         let (id, config) = r
             .tracks
             .iter()
@@ -500,7 +549,7 @@ mod tests {
                 _ => None,
             })
             .unwrap();
-        let mut dec = Decoder::new(Codec::Hevc, &config, 256, 144).unwrap();
+        let mut dec = Decoder::new(codec, &config, 256, 144).unwrap();
         if copy {
             dec.copy_frames();
         }
@@ -535,8 +584,28 @@ mod tests {
     }
 
     #[test]
+    fn decodes_av1_with_its_colors() {
+        // The same picture as HDR10 HEVC, in AV1 Main 10 without mastering metadata.
+        let frames = decode_all(include_bytes!("../tests/av1.mp4"), Codec::Av1, false);
+        assert_eq!(frames.len(), 12);
+        assert!(
+            frames.windows(2).all(|w| w[0].pts < w[1].pts),
+            "display order"
+        );
+        let c = frames[0].color;
+        assert_eq!(
+            (c.matrix, c.transfer, c.bits),
+            (Matrix::Bt2020, Transfer::Pq, 10)
+        );
+        let Planes::Cpu { y, y_stride, .. } = &frames[0].planes else {
+            panic!("dav1d decodes into memory");
+        };
+        assert_eq!((*y_stride, y.len()), (512, 256 * 144 * 2));
+    }
+
+    #[test]
     fn this_machine_plays_hevc10() {
         // The answer is only printed: it depends on the machine.
-        eprintln!("hevc10: {}", Decoder::hevc10());
+        eprintln!("hevc10: {}, av1: {}", Decoder::hevc10(), Decoder::av1());
     }
 }

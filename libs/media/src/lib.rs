@@ -1,4 +1,4 @@
-//! Hardware-decoded video for dfui: plays fragmented MP4 (H.264 or HEVC, with
+//! Hardware-decoded video for dfui: plays fragmented MP4 (H.264, HEVC or AV1, with
 //! AAC sound) from any `Read`, drawing frames as dfui bitmaps. VA-API through libavcodec on Linux, MediaCodec on Android. HDR
 //! films go out as HDR when [`dfui::hdr`] is on and are tone-mapped otherwise.
 
@@ -16,15 +16,21 @@ pub use convert::Shown;
 
 /// The codecs this machine plays, for a server that picks one per client:
 /// H.264 and AAC always, HEVC (10-bit too) where the hardware
-/// decodes it or the CPU is fast enough to. The answer is worked out once.
+/// decodes it or the CPU is fast enough to, AV1 where the CPU is. The answer
+/// is worked out once.
 pub fn codecs() -> &'static str {
     static CODECS: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
     CODECS.get_or_init(|| {
         #[cfg(target_os = "linux")]
-        if vaapi::Decoder::hevc10() {
-            return "h264,hevc,aac";
+        let (hevc, av1) = (vaapi::Decoder::hevc10(), vaapi::Decoder::av1());
+        #[cfg(not(target_os = "linux"))]
+        let (hevc, av1) = (false, false);
+        match (hevc, av1) {
+            (true, true) => "h264,hevc,av1,aac",
+            (true, false) => "h264,hevc,aac",
+            (false, true) => "h264,av1,aac",
+            (false, false) => "h264,aac",
         }
-        "h264,aac"
     })
 }
 pub use player::{Player, Stats};

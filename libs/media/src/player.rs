@@ -429,6 +429,7 @@ fn decode(
     s.decoding.lock().unwrap().codec = match codec {
         Codec::H264 => "H.264",
         Codec::Hevc => "HEVC",
+        Codec::Av1 => "AV1",
     };
     for msg in rx {
         if s.stopped() {

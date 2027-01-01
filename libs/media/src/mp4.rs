@@ -16,12 +16,13 @@ pub struct Track {
 pub enum Codec {
     H264,
     Hevc,
+    Av1,
 }
 
 #[derive(Clone, Debug)]
 pub enum Kind {
-    /// `config` is the `avcC` or `hvcC` box's payload: parameter sets and the
-    /// size of each NAL's length prefix.
+    /// `config` is the `avcC`, `hvcC` or `av1C` box's payload: for H.264 and
+    /// HEVC, parameter sets and the size of each NAL's length prefix.
     Video {
         codec: Codec,
         width: u32,
@@ -44,7 +45,7 @@ pub struct Sample {
     pub pts: f64,
     dts: f64,
     pub key: bool,
-    /// For video, NAL units each prefixed by their length.
+    /// For H.264 and HEVC, NAL units each prefixed by their length; for AV1, OBUs.
     pub data: Vec<u8>,
 }
 
@@ -222,12 +223,13 @@ fn track(trak: &[u8]) -> Option<(Track, i64)> {
     let stsd = child(child(child(mdia, b"minf")?, b"stbl")?, b"stsd")?;
     let (entry_kind, entry) = boxes(stsd.get(8..)?).next()?;
     let kind = match &entry_kind {
-        b"avc1" | b"avc3" | b"hvc1" | b"hev1" => {
+        b"avc1" | b"avc3" | b"hvc1" | b"hev1" | b"av01" => {
             let mut b = Buf(entry);
             b.skip(24);
             let (width, height) = (b.u16() as u32, b.u16() as u32);
             let (codec, config) = match &entry_kind {
                 b"avc1" | b"avc3" => (Codec::H264, b"avcC"),
+                b"av01" => (Codec::Av1, b"av1C"),
                 _ => (Codec::Hevc, b"hvcC"),
             };
             Kind::Video {
@@ -555,5 +557,26 @@ mod tests {
         assert_eq!((*codec, *width, *height), (Codec::Hevc, 256, 144));
         // hvcC version 1; profile 2 is Main 10.
         assert_eq!((config[0], config[1] & 0x1f), (1, 2));
+    }
+
+    #[test]
+    fn reads_av1_tracks() {
+        let mut r = Reader::new(&include_bytes!("../tests/av1.mp4")[..]).unwrap();
+        let Some(Kind::Video {
+            codec,
+            width,
+            height,
+            config,
+        }) = r.tracks.first().map(|t| t.kind.clone())
+        else {
+            panic!("no video track");
+        };
+        assert_eq!((codec, width, height), (Codec::Av1, 256, 144));
+        // av1C marker and version 1, Main profile, 10 bits.
+        assert_eq!(
+            (config[0], config[1] >> 5, config[2] & 0x40),
+            (0x81, 0, 0x40)
+        );
+        assert_eq!(std::iter::from_fn(|| r.sample().unwrap()).count(), 12);
     }
 }

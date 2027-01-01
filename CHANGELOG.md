@@ -3,6 +3,25 @@
 What changed in each release, breaking changes first. Releases before 0.4
 are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 
+## Unreleased
+
+### Breaking
+
+- `dfui_media::Codec` has an `Av1` variant: a `match` on it needs an arm
+  for it.
+
+### Added
+
+- dfui-media plays AV1 with AAC sound, decoded on the CPU by dav1d through
+  libavcodec, 10-bit HDR included. `codecs()` lists `av1` where the CPU has
+  eight threads or more and dav1d decodes a small test clip.
+
+### Fixed
+
+- 10-bit frames decoded on the CPU reach the GPU faster: their copy into
+  16-bit planes writes into buffers sized up front, where it grew them
+  sample by sample.
+
 ## 0.6.2 (2027-01-01)
 
 ### Added
