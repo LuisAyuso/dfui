@@ -11,9 +11,10 @@ Current performance numbers are in `docs/performance.md`.
 0.4.0 (bug fixes), 0.4.1 (additive API), 0.4.2 (performance), 0.5.0
 (theme, Android in `dfui-android-glue`, input methods and the edit menu),
 0.6.0 (right-to-left layouts, text fields of several lines, scrollbars
-and overscroll, `canvas` and dashed paths), 0.6.1 (vsync-paced frames) and
-0.6.2 (`Player::stats` in dfui-media) are released. Every change notes a breaking one in `CHANGELOG.md` as it
-lands.
+and overscroll, `canvas` and dashed paths), 0.6.1 (vsync-paced frames),
+0.6.2 (`Player::stats` in dfui-media) and 0.7.0 (AV1 and refresh-locked
+frames in dfui-media) are released. Every change notes a breaking one in
+`CHANGELOG.md` as it lands.
 
 ## Next API work
 

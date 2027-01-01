@@ -4,7 +4,7 @@
 
 ```toml
 [dependencies]
-dfui = "0.6"
+dfui = "0.7"
 ```
 
 ## A first app
