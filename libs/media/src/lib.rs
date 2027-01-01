@@ -27,7 +27,7 @@ pub fn codecs() -> &'static str {
         "h264,aac"
     })
 }
-pub use player::Player;
+pub use player::{Player, Stats};
 pub use widget::{Video, video};
 
 /// A decoded picture, before conversion to RGBA.

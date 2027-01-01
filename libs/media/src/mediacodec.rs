@@ -265,6 +265,10 @@ impl Decoder {
 
     /// Frames are always copies here.
     pub fn copy_frames(&mut self) {}
+
+    pub fn hardware(&self) -> bool {
+        true
+    }
 }
 
 #[cfg(test)]

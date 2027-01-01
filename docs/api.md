@@ -807,6 +807,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 
 ### libs/media/src/player.rs
 
+- `struct Stats`: What a [`Player`] has done so far, for a stats overlay: counters since the stream started and what it decodes now.
 - `struct Player(Arc<Handle>)`: Plays one fragmented MP4 stream (H.264 + AAC): demuxes, decodes in hardware and plays the sound, on its own threads.
 - `Player::new(source: impl Read + Send + 'static, start: f64) -> Player`: Starts playing `source`, a stream that begins `start` seconds into the movie.
 - `Player::position(&self) -> f64`: Position in the movie, seconds.
@@ -815,6 +816,7 @@ Every public function, method and type, with the first sentence of its docs. Sea
 - `Player::set_volume(&self, v: f32)`: Linear gain, 1 is unchanged.
 - `Player::error(&self) -> Option<String>`: Why playback stopped, if it failed.
 - `Player::ended(&self) -> bool`: Everything in the stream has been shown and heard, or playback failed.
+- `Player::stats(&self) -> Stats`
 - `Player::frame(&self) -> Option<Shown>`: The frame to show now, moving on as the clock passes the next one's time.
 
 ### libs/media/src/widget.rs

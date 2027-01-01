@@ -3,6 +3,15 @@
 What changed in each release, breaking changes first. Releases before 0.4
 are summarized loosely; `git log v0.3.1..v0.3.2` and similar have the rest.
 
+## Unreleased
+
+### Added
+
+- `dfui_media::Player::stats()`: what a player has done so far, for a stats
+  overlay: the codec, size, bit depth and transfer it decodes, whether the GPU
+  decodes it (and without a copy), bytes read, frames decoded, shown and
+  dropped as late, decode time, and frames and seconds of sound queued.
+
 ## 0.6.1 (2027-01-01)
 
 ### Fixed

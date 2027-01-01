@@ -275,6 +275,11 @@ impl Decoder {
         probe().unwrap_or(false)
     }
 
+    /// Whether VA-API decodes the stream, rather than the CPU.
+    pub fn hardware(&self) -> bool {
+        self.hardware
+    }
+
     /// Hands over frames in memory from now on, for GPUs that can't import dmabufs.
     pub fn copy_frames(&mut self) {
         self.zero_copy = false;

@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 use std::io::Read;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use crate::audio::{self, Audio};
 use crate::convert::{Converter, Shown};
 use crate::mp4::{Codec, Kind, Reader};
+use crate::{Planes, Transfer};
 
 #[cfg(target_os = "android")]
 use crate::mediacodec::Decoder as Hw;
@@ -16,6 +17,36 @@ use crate::vaapi::Decoder as Hw;
 
 /// Converted frames waiting for their time; more would only hold GPU memory.
 const AHEAD: usize = 3;
+
+/// What a [`Player`] has done so far, for a stats overlay: counters since the
+/// stream started and what it decodes now.
+#[derive(Clone, Debug, Default)]
+#[non_exhaustive]
+pub struct Stats {
+    /// "H.264" or "HEVC"; empty until the stream's header has arrived.
+    pub codec: &'static str,
+    /// The decoded picture, px.
+    pub size: (u32, u32),
+    pub ten_bit: bool,
+    /// "SDR", "PQ" (HDR10) or "HLG".
+    pub transfer: &'static str,
+    /// Decoded by the GPU, not the CPU.
+    pub hardware: bool,
+    /// Decoded frames reach the screen without a copy through memory.
+    pub zero_copy: bool,
+    /// Stream bytes read.
+    pub bytes: u64,
+    /// Frames decoded and converted, and the time spent on it.
+    pub decoded: u64,
+    pub decode_time: Duration,
+    /// Frames shown, and frames skipped because they were late.
+    pub shown: u64,
+    pub dropped: u64,
+    /// Converted frames waiting for their time.
+    pub ready: usize,
+    /// Seconds of sound waiting to play; `None` without sound.
+    pub sound: Option<f64>,
+}
 
 /// Plays one fragmented MP4 stream (H.264 + AAC): demuxes, decodes in
 /// hardware and plays the sound, on its own threads. Cheap to clone; playback
@@ -42,6 +73,9 @@ struct Shared {
     frames: Mutex<Frames<Shown>>,
     cond: Condvar,
     error: Mutex<Option<String>>,
+    /// The decode thread's side of [`Stats`].
+    decoding: Mutex<Stats>,
+    bytes: AtomicU64,
 }
 
 trait Timed {
@@ -71,6 +105,8 @@ struct Frames<T> {
     wall: Option<(f64, Option<Instant>)>,
     demuxed: bool,
     decoded: bool,
+    shown: u64,
+    dropped: u64,
 }
 
 impl<T> Default for Frames<T> {
@@ -81,6 +117,8 @@ impl<T> Default for Frames<T> {
             wall: None,
             demuxed: false,
             decoded: false,
+            shown: 0,
+            dropped: 0,
         }
     }
 }
@@ -111,11 +149,18 @@ impl<T: Timed + Clone> Frames<T> {
             None => {
                 if self.current.is_none() {
                     self.current = self.queue.pop_front();
+                    self.shown += self.current.is_some() as u64;
                 }
             }
             Some(t) => {
+                let mut popped = 0;
                 while self.queue.front().is_some_and(|n| n.pts() <= t) {
                     self.current = self.queue.pop_front();
+                    popped += 1;
+                }
+                if popped > 0 {
+                    self.shown += 1;
+                    self.dropped += popped - 1;
                 }
             }
         }
@@ -177,6 +222,8 @@ impl Player {
             frames: Mutex::new(Frames::default()),
             cond: Condvar::new(),
             error: Mutex::new(None),
+            decoding: Mutex::new(Stats::default()),
+            bytes: AtomicU64::new(0),
         });
         let s = shared.clone();
         std::thread::Builder::new()
@@ -238,6 +285,16 @@ impl Player {
         s.error.lock().unwrap().is_some() || f.demuxed && f.decoded && f.queue.is_empty() && heard
     }
 
+    pub fn stats(&self) -> Stats {
+        let s = self.shared();
+        let mut st = s.decoding.lock().unwrap().clone();
+        st.bytes = s.bytes.load(Ordering::Relaxed);
+        st.sound = s.audio.get().and_then(|a| a.as_ref()).map(|a| a.queued());
+        let f = s.frames.lock().unwrap();
+        (st.shown, st.dropped, st.ready) = (f.shown, f.dropped, f.queue.len());
+        st
+    }
+
     /// The frame to show now, moving on as the clock passes the next one's time.
     pub fn frame(&self) -> Option<Shown> {
         let s = self.shared();
@@ -252,8 +309,19 @@ impl Player {
     }
 }
 
+/// Counts the bytes read through it into [`Shared::bytes`].
+struct Counted<'a, R>(R, &'a Shared);
+
+impl<R: Read> Read for Counted<'_, R> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let n = self.0.read(buf)?;
+        self.1.bytes.fetch_add(n as u64, Ordering::Relaxed);
+        Ok(n)
+    }
+}
+
 fn demux(s: &Arc<Shared>, source: impl Read) -> Result<(), String> {
-    let mut r = Reader::new(source).map_err(|e| format!("reading the stream: {e}"))?;
+    let mut r = Reader::new(Counted(source, s)).map_err(|e| format!("reading the stream: {e}"))?;
     let video = r.tracks.iter().find_map(|t| match &t.kind {
         Kind::Video {
             codec,
@@ -358,10 +426,15 @@ fn decode(
     };
     let mut conv = Converter::new(device, queue);
     let mut dec = Hw::new(codec, config, width, height)?;
+    s.decoding.lock().unwrap().codec = match codec {
+        Codec::H264 => "H.264",
+        Codec::Hevc => "HEVC",
+    };
     for msg in rx {
         if s.stopped() {
             break;
         }
+        let mut busy = Instant::now();
         match msg {
             Msg::Sample(data, pts) => dec.decode(&data, pts)?,
             Msg::End => dec.finish()?,
@@ -379,6 +452,21 @@ fn decode(
                 }
                 continue;
             };
+            {
+                let mut st = s.decoding.lock().unwrap();
+                st.size = (frame.width, frame.height);
+                st.ten_bit = frame.color.bits > 8;
+                st.transfer = match frame.color.transfer {
+                    Transfer::Sdr => "SDR",
+                    Transfer::Pq => "PQ",
+                    Transfer::Hlg => "HLG",
+                };
+                st.hardware = dec.hardware();
+                st.zero_copy = !matches!(frame.planes, Planes::Cpu { .. });
+                st.decoded += 1;
+                st.decode_time += busy.elapsed();
+            }
+            busy = Instant::now();
             let mut f = s.frames.lock().unwrap();
             while f.queue.len() >= AHEAD && !s.stopped() {
                 f = s
@@ -441,6 +529,13 @@ mod tests {
         assert_eq!(f.advance(Some(&sound(0.05, false)), false), Some(0.04));
         assert_eq!(f.advance(Some(&sound(0.13, false)), false), Some(0.12));
         assert!(f.queue.is_empty());
+        assert_eq!((f.shown, f.dropped), (2, 2));
+        assert_eq!(f.advance(Some(&sound(0.15, false)), false), Some(0.12));
+        assert_eq!(
+            (f.shown, f.dropped),
+            (2, 2),
+            "a frame held is not shown again"
+        );
     }
 
     #[test]

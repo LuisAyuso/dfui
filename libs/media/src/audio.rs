@@ -106,6 +106,11 @@ impl Audio {
         self.ring.lock().unwrap().is_empty()
     }
 
+    /// Seconds of sound waiting to play.
+    pub fn queued(&self) -> f64 {
+        self.ring.lock().unwrap().len() as f64 / (self.channels * self.rate as usize) as f64
+    }
+
     /// Queues `samples` (already in the output's layout), waiting while a second
     /// is queued once playback has started. Before that it never waits: the
     /// first video frame can lie further into the stream than a second of sound,
